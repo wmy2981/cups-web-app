@@ -1193,16 +1193,6 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
   AppController get c => widget.controller;
 
   @override
-  void initState() {
-    super.initState();
-    if (c.activeServer != null) {
-      Future.microtask(() async {
-        await c.refreshAdminData();
-      });
-    }
-  }
-
-  @override
   void dispose() {
     _jobTimer?.cancel();
     _pickerNameCtrl.dispose();
@@ -2581,11 +2571,6 @@ class _AdminFontsSheetState extends State<_AdminFontsSheet> {
   void initState() {
     super.initState();
     _searchCtrl.addListener(_onSearchChanged);
-    if (c.activeServer != null) {
-      Future.microtask(() async {
-        await c.refreshAdminData();
-      });
-    }
   }
 
   @override
