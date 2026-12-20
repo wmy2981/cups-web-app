@@ -43,7 +43,7 @@ class CupsWebApp extends StatelessWidget {
             return ViewScope(
               size: size,
               isMobile: size.width < 600,
-              child: _WindowThemeSync(child: child!),
+              child: _FocusDismissScope(child: _WindowThemeSync(child: child!)),
             );
           },
           home: HomeShell(controller: controller),
@@ -83,4 +83,72 @@ class _WindowThemeSyncState extends State<_WindowThemeSync> {
 
   @override
   Widget build(BuildContext context) => widget.child;
+}
+
+/// Makes every text field give up focus when the user taps elsewhere or
+/// dismisses the soft keyboard, so closing a sheet never restores a stale
+/// focus and pops the keyboard back up.
+class _FocusDismissScope extends StatefulWidget {
+  const _FocusDismissScope({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_FocusDismissScope> createState() => _FocusDismissScopeState();
+}
+
+class _FocusDismissScopeState extends State<_FocusDismissScope>
+    with WidgetsBindingObserver {
+  bool _keyboardVisible = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _keyboardVisible = _keyboardInset > 0;
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  double get _keyboardInset {
+    final views = WidgetsBinding.instance.platformDispatcher.views;
+    if (views.isEmpty) return 0;
+    return views.first.viewInsets.bottom;
+  }
+
+  @override
+  void didChangeMetrics() {
+    final visible = _keyboardInset > 0;
+    final wasVisible = _keyboardVisible;
+    _keyboardVisible = visible;
+    if (!wasVisible || visible) return;
+    final focus = FocusManager.instance.primaryFocus;
+    if (focus != null && _isEditable(focus)) focus.unfocus();
+  }
+
+  bool _isEditable(FocusNode focus) {
+    final context = focus.context;
+    if (context == null || !context.mounted) return false;
+    return context.findAncestorWidgetOfExactType<EditableText>() != null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Actions(
+      actions: {
+        EditableTextTapOutsideIntent:
+            CallbackAction<EditableTextTapOutsideIntent>(
+              onInvoke: (intent) {
+                intent.focusNode.unfocus();
+                return null;
+              },
+            ),
+      },
+      child: widget.child,
+    );
+  }
 }

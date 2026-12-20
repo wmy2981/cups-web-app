@@ -547,6 +547,57 @@ void main() {
       expect(find.byType(PopupMenu), findsNothing);
     });
 
+    testWidgets(
+      'text fields unfocus on outside tap and keyboard dismiss',
+      (tester) async {
+        final tmpDir = Directory.systemTemp.createTempSync('cups_web_focus_');
+        addTearDown(() => tmpDir.deleteSync(recursive: true));
+        addTearDown(tester.view.resetViewInsets);
+
+        final ctrl = AppController(
+          storage: LocalStorageService(overrideDirectory: tmpDir.path),
+        );
+        await tester.pumpWidget(CupsWebApp(controller: ctrl));
+        await tester.pump();
+        await tester.tap(find.text('设置'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        await tester.drag(find.byType(ListView).first, const Offset(0, 1200));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(find.text('添加服务器').first);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+
+        EditableText? focusedEditor() {
+          final context = FocusManager.instance.primaryFocus?.context;
+          if (context == null) return null;
+          return context.findAncestorWidgetOfExactType<EditableText>();
+        }
+
+        await tester.tap(find.byType(EditableText).first);
+        await tester.pump();
+        expect(focusedEditor(), isNotNull);
+
+        // Tapping a non-interactive area inside the sheet drops focus.
+        await tester.tap(find.text('使用 X-API-Key'));
+        await tester.pump();
+        expect(focusedEditor(), isNull);
+
+        // Dismissing the keyboard (system back / down gesture) drops focus.
+        await tester.tap(find.byType(EditableText).at(1));
+        await tester.pump();
+        expect(focusedEditor(), isNotNull);
+        tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+        await tester.pump();
+        tester.view.viewInsets = FakeViewPadding.zero;
+        await tester.pump();
+        expect(focusedEditor(), isNull);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+    );
+
     testWidgets('image preview rotates and reports the new angle', (
       tester,
     ) async {
