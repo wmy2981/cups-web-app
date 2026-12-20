@@ -30,7 +30,7 @@ class _LogViewerSheet extends StatefulWidget {
 
 class _LogViewerSheetState extends State<_LogViewerSheet> {
   final TextEditingController _searchCtrl = TextEditingController();
-  LogLevel? _level;
+  final Set<LogLevel> _levels = <LogLevel>{};
   bool _busy = false;
 
   AppLogger get _logger => widget.logger;
@@ -58,7 +58,7 @@ class _LogViewerSheetState extends State<_LogViewerSheet> {
     setState(() => _busy = true);
     try {
       final saved = await _logger.exportLogs(
-        level: _level,
+        levels: _levels,
         query: _searchCtrl.text,
       );
       if (!mounted) return;
@@ -118,14 +118,22 @@ class _LogViewerSheetState extends State<_LogViewerSheet> {
   }
 
   Widget _buildFilterPill(String label, LogLevel? level) {
-    final selected = _level == level;
+    final selected = level == null
+        ? _levels.isEmpty
+        : _levels.contains(level);
     return StatusPill(
       key: ValueKey('log-filter-${level?.name ?? 'all'}'),
       label: label,
       tone: selected ? _filterTone(level) : StatusTone.neutral,
       onPressed: () {
         AppHaptics.selection();
-        setState(() => _level = level);
+        setState(() {
+          if (level == null) {
+            _levels.clear();
+          } else if (!_levels.remove(level)) {
+            _levels.add(level);
+          }
+        });
       },
     );
   }
@@ -154,7 +162,7 @@ class _LogViewerSheetState extends State<_LogViewerSheet> {
       listenable: _logger,
       builder: (context, _) {
         final query = _searchCtrl.text;
-        final filtered = _logger.filter(level: _level, query: query);
+        final filtered = _logger.filter(levels: _levels, query: query);
         final visible = filtered.reversed.take(300).toList(growable: false);
         final total = _logger.entries.length;
         final location = _logger.logDirectory ?? '仅保存在内存中（尚未初始化）';

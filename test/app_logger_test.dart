@@ -22,6 +22,18 @@ void main() {
         LogLevel.error,
       ]);
       expect(logger.filter(level: LogLevel.error), hasLength(1));
+      expect(
+        logger.filter(levels: {LogLevel.warn, LogLevel.error}),
+        hasLength(2),
+      );
+      expect(
+        logger.filter(levels: {LogLevel.debug, LogLevel.warn}, query: '字体'),
+        hasLength(1),
+      );
+      expect(
+        logger.filter(levels: {LogLevel.info, LogLevel.warn}),
+        hasLength(2),
+      );
       expect(logger.filter(query: '打印'), hasLength(1));
       expect(logger.filter(query: 'simsun'), hasLength(1));
       expect(logger.filter(level: LogLevel.warn, query: '字体'), hasLength(1));
@@ -31,11 +43,12 @@ void main() {
     test('builds readable export text and respects filters', () {
       final logger = AppLogger();
       logger.info('APP', '启动');
+      logger.warn('API', '缺少字体');
       logger.error('API', 'GET /x 请求失败', error: 'boom');
 
       final text = logger.buildExportText();
       expect(text, contains('CUPS Web 运行日志'));
-      expect(text, contains('条目数: 2'));
+      expect(text, contains('条目数: 3'));
       expect(text, contains('[INFO] [APP] 启动'));
       expect(text, contains('[ERROR] [API] GET /x 请求失败'));
       expect(text, contains('错误: boom'));
@@ -48,6 +61,15 @@ void main() {
       final searched = logger.buildExportText(query: 'boom');
       expect(searched, contains('条目数: 1'));
       expect(searched, contains('搜索「boom」'));
+
+      final multi = logger.buildExportText(
+        levels: {LogLevel.warn, LogLevel.error},
+      );
+      expect(multi, contains('筛选: 警告、错误'));
+      expect(multi, contains('条目数: 2'));
+      expect(multi, contains('[WARN] [API] 缺少字体'));
+      expect(multi, contains('[ERROR] [API] GET /x 请求失败'));
+      expect(multi, isNot(contains('[INFO] [APP] 启动')));
     });
 
     test('persists entries to a rotating log file and reloads them', () async {

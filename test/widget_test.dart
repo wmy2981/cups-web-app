@@ -754,9 +754,18 @@ void main() {
       expect(find.text('GET /api/version'), findsNothing);
       expect(find.text('开始打印 report.pdf'), findsNothing);
 
-      // Back to all levels, then search by text.
+      // Multiple levels combine: adding debug shows debug and error entries.
+      await tester.tap(find.byKey(const ValueKey('log-filter-debug')));
+      await tester.pump();
+      expect(find.text('上传失败'), findsOneWidget);
+      expect(find.text('GET /api/version'), findsOneWidget);
+      expect(find.text('开始打印 report.pdf'), findsNothing);
+
+      // "全部" clears the multi-selection and shows every level again.
       await tester.tap(find.byKey(const ValueKey('log-filter-all')));
       await tester.pump();
+      expect(find.text('开始打印 report.pdf'), findsOneWidget);
+
       await tester.enterText(find.byType(EditableText), '打印');
       await tester.pump();
       expect(find.text('开始打印 report.pdf'), findsOneWidget);

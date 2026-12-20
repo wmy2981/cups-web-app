@@ -370,14 +370,32 @@ class AppLogger extends ChangeNotifier {
     }
   }
 
-  /// Entries matching [level] (exact match when provided) and [query]
-  /// (case-insensitive over message, tag and detail).
-  List<LogEntry> filter({LogLevel? level, String query = ''}) {
+  static Set<LogLevel>? _selectedLevels(
+    LogLevel? level,
+    Set<LogLevel>? levels,
+  ) {
+    if (levels != null && levels.isNotEmpty) return levels;
+    if (level != null) return {level};
+    return null;
+  }
+
+  /// Entries matching [levels] (or a single [level]) and [query]
+  /// (case-insensitive over message, tag and detail). An empty or omitted
+  /// level selection matches every level.
+  List<LogEntry> filter({
+    LogLevel? level,
+    Set<LogLevel>? levels,
+    String query = '',
+  }) {
+    final selectedLevels = _selectedLevels(level, levels);
     final q = query.trim().toLowerCase();
-    if (level == null && q.isEmpty) return entries;
+    if (selectedLevels == null && q.isEmpty) return entries;
     return _entries
         .where((entry) {
-          if (level != null && entry.level != level) return false;
+          if (selectedLevels != null &&
+              !selectedLevels.contains(entry.level)) {
+            return false;
+          }
           if (q.isEmpty) return true;
           return entry.message.toLowerCase().contains(q) ||
               entry.tag.toLowerCase().contains(q) ||
@@ -387,14 +405,25 @@ class AppLogger extends ChangeNotifier {
   }
 
   /// Human-readable export of the currently selected entries.
-  String buildExportText({LogLevel? level, String query = ''}) {
-    final selected = filter(level: level, query: query);
+  String buildExportText({
+    LogLevel? level,
+    Set<LogLevel>? levels,
+    String query = '',
+  }) {
+    final selected = filter(level: level, levels: levels, query: query);
+    final selectedLevels = _selectedLevels(level, levels);
+    final levelLabel = selectedLevels == null
+        ? '全部级别'
+        : LogLevel.values
+              .where(selectedLevels.contains)
+              .map((l) => l.displayName)
+              .join('、');
     final buffer = StringBuffer()
       ..writeln('CUPS Web 运行日志')
       ..writeln('导出时间: ${_formatDateTime(DateTime.now())}')
       ..writeln('平台: ${kIsWeb ? 'web' : Platform.operatingSystem}')
       ..writeln(
-        '筛选: ${level?.displayName ?? '全部级别'}'
+        '筛选: $levelLabel'
         '${query.trim().isEmpty ? '' : ' · 搜索「${query.trim()}」'}',
       )
       ..writeln('条目数: ${selected.length}')
@@ -406,9 +435,13 @@ class AppLogger extends ChangeNotifier {
   }
 
   /// Saves the selected entries to Downloads and returns the saved location.
-  Future<String?> exportLogs({LogLevel? level, String query = ''}) async {
-    final selected = filter(level: level, query: query);
-    final text = buildExportText(level: level, query: query);
+  Future<String?> exportLogs({
+    LogLevel? level,
+    Set<LogLevel>? levels,
+    String query = '',
+  }) async {
+    final selected = filter(level: level, levels: levels, query: query);
+    final text = buildExportText(level: level, levels: levels, query: query);
     final stamp = _formatCompact(DateTime.now());
     final saved = await NativeBridge.instance.saveFileToDownloads(
       filename: 'cups-web-log-$stamp.txt',
