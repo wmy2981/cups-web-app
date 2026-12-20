@@ -566,9 +566,11 @@ Future<T?> showOptionPickerSheet<T>({
   );
 }
 
-/// Opens a compact dropdown menu anchored to [context]'s widget instead of a
-/// full-height sheet, so pickers inside sheets never stack another sheet on
-/// top. Falls back to [showOptionPickerSheet] when no render box is available.
+/// Opens a compact dropdown menu anchored to the end of [context]'s widget
+/// instead of a full-height sheet, so pickers inside sheets never stack
+/// another sheet on top. The menu stays at the row's right side (near the
+/// value/chevron) like a desktop menu, falling back to
+/// [showOptionPickerSheet] when no render box is available.
 Future<T?> showDropdownPicker<T>({
   required BuildContext context,
   required List<({T value, String label, String? subtitle})> options,
@@ -597,10 +599,9 @@ Future<T?> showDropdownPicker<T>({
   T? picked;
   final route = AnchoredPopupRoute<void>(
     barrierLabel: '关闭',
-    placement: PopupPlacement.belowPoint,
+    placement: PopupPlacement.overAnchorEnd,
     elevated: ElevatedSurfaceTheme.isIn(context),
     anchorOf: () => anchor,
-    avoid: anchor,
     builder: (_) => PopupMenu(
       maxVisibleItems:
           options.length > 8 &&

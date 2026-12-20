@@ -526,6 +526,19 @@ void main() {
       await tester.pump(const Duration(milliseconds: 450));
       expect(find.byType(PopupMenu), findsOneWidget);
       expect(find.text('高精'), findsOneWidget);
+      final rowRect = tester.getRect(
+        find.ancestor(
+          of: find.text('液态玻璃'),
+          matching: find.byType(DecorationListItem),
+        ),
+      );
+      final menuRect = tester.getRect(find.byType(PopupMenu));
+      expect(
+        (menuRect.right - rowRect.right).abs(),
+        lessThanOrEqualTo(1.5),
+        reason: 'menu should stay anchored at the row end, not jump left',
+      );
+      expect(menuRect.left, greaterThan(rowRect.left + 20));
 
       await tester.tap(find.text('标准').last);
       await tester.pump();
