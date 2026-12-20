@@ -258,39 +258,12 @@ class _AdminPageState extends State<AdminPage> {
     );
   }
 
-  Widget _apiKeyRow(ApiKeyEntry key) {
-    final expired = key.expiresAt.isNotEmpty && _isExpiredIso(key.expiresAt);
-    final expiryText = formatIsoShort(key.expiresAt);
-    final expiryDate = expiryText.contains(' ')
-        ? expiryText.split(' ').first
-        : expiryText;
-    final lines = <String>[
-      key.prefix,
-      if (key.createdAt.isNotEmpty) '创建于 ${formatIsoShort(key.createdAt)}',
-      if (key.lastUsedAt.isNotEmpty)
-        '最近使用 ${formatIsoShort(key.lastUsedAt)}'
-            '${key.lastUsedIp.isNotEmpty ? ' · ${key.lastUsedIp}' : ''}'
-      else
-        '尚未使用',
-      if (expired) '已于 ${formatIsoShort(key.expiresAt)} 过期',
-    ];
-    return DecorationListItem(
-      leading: const GlyphIcon(AppGlyphs.key, size: 20),
-      title: Row(
-        children: [
-          Flexible(
-            child: Text(key.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-          ),
-          const SizedBox(width: 6),
-          if (key.expiresAt.isEmpty)
-            const StatusPill(label: '永不过期', tone: StatusTone.success)
-          else if (expired)
-            const StatusPill(label: '已过期', tone: StatusTone.error)
-          else
-            StatusPill(label: '有效期至 $expiryDate', tone: StatusTone.warning),
-        ],
-      ),
-      subtitle: Text(lines.join('\n')),
+  Future<void> _openApiKeysSheet() async {
+    AppHaptics.light();
+    await showSheet<void>(
+      context: context,
+      props: const SheetProps(detents: [0.75, 0.93]),
+      builder: (_) => _AdminApiKeysSheet(controller: c),
     );
   }
 
@@ -348,21 +321,6 @@ class _AdminPageState extends State<AdminPage> {
                                   : StatusTone.neutral),
                       ),
                     ),
-                    if (c.apiKeys.isEmpty)
-                      const DecorationListItem(
-                        leading: GlyphIcon(AppGlyphs.key, size: 20),
-                        title: Text('暂无 API 密钥'),
-                        subtitle: Text('可在浏览器登录后创建'),
-                      )
-                    else
-                      for (final key in c.apiKeys) _apiKeyRow(key),
-                    const DecorationListItem(
-                      leading: GlyphIcon(AppGlyphs.info, size: 20),
-                      title: Text('API 密钥说明'),
-                      subtitle: Text(
-                        '创建或撤销密钥需在浏览器登录后操作；服务端禁止通过 API 密钥创建或删除密钥。',
-                      ),
-                    ),
                     DecorationListItem(
                       leading: const GlyphIcon(
                         AppGlyphs.externalLink,
@@ -384,6 +342,26 @@ class _AdminPageState extends State<AdminPage> {
                   generateSection(
                     title: '服务管理',
                     items: [
+                      DecorationListItem(
+                        leading: const GlyphBadge(
+                          glyph: AppGlyphs.key,
+                          tone: GlyphTone.system,
+                        ),
+                        title: const Text('API 密钥'),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 6,
+                          children: [
+                            if (c.apiKeys.isNotEmpty)
+                              Text(
+                                '${c.apiKeys.length}',
+                                style: context.listValueStyle,
+                              ),
+                            const GlyphIcon(Glyphs.chevronForward),
+                          ],
+                        ),
+                        onPressed: _openApiKeysSheet,
+                      ),
                       DecorationListItem(
                         leading: const GlyphBadge(
                           glyph: AppGlyphs.users,
@@ -494,6 +472,128 @@ class _AdminPageState extends State<AdminPage> {
           ),
         );
       },
+    );
+  }
+}
+
+class _AdminApiKeysSheet extends StatefulWidget {
+  const _AdminApiKeysSheet({required this.controller});
+  final AppController controller;
+
+  @override
+  State<_AdminApiKeysSheet> createState() => _AdminApiKeysSheetState();
+}
+
+class _AdminApiKeysSheetState extends State<_AdminApiKeysSheet> {
+  bool _busy = false;
+  AppController get c => widget.controller;
+
+  Future<void> _refresh() async {
+    setState(() => _busy = true);
+    try {
+      await c.refreshAdminData();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Widget _keyRow(ApiKeyEntry key) {
+    final expired = key.expiresAt.isNotEmpty && _isExpiredIso(key.expiresAt);
+    final expiryText = formatIsoShort(key.expiresAt);
+    final expiryDate = expiryText.contains(' ')
+        ? expiryText.split(' ').first
+        : expiryText;
+    final lines = <String>[
+      key.prefix,
+      if (key.createdAt.isNotEmpty) '创建于 ${formatIsoShort(key.createdAt)}',
+      if (key.lastUsedAt.isNotEmpty)
+        '最近使用 ${formatIsoShort(key.lastUsedAt)}'
+            '${key.lastUsedIp.isNotEmpty ? ' · ${key.lastUsedIp}' : ''}'
+      else
+        '尚未使用',
+      if (expired) '已于 ${formatIsoShort(key.expiresAt)} 过期',
+    ];
+    return DecorationListItem(
+      leading: const GlyphIcon(AppGlyphs.key, size: 20),
+      title: Row(
+        children: [
+          Flexible(
+            child: Text(key.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+          const SizedBox(width: 6),
+          if (key.expiresAt.isEmpty)
+            const StatusPill(label: '永不过期', tone: StatusTone.success)
+          else if (expired)
+            const StatusPill(label: '已过期', tone: StatusTone.error)
+          else
+            StatusPill(label: '有效期至 $expiryDate', tone: StatusTone.warning),
+        ],
+      ),
+      subtitle: Text(lines.join('\n')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: c,
+      builder: (context, _) => AppPageScaffold(
+        title: 'API 密钥',
+        loading: _busy,
+        actions: [
+          IconButton(
+            tooltip: '刷新',
+            icon: const GlyphIcon(AppGlyphs.refresh),
+            onPressed: _refresh,
+          ),
+          IconButton(
+            tooltip: '关闭',
+            icon: const GlyphIcon(Glyphs.close),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ],
+        body: AppContentView(
+          children: [
+            generateSection(
+              atTop: true,
+              title: '说明',
+              items: [
+                const DecorationListItem(
+                  leading: GlyphIcon(AppGlyphs.info, size: 20),
+                  title: Text('密钥管理方式'),
+                  subtitle: Text('创建或撤销密钥需在浏览器登录后操作；服务端禁止通过 API 密钥创建或删除密钥。'),
+                ),
+                DecorationListItem(
+                  leading: const GlyphIcon(AppGlyphs.externalLink, size: 20),
+                  title: const Text('在浏览器中管理密钥'),
+                  trailing: const GlyphIcon(Glyphs.chevronForward),
+                  onPressed: () {
+                    AppHaptics.selection();
+                    NativeBridge.instance.openInAppBrowser(
+                      c.activeServer!.normalizedBaseUrl,
+                      toolbarColor: context.colorScheme.surface,
+                    );
+                  },
+                ),
+              ],
+            ),
+            generateSection(
+              title: c.apiKeys.isEmpty ? '密钥列表' : '密钥列表 (${c.apiKeys.length})',
+              last: true,
+              items: [
+                if (c.apiKeys.isEmpty)
+                  const DecorationListItem(
+                    leading: GlyphIcon(AppGlyphs.key, size: 20),
+                    title: Text('暂无 API 密钥'),
+                    subtitle: Text('可在浏览器登录后创建'),
+                  )
+                else
+                  for (final key in c.apiKeys) _keyRow(key),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
