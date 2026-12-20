@@ -402,7 +402,7 @@ class SettingsPage extends StatelessWidget {
                     title: const Text('CUPS Web'),
                     subtitle: const Text('基于 hanxi/cups-web API Token 与 prism_ui 构建'),
                     trailing: const StatusPill(
-                      label: 'v1.0.0',
+                      label: 'v0.1.0',
                       tone: StatusTone.accent,
                     ),
                   ),
