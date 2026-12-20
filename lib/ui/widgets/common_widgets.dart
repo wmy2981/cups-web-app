@@ -953,7 +953,7 @@ class _FilePreviewSheetState extends State<_FilePreviewSheet> {
                 ),
                 if (_isImage) ...[
                   TonalButton(
-                    glyph: AppGlyphs.rotate,
+                    glyph: AppGlyphs.rotateLeft,
                     label: '向左旋转',
                     onPressed: () {
                       AppHaptics.selection();
@@ -961,7 +961,7 @@ class _FilePreviewSheetState extends State<_FilePreviewSheet> {
                     },
                   ),
                   TonalButton(
-                    glyph: AppGlyphs.rotate,
+                    glyph: AppGlyphs.rotateRight,
                     label: '向右旋转',
                     onPressed: () {
                       AppHaptics.selection();

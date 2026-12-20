@@ -1487,7 +1487,7 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
             actions: [
               IconButton(
                 tooltip: '恢复默认',
-                icon: const GlyphIcon(AppGlyphs.rotate),
+                icon: const GlyphIcon(AppGlyphs.rotateLeft),
                 onPressed: () {
                   AppHaptics.medium();
                   c.resetPrintSettingsToDefault();

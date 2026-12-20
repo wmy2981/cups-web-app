@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/icons/icons.dart';
 
@@ -201,15 +199,22 @@ abstract final class AppGlyphs {
 
   static const refresh = Glyph([
     GlyphPath(
-      'M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8',
+      'M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8',
       role: GlyphRole.line,
     ),
     GlyphPath('M21 3v5h-5', role: GlyphRole.line),
+  ]);
+
+  /// Clockwise rotation arrow (same single-arrow shape as [refresh]).
+  static const rotateRight = refresh;
+
+  /// Counter-clockwise rotation arrow (mirrored [refresh]).
+  static const rotateLeft = Glyph([
     GlyphPath(
-      'M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16',
+      'M3 12a9 9 0 1 0 9-9c-2.52 0-4.93 1-6.74 2.74L3 8',
       role: GlyphRole.line,
     ),
-    GlyphPath('M16 16h5v5', role: GlyphRole.line),
+    GlyphPath('M3 3v5h5', role: GlyphRole.line),
   ]);
 
   static const trash = Glyph([
@@ -300,15 +305,6 @@ abstract final class AppGlyphs {
       GlyphVertex(18.5, 12, 1.2),
       GlyphVertex(7.5, 18.8, 1.2),
     ], closed: true),
-  ]);
-
-  static const rotate = Glyph([
-    GlyphArc(12, 12, 6.8, math.pi * 0.25, math.pi * 1.5, role: GlyphRole.line),
-    GlyphPolyline([
-      GlyphVertex(16.81, 4.0),
-      GlyphVertex(16.81, 7.19, 0.35),
-      GlyphVertex(13.62, 7.19),
-    ], role: GlyphRole.line),
   ]);
 
   static const bookmark = Glyph([
