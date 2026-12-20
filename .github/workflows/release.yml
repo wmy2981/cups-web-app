@@ -109,7 +109,7 @@ jobs:
             exit 1
           fi
           KEYSTORE_FILE="${RUNNER_TEMP}/release-keystore.jks"
-          echo "$KEYSTORE_B64" | base64 -d > "$KEYSTORE_FILE"
+          printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > "$KEYSTORE_FILE"
           echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
 
       - name: Build Android split-per-ABI release APKs
