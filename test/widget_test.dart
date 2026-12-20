@@ -525,17 +525,26 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
 
-      await tester.tap(find.text('液态玻璃'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 450));
-      expect(find.byType(PopupMenu), findsOneWidget);
-      expect(find.text('高精'), findsOneWidget);
       final rowRect = tester.getRect(
         find.ancestor(
           of: find.text('液态玻璃'),
           matching: find.byType(DecorationListItem),
         ),
       );
+
+      await tester.tap(find.text('液态玻璃'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 32));
+      expect(find.byType(PopupMenu), findsOneWidget);
+      final earlyRect = tester.getRect(find.byType(PopupMenu));
+      expect(
+        (earlyRect.right - rowRect.right).abs(),
+        lessThanOrEqualTo(2.0),
+        reason: 'menu should start growing from the row end, not jump later',
+      );
+
+      await tester.pump(const Duration(milliseconds: 420));
+      expect(find.text('高精'), findsOneWidget);
       final menuRect = tester.getRect(find.byType(PopupMenu));
       expect(
         (menuRect.right - rowRect.right).abs(),
@@ -543,6 +552,11 @@ void main() {
         reason: 'menu should stay anchored at the row end, not jump left',
       );
       expect(menuRect.left, greaterThan(rowRect.left + 20));
+      expect(
+        earlyRect.width,
+        lessThan(menuRect.width),
+        reason: 'menu should expand from its right edge',
+      );
 
       await tester.tap(find.text('标准').last);
       await tester.pump();

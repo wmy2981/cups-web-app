@@ -568,9 +568,9 @@ Future<T?> showOptionPickerSheet<T>({
 
 /// Opens a compact dropdown menu anchored to the end of [context]'s widget
 /// instead of a full-height sheet, so pickers inside sheets never stack
-/// another sheet on top. The menu stays at the row's right side (near the
-/// value/chevron) like a desktop menu, falling back to
-/// [showOptionPickerSheet] when no render box is available.
+/// another sheet on top. The menu always grows out of its top-right corner at
+/// the row's right side (near the value/chevron), FlClash style, falling back
+/// to [showOptionPickerSheet] when no render box is available.
 Future<T?> showDropdownPicker<T>({
   required BuildContext context,
   required List<({T value, String label, String? subtitle})> options,
@@ -597,11 +597,10 @@ Future<T?> showDropdownPicker<T>({
     Offset.zero & box.size,
   );
   T? picked;
-  final route = AnchoredPopupRoute<void>(
+  final route = _DropdownMenuRoute<void>(
     barrierLabel: '关闭',
-    placement: PopupPlacement.overAnchorEnd,
+    anchor: anchor,
     elevated: ElevatedSurfaceTheme.isIn(context),
-    anchorOf: () => anchor,
     builder: (_) => PopupMenu(
       maxVisibleItems:
           options.length > 8 &&
@@ -625,6 +624,104 @@ Future<T?> showDropdownPicker<T>({
   );
   await navigator.push(route);
   return picked;
+}
+
+/// A lightweight dropdown route that anchors the menu to the end of the
+/// tapped row and scales/fades it in from its top-right corner, so the menu
+/// visibly unfolds from the right edge instead of morphing across the screen.
+class _DropdownMenuRoute<T> extends PopupRoute<T> {
+  _DropdownMenuRoute({
+    required this.anchor,
+    required this.builder,
+    required this.elevated,
+    required this.barrierLabel,
+  });
+
+  final Rect anchor;
+  final WidgetBuilder builder;
+  final bool elevated;
+
+  @override
+  final String? barrierLabel;
+
+  @override
+  Color? get barrierColor => null;
+
+  @override
+  bool get barrierDismissible => true;
+
+  @override
+  Duration get transitionDuration => const Duration(milliseconds: 160);
+
+  @override
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 120);
+
+  @override
+  Widget buildPage(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+  ) {
+    final media = MediaQuery.of(context);
+    final curve = CurveTween(curve: Curves.easeOutCubic);
+    final fade = animation.drive(curve);
+    final scale = fade.drive(Tween<double>(begin: 0.92, end: 1.0));
+    Widget menu = FadeTransition(
+      opacity: fade,
+      child: ScaleTransition(
+        scale: scale,
+        alignment: Alignment.topRight,
+        child: Builder(builder: builder),
+      ),
+    );
+    if (elevated) {
+      menu = ElevatedSurfaceTheme(child: menu);
+    }
+    return SurfaceScope(
+      level: SurfaceLevel.floatingOf(context.colorScheme),
+      child: CustomSingleChildLayout(
+        delegate: _DropdownMenuLayout(
+          anchor: anchor,
+          insets: media.padding + const EdgeInsets.all(16),
+        ),
+        child: menu,
+      ),
+    );
+  }
+}
+
+class _DropdownMenuLayout extends SingleChildLayoutDelegate {
+  const _DropdownMenuLayout({required this.anchor, required this.insets});
+
+  final Rect anchor;
+  final EdgeInsets insets;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    return BoxConstraints.loose(
+      Size(
+        math.max(0, constraints.maxWidth - insets.horizontal),
+        math.max(0, constraints.maxHeight - insets.vertical),
+      ),
+    );
+  }
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    final maxX = size.width - insets.right - childSize.width;
+    final maxY = size.height - insets.bottom - childSize.height;
+    final x = (anchor.right - childSize.width)
+        .clamp(insets.left, math.max(insets.left, maxX))
+        .toDouble();
+    final y = (anchor.top - 8)
+        .clamp(insets.top, math.max(insets.top, maxY))
+        .toDouble();
+    return Offset(x, y);
+  }
+
+  @override
+  bool shouldRelayout(_DropdownMenuLayout oldDelegate) =>
+      anchor != oldDelegate.anchor || insets != oldDelegate.insets;
 }
 
 Future<bool> showMissingFontsDialog({
