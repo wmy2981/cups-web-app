@@ -8,11 +8,12 @@ This file defines repository conventions, architecture boundaries, verification 
 
 ## Directory Layout
 
-- `lib/main.dart`: `PrismApp` root configuration, localization delegates, `ViewScope`, and theme binding.
+- `lib/main.dart`: `PrismApp` root configuration, localization delegates, `ViewScope`, theme binding, logger initialization, and uncaught error capture.
 - `lib/models/`:
   - `server_profile.dart`: `ServerProfile` (HTTP/HTTPS + API Token) and `ThemeSettings` (`LiquidGlassOption`, `ColorStyle`, `ThemeMode`, `useDynamicColor`, `pureBlackDark`, `hapticEnabled`).
   - `cups_models.dart`: Immutable models covering all `hanxi/cups-web` API endpoints and `QueuedFileItem`.
 - `lib/services/`:
+  - `app_logger.dart`: `AppLogger` leveled logger (`debug`/`info`/`warn`/`error`) with in-memory tail, rotating file logs under `<appStorage>/logs/`, export to Downloads, open directory, and clear.
   - `cups_api_client.dart`: Complete HTTP/HTTPS API client for `hanxi/cups-web` (all protected, public, scan, scheduled, preset, and admin endpoints).
   - `native_bridge.dart`: `MethodChannel` (`com.cupsweb.cups_web_app/bridge`) and `EventChannel` (`share_events`, `shortcut_events`) facade.
   - `haptics.dart`: Centralized `AppHaptics` helper gated by `ThemeSettings.hapticEnabled`.
@@ -22,11 +23,11 @@ This file defines repository conventions, architecture boundaries, verification 
   - `app_glyphs.dart`: Custom 24×24 stroke-based `Glyph` icons and `AppBrandMark` vector painter.
   - `app_l10n.dart`: `AppUiLocalizations` implementing `UiLocalizations` (`zh` and `en`).
   - `widgets/common_widgets.dart`: Reusable `prism_ui` helpers (`AppPageScaffold`, `StatusPill`, dialogs, option picker sheet, PDF/image preview sheet).
-  - `pages/`: `home_shell.dart`, `print_page.dart`, `jobs_page.dart`, `scan_page.dart`, `admin_page.dart`, `settings_page.dart`.
+  - `pages/`: `home_shell.dart`, `print_page.dart`, `jobs_page.dart`, `scan_page.dart`, `admin_page.dart`, `settings_page.dart`, `log_viewer_page.dart` (log viewer sheet with search, level filters, export, open directory, clear).
 - `android/app/src/main/`:
   - `kotlin/com/cupsweb/cups_web_app/MainActivity.kt`: Native bridge implementation (share intake, file picker, camera capture, Monet dynamic color, MediaStore Downloads export, FileProvider share/open, notifications, wakelock, haptics, shortcuts).
   - `res/xml/`: `network_security_config.xml` (cleartext HTTP enabled), `file_paths.xml`, `shortcuts.xml`.
-  - `res/drawable/` & `res/mipmap-anydpi-v26/`: Native vector Adaptive Icon (`ic_launcher_foreground.xml`, `ic_launcher_background.xml`, `ic_launcher_monochrome.xml`).
+  - `res/drawable/` & `res/mipmap-anydpi-v26/`: Native vector Adaptive Icon (`ic_launcher_foreground.xml`, `ic_launcher_background.xml`, `ic_launcher_monochrome.xml`) and custom app shortcut icons (`ic_shortcut_pick_files.xml`, `ic_shortcut_camera.xml`, `ic_shortcut_scan.xml`).
 - `ios/Runner/`: `AppDelegate.swift` and `Info.plist` (ATS cleartext HTTP + Document Types + Swift bridge).
 - `assets/icon.svg`: Master vector icon source.
 
