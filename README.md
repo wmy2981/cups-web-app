@@ -50,12 +50,16 @@
 
 ## 下载与安装
 
-前往 [Releases](https://github.com/wmy2981/cups-web-app/releases) 页面下载对应架构的 Android APK：
+前往 [Releases](https://github.com/wmy2981/cups-web-app/releases) 页面下载对应平台的安装包：
 
-- `*-android-arm64-v8a.apk`：主流 64 位 Android 设备（推荐）
-- `*-android-armeabi-v7a.apk`：老旧 32 位 ARM 设备
-- `*-android-x86_64.apk`：x86_64 模拟器 / 平板设备
-- `*-android-universal.apk`：通用全架构安装包
+- **Android APK**：
+  - `*-android-arm64-v8a.apk`：主流 64 位 Android 设备（推荐）
+  - `*-android-armeabi-v7a.apk`：老旧 32 位 ARM 设备
+  - `*-android-x86_64.apk`：x86_64 模拟器 / 平板设备
+  - `*-android-universal.apk`：通用全架构安装包
+- **Windows 便携版**：
+  - `*-windows-x64.zip`：Windows 64 位（x86_64）
+  - `*-windows-arm64.zip`：Windows ARM64
 - `SHA256SUMS.txt`：各产物 SHA-256 校验值
 
 ## 快速开始

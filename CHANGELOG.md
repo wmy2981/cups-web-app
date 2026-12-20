@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-20
+
+### Added
+
+- Windows desktop support (`windows-x64` and `windows-arm64`) with native file picker, Windows DWM accent color dynamic theming, Downloads export, file/URL open, command-line file intake, custom vector `.ico`, and automated multi-arch GitHub Actions CI & Release packaging.
+- Smooth directional cross-fade/slide tab transitions in `HomeShell` and `FadeThroughTransition` in `JobsPage`.
+- Sliding `SegmentedControl` for light/dark/system theme switching in Settings.
+- Clickable repository cards in About linking to `wmy2981/cups-web-app` and `hanxi/cups-web`.
+- Bouncing pull-to-refresh across Print, Jobs, Scan, and Admin pages on Android, iOS, and Windows.
+
+### Fixed
+
+- Fixed bottom sheet title overlapping first list item by aligning `AppBar` compact `toolbarHeight` (`sheetToolbarHeight`) and unifying `AppContentView` top clearance.
+- Fixed top bar spacing to first section header across all pages.
+- Fixed grouped card corner mismatches and unnatural junctions between text inputs and list items with seamless `AppInputListItem` inline rows.
+- Redrew `refresh`, `rotate`, and `settings` vector glyphs with exact geometry.
+- Removed prefilled text in the Add Server sheet and switched server connection test feedback to floating toast notifications.
+- Refined copy across all pages to a clean, minimalist production style.
+
 ## [0.1.0] - 2026-12-20
 
 ### Added
@@ -27,5 +46,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Custom native vector app icons (Android Adaptive Icon foreground/background/monochrome drawables, SVG master, and in-app vector glyphs).
 - GitHub Actions CI (`analyze`, `test`, debug APK build) and automated multi-ABI GitHub Release workflow.
 
-[Unreleased]: https://github.com/wmy2981/cups-web-app/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/wmy2981/cups-web-app/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/wmy2981/cups-web-app/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/wmy2981/cups-web-app/releases/tag/v0.1.0
