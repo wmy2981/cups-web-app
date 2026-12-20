@@ -164,6 +164,8 @@ jobs:
           - arch: arm64
             runs_on: windows-11-arm
     runs-on: ${{ matrix.runs_on }}
+    env:
+      FLUTTER_HOST_ARCH: ${{ matrix.arch }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -184,16 +186,23 @@ jobs:
             --build-name="${{ needs.prepare.outputs.version }}" `
             --build-number="${{ needs.prepare.outputs.build_number }}"
 
-      - name: Package Windows ${{ matrix.arch }} portable zip
+      - name: Verify architecture & package Windows ${{ matrix.arch }} portable zip
         shell: pwsh
         run: |
           $tag = '${{ needs.prepare.outputs.tag }}'
           $arch = '${{ matrix.arch }}'
           $releaseDir = "build/windows/$arch/runner/Release"
-          if (-not (Test-Path $releaseDir)) {
-            $found = Get-ChildItem -Path "build/windows" -Filter "Release" -Recurse -Directory | Select-Object -First 1
-            if ($null -eq $found) { throw "Windows Release directory not found." }
-            $releaseDir = $found.FullName
+          $exePath = Join-Path $releaseDir "cups_web_app.exe"
+          if (-not (Test-Path $exePath)) {
+            throw "Expected executable not found at $exePath"
+          }
+          $bytes = [System.IO.File]::ReadAllBytes($exePath)
+          $peOffset = [BitConverter]::ToInt32($bytes, 0x3C)
+          $machine = [BitConverter]::ToUInt16($bytes, $peOffset + 4)
+          $expected = if ($arch -eq 'arm64') { 0xAA64 } else { 0x8664 }
+          Write-Host ("PE Machine: 0x{0:X4} (expected 0x{1:X4} for {2})" -f $machine, $expected, $arch)
+          if ($machine -ne $expected) {
+            throw ("Architecture mismatch: got 0x{0:X4}, expected 0x{1:X4}" -f $machine, $expected)
           }
           New-Item -ItemType Directory -Force -Path staged-windows | Out-Null
           $outZip = "staged-windows/cups-web-app-$tag-windows-$arch.zip"
