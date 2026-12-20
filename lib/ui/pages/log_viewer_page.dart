@@ -199,43 +199,43 @@ class _LogViewerSheetState extends State<_LogViewerSheet> {
                     controller: _searchCtrl,
                     hintText: '搜索日志内容、模块或错误信息',
                   ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        _buildFilterPill('全部', null),
-                        for (final level in LogLevel.values)
-                          _buildFilterPill(level.displayName, level),
-                      ],
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        TonalButton(
-                          glyph: AppGlyphs.download,
-                          label: '导出日志',
-                          onPressed: _busy ? null : _export,
-                        ),
-                        TonalButton(
-                          glyph: AppGlyphs.folder,
-                          label: '打开目录',
-                          onPressed: _busy ? null : _openDirectory,
-                        ),
-                        TonalButton(
-                          glyph: AppGlyphs.trash,
-                          label: '清空',
-                          onPressed: _busy ? null : _clear,
-                        ),
-                      ],
-                    ),
-                  ),
                 ],
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _buildFilterPill('全部', null),
+                    for (final level in LogLevel.values)
+                      _buildFilterPill(level.displayName, level),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    TonalButton(
+                      glyph: AppGlyphs.download,
+                      label: '导出日志',
+                      onPressed: _busy ? null : _export,
+                    ),
+                    TonalButton(
+                      glyph: AppGlyphs.folder,
+                      label: '打开目录',
+                      onPressed: _busy ? null : _openDirectory,
+                    ),
+                    TonalButton(
+                      glyph: AppGlyphs.trash,
+                      label: '清空',
+                      onPressed: _busy ? null : _clear,
+                    ),
+                  ],
+                ),
               ),
               generateSection(
                 title: sectionTitle,

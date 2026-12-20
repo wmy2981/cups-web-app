@@ -733,6 +733,20 @@ void main() {
       expect(find.text('开始打印 report.pdf'), findsOneWidget);
       expect(find.text('上传失败'), findsOneWidget);
 
+      // The search field must be the only row in its card so its bottom
+      // rounded edge is drawn (not cut off as a middle row).
+      final inputPosition = tester
+          .widget<ItemPositionProvider>(
+            find
+                .ancestor(
+                  of: find.byType(EditableText),
+                  matching: find.byType(ItemPositionProvider),
+                )
+                .first,
+          )
+          .position;
+      expect(inputPosition, ItemPosition.startAndEnd);
+
       // Filter to errors only.
       await tester.tap(find.byKey(const ValueKey('log-filter-error')));
       await tester.pump();
