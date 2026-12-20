@@ -770,7 +770,7 @@ class _PrintPageState extends State<PrintPage> {
         actions: [
           IconButton(
             tooltip: '关闭',
-            icon: const GlyphIcon(Glyphs.close),
+            icon: const AppGlyphIcon(Glyphs.close),
             onPressed: () => Navigator.of(ctx).pop(),
           ),
         ],
@@ -961,12 +961,12 @@ class _PrintPageState extends State<PrintPage> {
           actions: [
             IconButton(
               tooltip: '添加文件',
-              icon: const GlyphIcon(AppGlyphs.add),
+              icon: const AppGlyphIcon(AppGlyphs.add),
               onPressed: c.pickFilesToQueue,
             ),
             IconButton(
               tooltip: '刷新',
-              icon: const GlyphIcon(AppGlyphs.refresh),
+              icon: const AppGlyphIcon(AppGlyphs.refresh),
               onPressed: () {
                 AppHaptics.light();
                 c.refreshServerOverview();
@@ -985,12 +985,12 @@ class _PrintPageState extends State<PrintPage> {
                   title: '服务器',
                   items: [
                     DecorationListItem(
-                      leading: const GlyphBadge(
+                      leading: const AppGlyphBadge(
                         glyph: AppGlyphs.server,
                         tone: GlyphTone.connection,
                       ),
                       title: const Text('连接服务器'),
-                      trailing: const GlyphIcon(Glyphs.chevronForward),
+                      trailing: const AppGlyphIcon(Glyphs.chevronForward),
                       onPressed: widget.onOpenSettings,
                     ),
                   ],
@@ -1009,7 +1009,7 @@ class _PrintPageState extends State<PrintPage> {
                   ],
                   items: [
                     DecorationListItem(
-                      leading: const GlyphBadge(
+                      leading: const AppGlyphBadge(
                         glyph: AppGlyphs.printer,
                         tone: GlyphTone.connection,
                       ),
@@ -1022,22 +1022,22 @@ class _PrintPageState extends State<PrintPage> {
                             ? '${_printerStateLabel(c.selectedPrinterInfo!.state)} · 排队 ${c.selectedPrinterInfo!.queuedJobs}'
                             : (c.connectionError ?? c.activeServer!.name),
                       ),
-                      trailing: const GlyphIcon(Glyphs.chevronForward),
+                      trailing: const AppGlyphIcon(Glyphs.chevronForward),
                       onPressed: _showPrinterPicker,
                     ),
                     DecorationListItem(
-                      leading: const GlyphBadge(
+                      leading: const AppGlyphBadge(
                         glyph: AppGlyphs.sliders,
                         tone: GlyphTone.settings,
                       ),
                       title: const Text('打印选项'),
                       subtitle: Text(_settingsSummary(c.printSettings)),
-                      trailing: const GlyphIcon(Glyphs.chevronForward),
+                      trailing: const AppGlyphIcon(Glyphs.chevronForward),
                       onPressed: _showPrintOptionsSheet,
                     ),
                     if (!c.isGuest)
                       DecorationListItem(
-                        leading: const GlyphBadge(
+                        leading: const AppGlyphBadge(
                           glyph: AppGlyphs.bookmark,
                           tone: GlyphTone.data,
                         ),
@@ -1051,7 +1051,7 @@ class _PrintPageState extends State<PrintPage> {
                                 '${c.presets.length}',
                                 style: context.listValueStyle,
                               ),
-                            const GlyphIcon(Glyphs.chevronForward),
+                            const AppGlyphIcon(Glyphs.chevronForward),
                           ],
                         ),
                         onPressed: _showPresetsSheet,
@@ -1067,32 +1067,32 @@ class _PrintPageState extends State<PrintPage> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    TonalButton(
+                    AppTonalButton(
                       glyph: AppGlyphs.folder,
                       label: '文件',
                       onPressed: c.pickFilesToQueue,
                     ),
                     if (!Platform.isWindows)
-                      TonalButton(
+                      AppTonalButton(
                         glyph: AppGlyphs.camera,
                         label: '拍照',
                         onPressed: c.capturePhotoToQueue,
                       ),
-                    TonalButton(
+                    AppTonalButton(
                       glyph: AppGlyphs.document,
                       label: '文本打印',
                       onPressed: c.activeServer != null && !_busyAction
                           ? _openTextPrintSheet
                           : null,
                     ),
-                    TonalButton(
+                    AppTonalButton(
                       glyph: AppGlyphs.compose,
                       label: '发票拼版',
                       onPressed: c.activeServer != null && !_busyAction
                           ? _openInvoiceComposeSheet
                           : null,
                     ),
-                    TonalButton(
+                    AppTonalButton(
                       glyph: AppGlyphs.image,
                       label: '证件拼版',
                       onPressed: c.activeServer != null && !_busyAction
@@ -1126,7 +1126,7 @@ class _PrintPageState extends State<PrintPage> {
                 items: [
                   if (c.queue.isEmpty)
                     DecorationListItem(
-                      leading: GlyphIcon(
+                      leading: AppGlyphIcon(
                         AppGlyphs.queue,
                         color: cs.onSurfaceVariant,
                       ),
@@ -1138,7 +1138,7 @@ class _PrintPageState extends State<PrintPage> {
                   else ...[
                     if (canMergePhotos) ...[
                       DecorationListItem(
-                        leading: const GlyphIcon(AppGlyphs.image),
+                        leading: const AppGlyphIcon(AppGlyphs.image),
                         title: const Text('合并照片排版'),
                         trailing: Switch(
                           value: c.mergeQueuePhotos,
@@ -1146,9 +1146,9 @@ class _PrintPageState extends State<PrintPage> {
                         ),
                       ),
                       DecorationListItem(
-                        leading: const GlyphIcon(AppGlyphs.document),
+                        leading: const AppGlyphIcon(AppGlyphs.document),
                         title: const Text('合并照片为 PDF 预览'),
-                        trailing: const GlyphIcon(Glyphs.chevronForward),
+                        trailing: const AppGlyphIcon(Glyphs.chevronForward),
                         onPressed: !_busyAction ? _convertMergedPhotos : null,
                       ),
                     ],
@@ -1201,7 +1201,7 @@ class _PrintPageState extends State<PrintPage> {
                                 c.activeServer != null
                             ? _handlePrintAll
                             : null,
-                        icon: const GlyphIcon(AppGlyphs.printer, size: 20),
+                        icon: const AppGlyphIcon(AppGlyphs.printer, size: 20),
                         label: Text(
                           c.isPrintingQueue
                               ? '正在打印…'
@@ -1269,7 +1269,7 @@ class _PrintPageState extends State<PrintPage> {
                 file,
                 fit: BoxFit.cover,
                 cacheWidth: 120,
-                errorBuilder: (_, _, _) => const GlyphBadge(
+                errorBuilder: (_, _, _) => const AppGlyphBadge(
                   glyph: AppGlyphs.image,
                   tone: GlyphTone.data,
                 ),
@@ -1279,7 +1279,7 @@ class _PrintPageState extends State<PrintPage> {
         );
       }
     }
-    return GlyphBadge(
+    return AppGlyphBadge(
       glyph: item.isImage ? AppGlyphs.image : AppGlyphs.document,
       tone: item.isImage ? GlyphTone.data : GlyphTone.system,
     );
@@ -1487,7 +1487,7 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
             actions: [
               IconButton(
                 tooltip: '恢复默认',
-                icon: const GlyphIcon(AppGlyphs.rotateLeft),
+                icon: const AppGlyphIcon(AppGlyphs.rotateLeft),
                 onPressed: () {
                   AppHaptics.medium();
                   c.resetPrintSettingsToDefault();
@@ -1501,7 +1501,7 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
               ),
               IconButton(
                 tooltip: '完成',
-                icon: const GlyphIcon(Glyphs.check),
+                icon: const AppGlyphIcon(Glyphs.check),
                 onPressed: () {
                   final normalized = _normalizePageRange(_pageRangeCtrl.text);
                   if (!_isValidPageRange(normalized)) {
@@ -1581,7 +1581,7 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
                         mainAxisSize: MainAxisSize.min,
                         spacing: 8,
                         children: [
-                          TonalButton(
+                          AppTonalButton(
                             label: '−',
                             onPressed: s.copies > 1
                                 ? () {
@@ -1594,7 +1594,7 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
                             '${s.copies}',
                             style: AppTextStyle.headline.of(context),
                           ),
-                          TonalButton(
+                          AppTonalButton(
                             label: '+',
                             onPressed: s.copies < 99
                                 ? () {
@@ -2000,9 +2000,8 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           spacing: 6,
                           children: [
-                            GlyphIcon(
+                            AppGlyphIcon(
                               AppGlyphs.info,
-                              size: 16,
                               color: context.colorScheme.error,
                             ),
                             Expanded(
@@ -2493,12 +2492,12 @@ class _PrintPresetsSheetState extends State<_PrintPresetsSheet> {
           if (!c.isGuest)
             IconButton(
               tooltip: '保存当前',
-              icon: const GlyphIcon(AppGlyphs.add),
+              icon: const AppGlyphIcon(AppGlyphs.add),
               onPressed: _saveCurrentAsPreset,
             ),
           IconButton(
             tooltip: '关闭',
-            icon: const GlyphIcon(Glyphs.close),
+            icon: const AppGlyphIcon(Glyphs.close),
             onPressed: () => Navigator.of(context).pop(),
           ),
         ],
@@ -2514,7 +2513,7 @@ class _PrintPresetsSheetState extends State<_PrintPresetsSheet> {
                   ),
                   DecorationListItem(
                     title: const Text('恢复默认设置'),
-                    trailing: const GlyphIcon(Glyphs.chevronForward),
+                    trailing: const AppGlyphIcon(Glyphs.chevronForward),
                     onPressed: () {
                       AppHaptics.medium();
                       c.resetPrintSettingsToDefault();
@@ -2538,7 +2537,7 @@ class _PrintPresetsSheetState extends State<_PrintPresetsSheet> {
                             : null,
                         trailing: IconButton(
                           tooltip: '管理',
-                          icon: const GlyphIcon(AppGlyphs.sliders, size: 18),
+                          icon: const AppGlyphIcon(AppGlyphs.sliders),
                           onPressed: () =>
                               _showPresetActions(preset, rowContext),
                         ),
@@ -2719,7 +2718,7 @@ class _TextPrintSheetState extends State<_TextPrintSheet> {
       actions: [
         IconButton(
           tooltip: '关闭',
-          icon: const GlyphIcon(Glyphs.close),
+          icon: const AppGlyphIcon(Glyphs.close),
           onPressed: () => Navigator.of(context).pop(),
         ),
       ],
@@ -2907,7 +2906,7 @@ class _IdCardComposeSheetState extends State<_IdCardComposeSheet> {
         ),
       );
     }
-    return const GlyphBadge(glyph: AppGlyphs.image, tone: GlyphTone.data);
+    return const AppGlyphBadge(glyph: AppGlyphs.image, tone: GlyphTone.data);
   }
 
   @override
@@ -2918,7 +2917,7 @@ class _IdCardComposeSheetState extends State<_IdCardComposeSheet> {
       actions: [
         IconButton(
           tooltip: '关闭',
-          icon: const GlyphIcon(Glyphs.close),
+          icon: const AppGlyphIcon(Glyphs.close),
           onPressed: () => Navigator.of(context).pop(),
         ),
       ],
@@ -2949,10 +2948,10 @@ class _IdCardComposeSheetState extends State<_IdCardComposeSheet> {
                   trailing: _front != null
                       ? IconButton(
                           tooltip: '清除',
-                          icon: const GlyphIcon(Glyphs.close, size: 18),
+                          icon: const AppGlyphIcon(Glyphs.close),
                           onPressed: () => setState(() => _front = null),
                         )
-                      : const GlyphIcon(Glyphs.chevronForward),
+                      : const AppGlyphIcon(Glyphs.chevronForward),
                   onPressed: () => _pickSide(true, rowContext),
                 ),
               ),
@@ -2964,10 +2963,10 @@ class _IdCardComposeSheetState extends State<_IdCardComposeSheet> {
                   trailing: _back != null
                       ? IconButton(
                           tooltip: '清除',
-                          icon: const GlyphIcon(Glyphs.close, size: 18),
+                          icon: const AppGlyphIcon(Glyphs.close),
                           onPressed: () => setState(() => _back = null),
                         )
-                      : const GlyphIcon(Glyphs.chevronForward),
+                      : const AppGlyphIcon(Glyphs.chevronForward),
                   onPressed: () => _pickSide(false, rowContext),
                 ),
               ),
@@ -3069,12 +3068,12 @@ class _InvoiceComposeSheetState extends State<_InvoiceComposeSheet> {
       actions: [
         IconButton(
           tooltip: '添加文件',
-          icon: const GlyphIcon(AppGlyphs.add),
+          icon: const AppGlyphIcon(AppGlyphs.add),
           onPressed: _addFiles,
         ),
         IconButton(
           tooltip: '关闭',
-          icon: const GlyphIcon(Glyphs.close),
+          icon: const AppGlyphIcon(Glyphs.close),
           onPressed: () => Navigator.of(context).pop(),
         ),
       ],
@@ -3087,13 +3086,13 @@ class _InvoiceComposeSheetState extends State<_InvoiceComposeSheet> {
               if (_files.isEmpty)
                 DecorationListItem(
                   title: const Text('添加发票 PDF 或图片'),
-                  trailing: const GlyphIcon(Glyphs.chevronForward),
+                  trailing: const AppGlyphIcon(Glyphs.chevronForward),
                   onPressed: _addFiles,
                 )
               else
                 for (var i = 0; i < _files.length; i++)
                   DecorationListItem(
-                    leading: const GlyphBadge(
+                    leading: const AppGlyphBadge(
                       glyph: AppGlyphs.document,
                       tone: GlyphTone.system,
                     ),
@@ -3104,7 +3103,7 @@ class _InvoiceComposeSheetState extends State<_InvoiceComposeSheet> {
                     ),
                     trailing: IconButton(
                       tooltip: '移除',
-                      icon: const GlyphIcon(Glyphs.close, size: 18),
+                      icon: const AppGlyphIcon(Glyphs.close),
                       onPressed: () => setState(() => _files.removeAt(i)),
                     ),
                   ),

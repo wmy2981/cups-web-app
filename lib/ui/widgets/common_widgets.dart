@@ -99,6 +99,48 @@ void showAppToast(
 
 enum StatusTone { neutral, accent, success, warning, error }
 
+/// A [TonalButton] whose glyph is drawn at the app's single icon size.
+class AppTonalButton extends StatelessWidget {
+  const AppTonalButton({
+    super.key,
+    this.size = TonalButtonSize.section,
+    this.glyph,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final TonalButtonSize size;
+  final Glyph? glyph;
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final glyph = this.glyph;
+    final label = Text(this.label);
+    return ElasticPress(
+      enabled: onPressed != null,
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          color: context.raisedSurfaceLevel.colorOf(context.colorScheme),
+          shape: AppShape.full,
+        ),
+        child: TonalButtonTheme(
+          grouped: true,
+          size: size,
+          child: glyph == null
+              ? FilledButton(onPressed: onPressed, child: label)
+              : FilledButton.icon(
+                  onPressed: onPressed,
+                  icon: AppGlyphIcon(glyph, fill: 1),
+                  label: label,
+                ),
+        ),
+      ),
+    );
+  }
+}
+
 class StatusPill extends StatelessWidget {
   const StatusPill({
     super.key,
@@ -333,7 +375,7 @@ class _AppInputListItemState extends State<AppInputListItem> {
       trailing: widget.obscureText
           ? IconButton(
               tooltip: _obscured ? '显示' : '隐藏',
-              icon: GlyphIcon(
+              icon: AppGlyphIcon(
                 _obscured ? Glyphs.eye : Glyphs.eyeOff,
                 size: 20,
                 color: cs.onSurfaceVariant,
@@ -530,7 +572,7 @@ Future<T?> showOptionPickerSheet<T>({
       actions: [
         IconButton(
           onPressed: () => Navigator.of(sheetCtx).pop(),
-          icon: const GlyphIcon(Glyphs.close),
+          icon: const AppGlyphIcon(Glyphs.close),
           tooltip: '关闭',
         ),
       ],
@@ -547,7 +589,7 @@ Future<T?> showOptionPickerSheet<T>({
                       : null,
                   isSelected: opt.value == selected,
                   trailing: opt.value == selected
-                      ? GlyphIcon(
+                      ? AppGlyphIcon(
                           Glyphs.check,
                           color: sheetCtx.colorScheme.primary,
                           size: 20,
@@ -988,7 +1030,7 @@ class _FilePreviewSheetState extends State<_FilePreviewSheet> {
       actions: [
         IconButton(
           tooltip: '关闭',
-          icon: const GlyphIcon(Glyphs.close),
+          icon: const AppGlyphIcon(Glyphs.close),
           onPressed: () => Navigator.of(context).pop(),
         ),
       ],
@@ -1000,7 +1042,7 @@ class _FilePreviewSheetState extends State<_FilePreviewSheet> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                TonalButton(
+                AppTonalButton(
                   glyph: AppGlyphs.download,
                   label: '保存',
                   onPressed: () async {
@@ -1022,7 +1064,7 @@ class _FilePreviewSheetState extends State<_FilePreviewSheet> {
                     );
                   },
                 ),
-                TonalButton(
+                AppTonalButton(
                   glyph: AppGlyphs.share,
                   label: '分享',
                   onPressed: () async {
@@ -1035,7 +1077,7 @@ class _FilePreviewSheetState extends State<_FilePreviewSheet> {
                     );
                   },
                 ),
-                TonalButton(
+                AppTonalButton(
                   glyph: AppGlyphs.externalLink,
                   label: '打开',
                   onPressed: () async {
@@ -1049,7 +1091,7 @@ class _FilePreviewSheetState extends State<_FilePreviewSheet> {
                   },
                 ),
                 if (_isImage) ...[
-                  TonalButton(
+                  AppTonalButton(
                     glyph: AppGlyphs.rotateLeft,
                     label: '向左旋转',
                     onPressed: () {
@@ -1057,7 +1099,7 @@ class _FilePreviewSheetState extends State<_FilePreviewSheet> {
                       _setRotation(_rotation - 90);
                     },
                   ),
-                  TonalButton(
+                  AppTonalButton(
                     glyph: AppGlyphs.rotateRight,
                     label: '向右旋转',
                     onPressed: () {
@@ -1069,7 +1111,7 @@ class _FilePreviewSheetState extends State<_FilePreviewSheet> {
                 if (widget.onAddToQueue != null ||
                     widget.onAddToQueueData != null)
                   FilledButton.icon(
-                    icon: const GlyphIcon(AppGlyphs.printer, size: 18),
+                    icon: const AppGlyphIcon(AppGlyphs.printer),
                     label: const Text('加入队列'),
                     onPressed: () async {
                       if (widget.onAddToQueueData != null) {
@@ -1163,7 +1205,7 @@ class _FilePreviewSheetState extends State<_FilePreviewSheet> {
               mainAxisAlignment: MainAxisAlignment.center,
               spacing: 12,
               children: [
-                TonalButton(
+                AppTonalButton(
                   label: '上一页',
                   onPressed: _page > 1 && !_loadingPage
                       ? () {
@@ -1176,7 +1218,7 @@ class _FilePreviewSheetState extends State<_FilePreviewSheet> {
                   _totalPages != null ? '$_page / $_totalPages' : '第 $_page 页',
                   style: AppTextStyle.subheadline.of(context, emphasized: true),
                 ),
-                TonalButton(
+                AppTonalButton(
                   label: '下一页',
                   onPressed:
                       (_totalPages == null || _page < _totalPages!) &&

@@ -175,7 +175,7 @@ class _LogViewerSheetState extends State<_LogViewerSheet> {
           actions: [
             IconButton(
               tooltip: '关闭',
-              icon: const GlyphIcon(Glyphs.close),
+              icon: const AppGlyphIcon(Glyphs.close),
               onPressed: () => Navigator.of(context).pop(),
             ),
           ],
@@ -186,7 +186,7 @@ class _LogViewerSheetState extends State<_LogViewerSheet> {
                 title: '日志概况',
                 items: [
                   DecorationListItem(
-                    leading: const GlyphBadge(
+                    leading: const AppGlyphBadge(
                       glyph: AppGlyphs.document,
                       tone: GlyphTone.data,
                     ),
@@ -227,17 +227,17 @@ class _LogViewerSheetState extends State<_LogViewerSheet> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    TonalButton(
+                    AppTonalButton(
                       glyph: AppGlyphs.download,
                       label: '导出日志',
                       onPressed: _busy ? null : _export,
                     ),
-                    TonalButton(
+                    AppTonalButton(
                       glyph: AppGlyphs.folder,
                       label: '打开目录',
                       onPressed: _busy ? null : _openDirectory,
                     ),
-                    TonalButton(
+                    AppTonalButton(
                       glyph: AppGlyphs.trash,
                       label: '清空',
                       onPressed: _busy ? null : _clear,

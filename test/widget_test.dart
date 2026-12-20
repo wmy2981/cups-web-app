@@ -19,6 +19,7 @@ import 'package:cups_web_app/services/cups_api_client.dart';
 import 'package:cups_web_app/services/local_storage.dart';
 import 'package:cups_web_app/services/native_bridge.dart';
 import 'package:cups_web_app/state/app_controller.dart';
+import 'package:cups_web_app/ui/app_glyphs.dart';
 import 'package:cups_web_app/ui/app_l10n.dart';
 import 'package:cups_web_app/ui/widgets/common_widgets.dart';
 
@@ -510,6 +511,43 @@ void main() {
       }
     });
 
+    testWidgets('every inline icon renders at the shared app icon size', (
+      tester,
+    ) async {
+      final tmpDir = Directory.systemTemp.createTempSync('cups_web_icons_');
+      addTearDown(() => tmpDir.deleteSync(recursive: true));
+
+      final ctrl = AppController(
+        storage: LocalStorageService(overrideDirectory: tmpDir.path),
+      );
+      await tester.pumpWidget(CupsWebApp(controller: ctrl));
+      await tester.pump();
+
+      for (final label in ['打印', '任务', '扫描', '设置']) {
+        await tester.tap(find.text(label).first);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        final icons = tester.widgetList<AppGlyphIcon>(
+          find.byType(AppGlyphIcon),
+        );
+        expect(icons, isNotEmpty, reason: 'tab $label');
+        for (final icon in icons) {
+          expect(
+            icon.size ?? appIconSize,
+            appIconSize,
+            reason: 'tab $label keeps every icon at the shared size',
+          );
+        }
+      }
+
+      await tester.drag(find.byType(ListView).first, const Offset(0, -1400));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(AppGlyphBadge), findsWidgets);
+      expect(find.text('上游项目'), findsOneWidget);
+      expect(find.text('App 仓库'), findsOneWidget);
+    });
+
     testWidgets('settings pickers use anchored dropdown menus', (
       tester,
     ) async {
@@ -825,7 +863,7 @@ void main() {
         find.textContaining('日期格式 YYYY-MM-DD'),
       );
       final action = tester.getRect(
-        find.widgetWithText(TonalButton, '应用筛选'),
+        find.widgetWithText(AppTonalButton, '应用筛选'),
       );
       expect(
         hint.bottom,

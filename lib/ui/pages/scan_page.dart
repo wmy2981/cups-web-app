@@ -674,7 +674,7 @@ class _ScanPageState extends State<ScanPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 12,
           children: [
-            GlyphIcon(AppGlyphs.scan, size: 22, color: cs.error),
+            AppGlyphIcon(AppGlyphs.scan, color: cs.error),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -719,7 +719,7 @@ class _ScanPageState extends State<ScanPage> {
           actions: [
             IconButton(
               tooltip: '刷新',
-              icon: const GlyphIcon(AppGlyphs.refresh),
+              icon: const AppGlyphIcon(AppGlyphs.refresh),
               onPressed: _handleRefresh,
             ),
           ],
@@ -734,7 +734,7 @@ class _ScanPageState extends State<ScanPage> {
                   items: [
                     Builder(
                       builder: (rowContext) => DecorationListItem(
-                        leading: const GlyphBadge(
+                        leading: const AppGlyphBadge(
                           glyph: AppGlyphs.scan,
                           tone: GlyphTone.connection,
                         ),
@@ -752,7 +752,7 @@ class _ScanPageState extends State<ScanPage> {
                                     ? StatusTone.success
                                     : StatusTone.error,
                               )
-                            : const GlyphIcon(Glyphs.chevronForward),
+                            : const AppGlyphIcon(Glyphs.chevronForward),
                         onPressed: c.scanDevices.isEmpty
                             ? () => _loadAll(forceDevices: true)
                             : () async {
@@ -913,7 +913,7 @@ class _ScanPageState extends State<ScanPage> {
                                   !(_activeJob?.isRunning ?? false)
                               ? _startScan
                               : null,
-                          icon: const GlyphIcon(AppGlyphs.scan, size: 18),
+                          icon: const AppGlyphIcon(AppGlyphs.scan),
                           label: Text(
                             (_activeJob?.isRunning ?? false) ? '扫描中…' : '开始扫描',
                           ),
@@ -932,7 +932,7 @@ class _ScanPageState extends State<ScanPage> {
                     title: '当前任务',
                     items: [
                       DecorationListItem(
-                        leading: const GlyphBadge(
+                        leading: const AppGlyphBadge(
                           glyph: AppGlyphs.scan,
                           tone: GlyphTone.connection,
                         ),
@@ -1022,7 +1022,7 @@ class _ScanPageState extends State<ScanPage> {
                           spacing: 6,
                           children: [
                             Text('$_limit 条', style: context.listValueStyle),
-                            const GlyphIcon(Glyphs.chevronForward),
+                            const AppGlyphIcon(Glyphs.chevronForward),
                           ],
                         ),
                         onPressed: () async {
@@ -1050,11 +1050,11 @@ class _ScanPageState extends State<ScanPage> {
                       Expanded(
                         child: FilledButton.icon(
                           onPressed: _applyFilters,
-                          icon: const GlyphIcon(AppGlyphs.sliders, size: 18),
+                          icon: const AppGlyphIcon(AppGlyphs.sliders),
                           label: const Text('查询'),
                         ),
                       ),
-                      TonalButton(label: '清除', onPressed: _clearFilters),
+                      AppTonalButton(label: '清除', onPressed: _clearFilters),
                     ],
                   ),
                 ),
@@ -1069,7 +1069,7 @@ class _ScanPageState extends State<ScanPage> {
                     else
                       for (final rec in c.scanRecords)
                         DecorationListItem(
-                          leading: GlyphBadge(
+                          leading: AppGlyphBadge(
                             glyph: rec.format == 'pdf'
                                 ? AppGlyphs.document
                                 : AppGlyphs.image,
@@ -1124,7 +1124,7 @@ class _ScanPageState extends State<ScanPage> {
                           ),
                           trailing: IconButton(
                             tooltip: '删除',
-                            icon: const GlyphIcon(AppGlyphs.trash, size: 18),
+                            icon: const AppGlyphIcon(AppGlyphs.trash),
                             onPressed: () => _deleteScanRecord(rec),
                           ),
                           onPressed: rec.status == 'succeeded'

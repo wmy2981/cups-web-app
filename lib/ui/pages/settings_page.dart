@@ -153,7 +153,7 @@ class _SettingsPageState extends State<SettingsPage>
           actions: [
             IconButton(
               tooltip: '添加服务器',
-              icon: const GlyphIcon(AppGlyphs.add),
+              icon: const AppGlyphIcon(AppGlyphs.add),
               onPressed: () => _openServerEditor(context),
             ),
           ],
@@ -166,18 +166,18 @@ class _SettingsPageState extends State<SettingsPage>
                 items: [
                   if (controller.servers.isEmpty)
                     DecorationListItem(
-                      leading: const GlyphBadge(
+                      leading: const AppGlyphBadge(
                         glyph: AppGlyphs.server,
                         tone: GlyphTone.connection,
                       ),
                       title: const Text('添加服务器'),
-                      trailing: const GlyphIcon(Glyphs.chevronForward),
+                      trailing: const AppGlyphIcon(Glyphs.chevronForward),
                       onPressed: () => _openServerEditor(context),
                     )
                   else ...[
                     for (final server in controller.servers)
                       DecorationListItem(
-                        leading: GlyphBadge(
+                        leading: AppGlyphBadge(
                           glyph: AppGlyphs.server,
                           tone: server.id == controller.activeServerId
                               ? GlyphTone.connection
@@ -198,17 +198,16 @@ class _SettingsPageState extends State<SettingsPage>
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             if (server.id == controller.activeServerId)
-                              GlyphIcon(
+                              AppGlyphIcon(
                                 Glyphs.check,
                                 color: cs.primary,
                                 size: 20,
                               ),
                             IconButton(
                               tooltip: '编辑',
-                              icon: const GlyphIcon(
+                              icon: const AppGlyphIcon(
                                 AppGlyphs.sliders,
-                                size: 18,
-                              ),
+                                                              ),
                               onPressed: () => _openServerEditor(
                                 context,
                                 existing: server,
@@ -222,9 +221,9 @@ class _SettingsPageState extends State<SettingsPage>
                         },
                       ),
                     DecorationListItem(
-                      leading: const GlyphIcon(AppGlyphs.add, size: 20),
+                      leading: const AppGlyphIcon(AppGlyphs.add, size: 20),
                       title: const Text('添加服务器'),
-                      trailing: const GlyphIcon(Glyphs.chevronForward),
+                      trailing: const AppGlyphIcon(Glyphs.chevronForward),
                       onPressed: () => _openServerEditor(context),
                     ),
                   ],
@@ -387,9 +386,8 @@ class _SettingsPageState extends State<SettingsPage>
                                   !theme.useDynamicColor &&
                                       theme.seedColorValue == swatch.color
                                   ? const Center(
-                                      child: GlyphIcon(
+                                      child: AppGlyphIcon(
                                         Glyphs.check,
-                                        size: 15,
                                         color: Colors.white,
                                       ),
                                     )
@@ -407,7 +405,7 @@ class _SettingsPageState extends State<SettingsPage>
                 title: '通知',
                 items: [
                   DecorationListItem(
-                    leading: const GlyphBadge(
+                    leading: const AppGlyphBadge(
                       glyph: AppGlyphs.bell,
                       tone: GlyphTone.settings,
                     ),
@@ -426,13 +424,13 @@ class _SettingsPageState extends State<SettingsPage>
                   ),
                   DecorationListItem(
                     title: const Text('系统通知设置'),
-                    trailing: const GlyphIcon(Glyphs.chevronForward),
+                    trailing: const AppGlyphIcon(Glyphs.chevronForward),
                     onPressed: () => _openSystemNotificationSettings(context),
                   ),
                   DecorationListItem(
                     title: const Text('测试通知'),
                     subtitle: const Text('发送一条测试通知，检查系统通知是否正常'),
-                    trailing: const GlyphIcon(Glyphs.chevronForward),
+                    trailing: const AppGlyphIcon(Glyphs.chevronForward),
                     onPressed: () => _sendTestNotification(context),
                   ),
                   DecorationListItem(
@@ -558,13 +556,13 @@ class _SettingsPageState extends State<SettingsPage>
                 title: '诊断',
                 items: [
                   DecorationListItem(
-                    leading: const GlyphBadge(
+                    leading: const AppGlyphBadge(
                       glyph: AppGlyphs.document,
                       tone: GlyphTone.data,
                     ),
                     title: const Text('运行日志'),
                     subtitle: const Text('查看、搜索、筛选与导出应用日志'),
-                    trailing: const GlyphIcon(Glyphs.chevronForward),
+                    trailing: const AppGlyphIcon(Glyphs.chevronForward),
                     onPressed: () => _openLogs(context),
                   ),
                 ],
@@ -583,29 +581,27 @@ class _SettingsPageState extends State<SettingsPage>
                     ),
                   ),
                   DecorationListItem(
-                    leading: const GlyphBadge(
+                    leading: const AppGlyphBadge(
                       glyph: AppGlyphs.github,
                       tone: GlyphTone.connection,
                     ),
                     title: const Text('App 仓库'),
                     subtitle: const Text('wmy2981/cups-web-app'),
-                    trailing: const GlyphIcon(
+                    trailing: const AppGlyphIcon(
                       AppGlyphs.externalLink,
-                      size: 18,
-                    ),
+                                          ),
                     onPressed: () => _openRepo(context, _appRepoUrl),
                   ),
                   DecorationListItem(
-                    leading: const GlyphBadge(
+                    leading: const AppGlyphBadge(
                       glyph: AppGlyphs.repo,
                       tone: GlyphTone.data,
                     ),
                     title: const Text('上游项目'),
                     subtitle: const Text('hanxi/cups-web'),
-                    trailing: const GlyphIcon(
+                    trailing: const AppGlyphIcon(
                       AppGlyphs.externalLink,
-                      size: 18,
-                    ),
+                                          ),
                     onPressed: () => _openRepo(context, _upstreamRepoUrl),
                   ),
                 ],
@@ -747,7 +743,7 @@ class _ServerEditorSheetState extends State<_ServerEditorSheet> {
       actions: [
         IconButton(
           tooltip: '关闭',
-          icon: const GlyphIcon(Glyphs.close),
+          icon: const AppGlyphIcon(Glyphs.close),
           onPressed: () => Navigator.of(context).pop(),
         ),
       ],

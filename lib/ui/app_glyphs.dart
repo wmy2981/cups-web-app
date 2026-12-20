@@ -1,5 +1,16 @@
+import 'dart:math' as math;
+import 'dart:ui' show lerpDouble;
+
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/icons/icons.dart';
+import 'package:prism_ui/prism_ui.dart';
+
+/// The rendered side length every inline icon in the app shares.
+const double appIconSize = 20;
+
+/// Optical ink box, in the glyphs' 24-unit grid, that every icon is normalized
+/// into so glyphs with different native footprints read as the same size.
+const double _normalizedGlyphInk = 21.6;
 
 /// Custom stroke-based vector glyphs matching prism_ui's 24×24 glyph engine.
 abstract final class AppGlyphs {
@@ -413,6 +424,256 @@ abstract final class AppGlyphs {
     ),
   ]);
 }
+
+/// A [Glyph] drawn at the app's single icon size, with its ink normalized to
+/// the same optical box as every other icon.
+class AppGlyphIcon extends StatelessWidget implements ListLeadingSpace {
+  const AppGlyphIcon(this.glyph, {super.key, this.fill, this.size, this.color});
+
+  final Glyph glyph;
+  final double? fill;
+  final double? size;
+  final Color? color;
+
+  @override
+  ListLeadingFit leadingFitIn(BuildContext context) => ListLeadingFit.ink(
+    listLeadingGlyphInkInset * (size ?? appIconSize) / Glyph.size,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final iconTheme = IconTheme.of(context);
+    final color = this.color ?? iconTheme.color!;
+    final opacity = iconTheme.opacity ?? 1;
+    final side = size ?? appIconSize;
+    final icon = SizedBox.square(
+      dimension: side,
+      child: Center(
+        child: CustomPaint(
+          size: Size.square(side),
+          painter: _AppGlyphPainter(
+            glyph: glyph,
+            fill: fill ?? iconTheme.fill ?? 0,
+            color: color.withValues(alpha: color.a * opacity),
+          ),
+        ),
+      ),
+    );
+    if (glyph.matchTextDirection &&
+        Directionality.of(context) == TextDirection.rtl) {
+      return Transform.flip(flipX: true, child: icon);
+    }
+    return icon;
+  }
+}
+
+/// The same filled plate as prism_ui's `GlyphBadge`, drawing the normalized
+/// [AppGlyphIcon] so badge glyphs share the app's icon size.
+class AppGlyphBadge extends StatelessWidget implements ListLeadingSpace {
+  const AppGlyphBadge({super.key, required this.glyph, required this.tone});
+
+  final Glyph glyph;
+  final GlyphTone tone;
+
+  @override
+  ListLeadingFit leadingFitIn(BuildContext context) =>
+      const ListLeadingFit.badge();
+
+  @override
+  Widget build(BuildContext context) {
+    final (plate, color) = context.colorScheme.glyphFills.of(tone);
+    return DecoratedBox(
+      decoration: ShapeDecoration(color: plate, shape: AppShape.sm),
+      child: SizedBox.square(
+        dimension: listBadgeSize,
+        child: Center(
+          child: AppGlyphIcon(glyph, size: appIconSize, color: color, fill: 1),
+        ),
+      ),
+    );
+  }
+}
+
+const _glyphGrid = Rect.fromLTWH(0, 0, Glyph.size, Glyph.size);
+const _glyphCenter = Offset(Glyph.size / 2, Glyph.size / 2);
+const _fillStart = Glyph.strokeWidth / 2;
+const _detailSwap = 0.5;
+const _filledLineWidth = 2.2;
+
+/// Draws a [Glyph] like prism_ui's glyph painter, but scales its geometry so
+/// the ink spans [_normalizedGlyphInk] on the longest side. Stroke widths are
+/// compensated so they keep their original rendered weight.
+class _AppGlyphPainter extends CustomPainter {
+  const _AppGlyphPainter({
+    required this.glyph,
+    required this.fill,
+    required this.color,
+  });
+
+  final Glyph glyph;
+  final double fill;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final opaque = color.withValues(alpha: 1);
+    final (center, scale) = _fitGeometry();
+    final stroke = _stroke(opaque, Glyph.strokeWidth / scale);
+    final lineWidth = lerpDouble(
+      Glyph.strokeWidth,
+      _filledLineWidth,
+      fill.clamp(0, 1),
+    )!;
+    final line = _stroke(opaque, lineWidth / scale);
+    final area = Paint()..color = opaque;
+    Paint paintFor(GlyphShape shape) => shape.solid
+        ? area
+        : shape.role == GlyphRole.line
+        ? line
+        : stroke;
+
+    final cut = fill > _detailSwap;
+    final detailScale = cut
+        ? (fill - _detailSwap) / (1 - _detailSwap)
+        : 1 - fill / _detailSwap;
+    canvas.save();
+    canvas.scale(size.shortestSide / Glyph.size);
+    final cutsDetails =
+        cut &&
+        detailScale > 0 &&
+        glyph.shapes.any((shape) => shape.role == GlyphRole.detail);
+    if (color.a < 1 || cutsDetails) {
+      canvas.saveLayer(
+        _glyphGrid,
+        Paint()..color = Color.fromRGBO(0, 0, 0, color.a),
+      );
+    } else {
+      canvas.save();
+    }
+    canvas
+      ..translate(_glyphCenter.dx, _glyphCenter.dy)
+      ..scale(scale)
+      ..translate(-center.dx, -center.dy);
+    for (final shape in glyph.shapes) {
+      if (shape.role == GlyphRole.body) {
+        _paintFill(canvas, shape.path, opaque);
+      }
+    }
+    if (detailScale > 0) {
+      for (final shape in glyph.shapes) {
+        if (shape.role == GlyphRole.detail) {
+          _paintDetail(canvas, shape, opaque, detailScale, scale, cut: cut);
+        }
+      }
+    }
+    for (final shape in glyph.shapes) {
+      if (shape.role == GlyphRole.line && shape.solid) {
+        _drawScaled(canvas, shape.path, area, lineWidth / Glyph.strokeWidth);
+      } else if (shape.role != GlyphRole.detail) {
+        canvas.drawPath(shape.path, paintFor(shape));
+      }
+    }
+    canvas.restore();
+    canvas.restore();
+  }
+
+  (Offset, double) _fitGeometry() {
+    final lineWidth = lerpDouble(
+      Glyph.strokeWidth,
+      _filledLineWidth,
+      fill.clamp(0, 1),
+    )!;
+    Rect? ink;
+    for (final shape in glyph.shapes) {
+      if (fill > _detailSwap && shape.role == GlyphRole.detail) {
+        continue;
+      }
+      var bounds = shape.path.getBounds();
+      if (!shape.solid) {
+        final width = shape.role == GlyphRole.line
+            ? lineWidth
+            : Glyph.strokeWidth;
+        bounds = bounds.inflate(width / 2);
+      }
+      ink = ink == null ? bounds : ink.expandToInclude(bounds);
+    }
+    if (ink == null || ink.isEmpty) {
+      return (_glyphCenter, 1);
+    }
+    final longest = math.max(ink.width, ink.height);
+    if (longest <= 0) {
+      return (ink.center, 1);
+    }
+    return (ink.center, _normalizedGlyphInk / longest);
+  }
+
+  void _paintFill(Canvas canvas, Path body, Color color) {
+    if (fill <= 0) {
+      return;
+    }
+    if (fill >= 1) {
+      canvas.drawPath(body, Paint()..color = color);
+      return;
+    }
+    final depth = body.getBounds().shortestSide / 2;
+    final reach = _fillStart + (depth - _fillStart) * fill;
+    canvas.save();
+    canvas.clipPath(body);
+    canvas.drawPath(body, _stroke(color, reach * 2));
+    canvas.restore();
+  }
+
+  void _paintDetail(
+    Canvas canvas,
+    GlyphShape detail,
+    Color color,
+    double scale,
+    double geometryScale, {
+    required bool cut,
+  }) {
+    final blendMode = cut ? BlendMode.clear : BlendMode.srcOver;
+    if (!detail.solid) {
+      canvas.drawPath(
+        detail.path,
+        _stroke(color, Glyph.strokeWidth * scale / geometryScale)
+          ..blendMode = blendMode,
+      );
+      return;
+    }
+    _drawScaled(
+      canvas,
+      detail.path,
+      Paint()
+        ..color = color
+        ..blendMode = blendMode,
+      scale,
+    );
+  }
+
+  void _drawScaled(Canvas canvas, Path path, Paint paint, double scale) {
+    final center = path.getBounds().center;
+    canvas.save();
+    canvas
+      ..translate(center.dx, center.dy)
+      ..scale(scale)
+      ..translate(-center.dx, -center.dy);
+    canvas.drawPath(path, paint);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_AppGlyphPainter oldDelegate) =>
+      glyph != oldDelegate.glyph ||
+      fill != oldDelegate.fill ||
+      color != oldDelegate.color;
+}
+
+Paint _stroke(Color color, double width) => Paint()
+  ..color = color
+  ..style = PaintingStyle.stroke
+  ..strokeWidth = width
+  ..strokeCap = StrokeCap.round
+  ..strokeJoin = StrokeJoin.round;
 
 /// Native vector brand icon painted identically to assets/icon.svg and the launcher icon.
 class AppBrandMark extends StatelessWidget {

@@ -948,12 +948,12 @@ class _JobsPageState extends State<JobsPage> {
           if (_tab == _JobsTab.scheduled && c.activeServer != null)
             IconButton(
               tooltip: '新建定时任务',
-              icon: const GlyphIcon(AppGlyphs.add),
+              icon: const AppGlyphIcon(AppGlyphs.add),
               onPressed: () => _openScheduledTaskSheet(),
             ),
           IconButton(
             tooltip: '刷新',
-            icon: const GlyphIcon(AppGlyphs.refresh),
+            icon: const AppGlyphIcon(AppGlyphs.refresh),
             onPressed: () {
               AppHaptics.light();
               _refreshCurrentTab();
@@ -1021,7 +1021,7 @@ class _JobsPageState extends State<JobsPage> {
         else
           for (final job in c.cupsJobs)
             DecorationListItem(
-              leading: const GlyphBadge(
+              leading: const AppGlyphBadge(
                 glyph: AppGlyphs.printer,
                 tone: GlyphTone.connection,
               ),
@@ -1045,7 +1045,7 @@ class _JobsPageState extends State<JobsPage> {
                   ),
                   IconButton(
                     tooltip: '取消',
-                    icon: const GlyphIcon(Glyphs.close, size: 18),
+                    icon: const AppGlyphIcon(Glyphs.close),
                     onPressed: () async {
                       final ok = await showConfirmDialog(
                         context: context,
@@ -1124,7 +1124,7 @@ class _JobsPageState extends State<JobsPage> {
           child: Row(
             children: [
               Expanded(
-                child: TonalButton(
+                child: AppTonalButton(
                   glyph: AppGlyphs.sliders,
                   label: '应用筛选',
                   onPressed: _applyRecordFilters,
@@ -1132,7 +1132,7 @@ class _JobsPageState extends State<JobsPage> {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: TonalButton(
+                child: AppTonalButton(
                   glyph: Glyphs.close,
                   label: '清除',
                   onPressed: _hasRecordFilters ? _clearRecordFilters : null,
@@ -1152,7 +1152,7 @@ class _JobsPageState extends State<JobsPage> {
               for (final rec in c.printRecords)
                 Builder(
                   builder: (rowCtx) => DecorationListItem(
-                    leading: const GlyphBadge(
+                    leading: const AppGlyphBadge(
                       glyph: AppGlyphs.document,
                       tone: GlyphTone.data,
                     ),
@@ -1196,21 +1196,21 @@ class _JobsPageState extends State<JobsPage> {
           atTop: true,
           items: [
             DecorationListItem(
-              leading: const GlyphBadge(
+              leading: const AppGlyphBadge(
                 glyph: AppGlyphs.image,
                 tone: GlyphTone.data,
               ),
               title: const Text('预览每日壁纸'),
-              trailing: const GlyphIcon(Glyphs.chevronForward),
+              trailing: const AppGlyphIcon(Glyphs.chevronForward),
               onPressed: _previewBingWallpaper,
             ),
             DecorationListItem(
-              leading: const GlyphBadge(
+              leading: const AppGlyphBadge(
                 glyph: AppGlyphs.calendar,
                 tone: GlyphTone.connection,
               ),
               title: const Text('新建定时任务'),
-              trailing: const GlyphIcon(Glyphs.chevronForward),
+              trailing: const AppGlyphIcon(Glyphs.chevronForward),
               onPressed: () => _openScheduledTaskSheet(),
             ),
           ],
@@ -1330,7 +1330,7 @@ class _JobsPageState extends State<JobsPage> {
                       Builder(
                         builder: (rowCtx) => IconButton(
                           tooltip: '更多操作',
-                          icon: const GlyphIcon(Glyphs.more),
+                          icon: const AppGlyphIcon(Glyphs.more),
                           onPressed: busy
                               ? null
                               : () => _showTaskActions(task, rowCtx),
@@ -1618,7 +1618,7 @@ class _RecordDetailSheet extends StatelessWidget {
       actions: [
         IconButton(
           tooltip: '关闭',
-          icon: const GlyphIcon(Glyphs.close),
+          icon: const AppGlyphIcon(Glyphs.close),
           onPressed: () => Navigator.of(context).pop(),
         ),
       ],
@@ -1738,7 +1738,7 @@ class _ReprintSheetState extends State<_ReprintSheet> {
       actions: [
         IconButton(
           tooltip: '关闭',
-          icon: const GlyphIcon(Glyphs.close),
+          icon: const AppGlyphIcon(Glyphs.close),
           onPressed: () => Navigator.of(context).pop(false),
         ),
       ],
@@ -1748,7 +1748,7 @@ class _ReprintSheetState extends State<_ReprintSheet> {
             atTop: true,
             items: [
               DecorationListItem(
-                leading: const GlyphBadge(
+                leading: const AppGlyphBadge(
                   glyph: AppGlyphs.document,
                   tone: GlyphTone.data,
                 ),
@@ -2016,7 +2016,7 @@ class _PrintSettingsEditorState extends State<_PrintSettingsEditor> {
                 style: rowCtx.listValueStyle,
               ),
             ),
-            const GlyphIcon(Glyphs.chevronForward, size: 18),
+            const AppGlyphIcon(Glyphs.chevronForward),
           ],
         ),
         onPressed: () async {
@@ -2056,7 +2056,7 @@ class _PrintSettingsEditorState extends State<_PrintSettingsEditor> {
         mainAxisSize: MainAxisSize.min,
         spacing: 8,
         children: [
-          TonalButton(
+          AppTonalButton(
             label: '−',
             onPressed: s.copies > 1
                 ? () {
@@ -2066,7 +2066,7 @@ class _PrintSettingsEditorState extends State<_PrintSettingsEditor> {
                 : null,
           ),
           Text('${s.copies}', style: AppTextStyle.headline.of(context)),
-          TonalButton(
+          AppTonalButton(
             label: '+',
             onPressed: s.copies < 99
                 ? () {
@@ -2102,7 +2102,7 @@ class _PrintSettingsEditorState extends State<_PrintSettingsEditor> {
           spacing: 4,
           children: [
             Text(_sidesLabel(s.sides), style: rowCtx.listValueStyle),
-            const GlyphIcon(Glyphs.chevronForward, size: 18),
+            const AppGlyphIcon(Glyphs.chevronForward),
           ],
         ),
         onPressed: () async {
@@ -2135,7 +2135,7 @@ class _PrintSettingsEditorState extends State<_PrintSettingsEditor> {
               _orientationLabel(s.orientation),
               style: rowCtx.listValueStyle,
             ),
-            const GlyphIcon(Glyphs.chevronForward, size: 18),
+            const AppGlyphIcon(Glyphs.chevronForward),
           ],
         ),
         onPressed: () async {
@@ -2186,7 +2186,7 @@ class _PrintSettingsEditorState extends State<_PrintSettingsEditor> {
                 style: rowCtx.listValueStyle,
               ),
             ),
-            const GlyphIcon(Glyphs.chevronForward, size: 18),
+            const AppGlyphIcon(Glyphs.chevronForward),
           ],
         ),
         onPressed: () async {
@@ -2276,7 +2276,7 @@ class _PrintSettingsEditorState extends State<_PrintSettingsEditor> {
                 style: rowCtx.listValueStyle,
               ),
             ),
-            const GlyphIcon(Glyphs.chevronForward, size: 18),
+            const AppGlyphIcon(Glyphs.chevronForward),
           ],
         ),
         onPressed: () async {
@@ -2370,7 +2370,7 @@ class _PrintSettingsEditorState extends State<_PrintSettingsEditor> {
           spacing: 4,
           children: [
             Text(current?.label ?? '默认', style: rowCtx.listValueStyle),
-            const GlyphIcon(Glyphs.chevronForward, size: 18),
+            const AppGlyphIcon(Glyphs.chevronForward),
           ],
         ),
         onPressed: () async {
@@ -2441,7 +2441,7 @@ class _PrintSettingsEditorState extends State<_PrintSettingsEditor> {
                   : _scalingLabel(s.printScaling),
               style: rowCtx.listValueStyle,
             ),
-            const GlyphIcon(Glyphs.chevronForward, size: 18),
+            const AppGlyphIcon(Glyphs.chevronForward),
           ],
         ),
         onPressed: () async {
@@ -2512,7 +2512,7 @@ class _PrintSettingsEditorState extends State<_PrintSettingsEditor> {
             spacing: 4,
             children: [
               Text(_pageSetLabel(s.pageSet), style: rowCtx.listValueStyle),
-              const GlyphIcon(Glyphs.chevronForward, size: 18),
+              const AppGlyphIcon(Glyphs.chevronForward),
             ],
           ),
           onPressed: () async {
@@ -2548,7 +2548,7 @@ class _PrintSettingsEditorState extends State<_PrintSettingsEditor> {
                 s.numberUp == 1 ? '1 页' : '${s.numberUp} 合 1',
                 style: rowCtx.listValueStyle,
               ),
-              const GlyphIcon(Glyphs.chevronForward, size: 18),
+              const AppGlyphIcon(Glyphs.chevronForward),
             ],
           ),
           onPressed: () async {
@@ -2581,7 +2581,7 @@ class _PrintSettingsEditorState extends State<_PrintSettingsEditor> {
                   _numberUpLayoutLabel(s.numberUpLayout),
                   style: rowCtx.listValueStyle,
                 ),
-                const GlyphIcon(Glyphs.chevronForward, size: 18),
+                const AppGlyphIcon(Glyphs.chevronForward),
               ],
             ),
             onPressed: () async {
@@ -2650,7 +2650,7 @@ class _PrintSettingsEditorState extends State<_PrintSettingsEditor> {
             spacing: 4,
             children: [
               Text('${s.imagesPerPage} 张/页', style: rowCtx.listValueStyle),
-              const GlyphIcon(Glyphs.chevronForward, size: 18),
+              const AppGlyphIcon(Glyphs.chevronForward),
             ],
           ),
           onPressed: () async {
@@ -3155,7 +3155,7 @@ class _ScheduledTaskSheetState extends State<_ScheduledTaskSheet> {
       actions: [
         IconButton(
           tooltip: '关闭',
-          icon: const GlyphIcon(Glyphs.close),
+          icon: const AppGlyphIcon(Glyphs.close),
           onPressed: () => Navigator.of(context).pop(false),
         ),
       ],
@@ -3211,7 +3211,7 @@ class _ScheduledTaskSheetState extends State<_ScheduledTaskSheet> {
                         _pickedFiles.isEmpty ? '选择' : '继续添加',
                         style: context.listValueStyle,
                       ),
-                      const GlyphIcon(Glyphs.chevronForward),
+                      const AppGlyphIcon(Glyphs.chevronForward),
                     ],
                   ),
                   onPressed: _pickPhotos,
@@ -3234,7 +3234,7 @@ class _ScheduledTaskSheetState extends State<_ScheduledTaskSheet> {
                         _pickedFiles.isEmpty ? '选择' : '更换',
                         style: context.listValueStyle,
                       ),
-                      const GlyphIcon(Glyphs.chevronForward),
+                      const AppGlyphIcon(Glyphs.chevronForward),
                     ],
                   ),
                   onPressed: _pickSingleFile,
@@ -3290,7 +3290,7 @@ class _ScheduledTaskSheetState extends State<_ScheduledTaskSheet> {
                         _scheduleTypeLabel(_scheduleType),
                         style: rowCtx.listValueStyle,
                       ),
-                      const GlyphIcon(Glyphs.chevronForward, size: 18),
+                      const AppGlyphIcon(Glyphs.chevronForward),
                     ],
                   ),
                   onPressed: () async {
@@ -3349,7 +3349,7 @@ class _ScheduledTaskSheetState extends State<_ScheduledTaskSheet> {
                             _weekdayName(_weekday),
                             style: rowCtx.listValueStyle,
                           ),
-                          const GlyphIcon(Glyphs.chevronForward, size: 18),
+                          const AppGlyphIcon(Glyphs.chevronForward),
                         ],
                       ),
                       onPressed: () async {
@@ -3379,7 +3379,7 @@ class _ScheduledTaskSheetState extends State<_ScheduledTaskSheet> {
                         spacing: 4,
                         children: [
                           Text('$_day 日', style: rowCtx.listValueStyle),
-                          const GlyphIcon(Glyphs.chevronForward, size: 18),
+                          const AppGlyphIcon(Glyphs.chevronForward),
                         ],
                       ),
                       onPressed: () async {
@@ -3462,7 +3462,7 @@ class _ScheduledTaskSheetState extends State<_ScheduledTaskSheet> {
     return ColoredBox(
       color: cs.surfaceContainerHigh,
       child: Center(
-        child: GlyphIcon(AppGlyphs.image, size: 20, color: cs.onSurfaceVariant),
+        child: AppGlyphIcon(AppGlyphs.image, size: 20, color: cs.onSurfaceVariant),
       ),
     );
   }
@@ -3474,13 +3474,13 @@ class _ScheduledTaskSheetState extends State<_ScheduledTaskSheet> {
   }) {
     return IconButton(
       tooltip: tooltip,
-      iconSize: 16,
+      iconSize: appIconSize,
       style: const ButtonStyle(
         minimumSize: Size(32, 32),
         padding: EdgeInsets.zero,
         tapTargetSize: TapTargetSize.shrinkWrap,
       ),
-      icon: GlyphIcon(glyph, size: 16),
+      icon: AppGlyphIcon(glyph),
       onPressed: onPressed,
     );
   }
@@ -3645,7 +3645,7 @@ class _ScheduledTaskSheetState extends State<_ScheduledTaskSheet> {
               ),
             ),
             const SizedBox(width: 10),
-            TonalButton(
+            AppTonalButton(
               glyph: AppGlyphs.refresh,
               label: '重试',
               onPressed: _loadBingPreview,
@@ -3699,7 +3699,7 @@ class _ScheduledTaskSheetState extends State<_ScheduledTaskSheet> {
         ),
         Align(
           alignment: Alignment.centerLeft,
-          child: TonalButton(
+          child: AppTonalButton(
             glyph: AppGlyphs.refresh,
             label: '刷新预览',
             onPressed: _loadBingPreview,
@@ -3831,7 +3831,7 @@ class _ScheduledThumbnailState extends State<_ScheduledThumbnail> {
     return Center(
       child: loading
           ? const ActivityIndicator(size: 16)
-          : GlyphIcon(AppGlyphs.image, size: 20, color: cs.onSurfaceVariant),
+          : AppGlyphIcon(AppGlyphs.image, size: 20, color: cs.onSurfaceVariant),
     );
   }
 
@@ -3909,7 +3909,7 @@ class _ThumbBadge extends StatelessWidget {
                     .of(context, emphasized: true)
                     .copyWith(color: cs.onPrimary),
               )
-            : GlyphIcon(glyph!, size: 12, color: cs.onPrimary),
+            : AppGlyphIcon(glyph!, size: 12, color: cs.onPrimary),
       ),
     );
   }
