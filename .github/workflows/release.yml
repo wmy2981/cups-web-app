@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'SemVer tag to release (e.g. v0.1.0)'
+        description: 'SemVer tag to release (e.g. v0.2.0)'
         required: true
         type: string
 
@@ -19,9 +19,14 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
-    name: Build Multi-ABI APKs & Publish GitHub Release
+  prepare:
+    name: Validate Tag, Analyze & Test
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+      build_number: ${{ steps.meta.outputs.build_number }}
+      is_prerelease: ${{ steps.meta.outputs.is_prerelease }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -56,20 +61,11 @@ jobs:
           echo "build_number=$BUILD_NUM" >> "$GITHUB_OUTPUT"
           echo "is_prerelease=$IS_PRERELEASE" >> "$GITHUB_OUTPUT"
 
-      - name: Set up Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
       - name: Set up Flutter (stable)
         uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
-
-      - name: Print Flutter version
-        run: flutter --version
 
       - name: Install dependencies
         run: flutter pub get
@@ -80,8 +76,30 @@ jobs:
       - name: Run unit and widget tests
         run: flutter test
 
+  build-android:
+    name: Build Android Multi-ABI APKs
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
       - name: Decode optional Android release keystore
-        id: keystore
         shell: bash
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -90,9 +108,6 @@ jobs:
             KEYSTORE_FILE="${RUNNER_TEMP}/release-keystore.jks"
             echo "$KEYSTORE_B64" | base64 -d > "$KEYSTORE_FILE"
             echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
-            echo "Production keystore configured."
-          else
-            echo "No production keystore secret configured; falling back to debug signing."
           fi
 
       - name: Build Android split-per-ABI release APKs
@@ -102,8 +117,8 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           flutter build apk --release --split-per-abi \
-            --build-name="${{ steps.meta.outputs.version }}" \
-            --build-number="${{ steps.meta.outputs.build_number }}"
+            --build-name="${{ needs.prepare.outputs.version }}" \
+            --build-number="${{ needs.prepare.outputs.build_number }}"
 
       - name: Build Android universal release APK
         env:
@@ -112,30 +127,104 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           flutter build apk --release \
-            --build-name="${{ steps.meta.outputs.version }}" \
-            --build-number="${{ steps.meta.outputs.build_number }}"
+            --build-name="${{ needs.prepare.outputs.version }}" \
+            --build-number="${{ needs.prepare.outputs.build_number }}"
 
-      - name: Collect release artifacts & SHA-256 checksums
+      - name: Stage Android APKs
         shell: bash
         run: |
-          mkdir -p release-assets
-          TAG="${{ steps.meta.outputs.tag }}"
+          mkdir -p staged-android
+          TAG="${{ needs.prepare.outputs.tag }}"
           OUT_DIR="build/app/outputs/flutter-apk"
-
           for abi in arm64-v8a armeabi-v7a x86_64; do
             src="${OUT_DIR}/app-${abi}-release.apk"
             if [[ -f "$src" ]]; then
-              cp "$src" "release-assets/cups-web-app-${TAG}-android-${abi}.apk"
+              cp "$src" "staged-android/cups-web-app-${TAG}-android-${abi}.apk"
             fi
           done
-
           if [[ -f "${OUT_DIR}/app-release.apk" ]]; then
-            cp "${OUT_DIR}/app-release.apk" "release-assets/cups-web-app-${TAG}-android-universal.apk"
+            cp "${OUT_DIR}/app-release.apk" "staged-android/cups-web-app-${TAG}-android-universal.apk"
           fi
 
+      - name: Upload Android artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-android
+          path: staged-android/*
+
+  build-windows:
+    name: Build Windows (${{ matrix.arch }})
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runs_on: windows-latest
+          - arch: arm64
+            runs_on: windows-11-arm
+    runs-on: ${{ matrix.runs_on }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build Windows ${{ matrix.arch }} release
+        run: |
+          flutter build windows --release `
+            --build-name="${{ needs.prepare.outputs.version }}" `
+            --build-number="${{ needs.prepare.outputs.build_number }}"
+
+      - name: Package Windows ${{ matrix.arch }} portable zip
+        shell: pwsh
+        run: |
+          $tag = '${{ needs.prepare.outputs.tag }}'
+          $arch = '${{ matrix.arch }}'
+          $releaseDir = "build/windows/$arch/runner/Release"
+          if (-not (Test-Path $releaseDir)) {
+            $found = Get-ChildItem -Path "build/windows" -Filter "Release" -Recurse -Directory | Select-Object -First 1
+            if ($null -eq $found) { throw "Windows Release directory not found." }
+            $releaseDir = $found.FullName
+          }
+          New-Item -ItemType Directory -Force -Path staged-windows | Out-Null
+          $outZip = "staged-windows/cups-web-app-$tag-windows-$arch.zip"
+          Compress-Archive -Path "$releaseDir/*" -DestinationPath $outZip -Force
+          Get-Item $outZip
+
+      - name: Upload Windows ${{ matrix.arch }} artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-windows-${{ matrix.arch }}
+          path: staged-windows/*
+
+  publish:
+    name: Publish GitHub Release
+    needs: [prepare, build-android, build-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download all release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA-256 checksums
+        shell: bash
+        run: |
           (
             cd release-assets
-            sha256sum *.apk > SHA256SUMS.txt
+            sha256sum *.apk *.zip > SHA256SUMS.txt
           )
           ls -lh release-assets
 
@@ -143,7 +232,7 @@ jobs:
         id: notes
         shell: bash
         run: |
-          VERSION="${{ steps.meta.outputs.version }}"
+          VERSION="${{ needs.prepare.outputs.version }}"
           NOTES_FILE="${RUNNER_TEMP}/release_notes.md"
           awk -v ver="$VERSION" '
             $0 ~ "^## \\[" ver "\\]" { found=1; next }
@@ -152,17 +241,23 @@ jobs:
           ' CHANGELOG.md > "$NOTES_FILE"
 
           if [[ ! -s "$NOTES_FILE" ]]; then
-            echo "Release ${{ steps.meta.outputs.tag }}" > "$NOTES_FILE"
+            echo "Release ${{ needs.prepare.outputs.tag }}" > "$NOTES_FILE"
           fi
 
           cat >> "$NOTES_FILE" << 'EOF'
 
-          ### Android APK 架构说明
+          ### 安装包说明
 
-          - `arm64-v8a`：主流 64 位 ARM Android 设备（推荐）
-          - `armeabi-v7a`：32 位 ARM Android 设备
-          - `x86_64`：x86_64 模拟器 / 平板设备
-          - `universal`：全架构通用安装包
+          **Android APK**
+          - `android-arm64-v8a.apk`：主流 64 位 ARM 设备（推荐）
+          - `android-armeabi-v7a.apk`：32 位 ARM 设备
+          - `android-x86_64.apk`：x86_64 模拟器 / 平板设备
+          - `android-universal.apk`：全架构通用安装包
+
+          **Windows 便携版**
+          - `windows-x64.zip`：Windows 64 位（x86_64 / Intel / AMD）
+          - `windows-arm64.zip`：Windows ARM64（Snapdragon / Apple Silicon 虚拟机）
+
           - `SHA256SUMS.txt`：各安装包 SHA-256 校验值
           EOF
 
@@ -172,9 +267,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="${{ steps.meta.outputs.tag }}"
+          TAG="${{ needs.prepare.outputs.tag }}"
           ARGS=(--title "CUPS Web App ${TAG}" --notes-file "${{ steps.notes.outputs.file }}")
-          if [[ "${{ steps.meta.outputs.is_prerelease }}" == "true" ]]; then
+          if [[ "${{ needs.prepare.outputs.is_prerelease }}" == "true" ]]; then
             ARGS+=(--prerelease)
           fi
           if gh release view "$TAG" >/dev/null 2>&1; then

@@ -2,12 +2,14 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:prism_ui/prism_ui.dart';
 
+import 'services/native_bridge.dart';
 import 'state/app_controller.dart';
 import 'ui/app_l10n.dart';
 import 'ui/pages/home_shell.dart';
 
-void main() {
+void main(List<String> args) {
   WidgetsFlutterBinding.ensureInitialized();
+  NativeBridge.instance.setStartupArguments(args);
   final controller = AppController();
   controller.init();
   runApp(CupsWebApp(controller: controller));
