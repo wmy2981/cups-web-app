@@ -3,7 +3,7 @@
     <shortcut
         android:shortcutId="pick_files"
         android:enabled="true"
-        android:icon="@mipmap/ic_launcher"
+        android:icon="@drawable/ic_shortcut_pick_files"
         android:shortcutShortLabel="@string/shortcut_pick_files"
         android:shortcutLongLabel="@string/shortcut_pick_files">
         <intent
@@ -16,7 +16,7 @@
     <shortcut
         android:shortcutId="camera"
         android:enabled="true"
-        android:icon="@mipmap/ic_launcher"
+        android:icon="@drawable/ic_shortcut_camera"
         android:shortcutShortLabel="@string/shortcut_camera"
         android:shortcutLongLabel="@string/shortcut_camera">
         <intent
@@ -29,7 +29,7 @@
     <shortcut
         android:shortcutId="scan"
         android:enabled="true"
-        android:icon="@mipmap/ic_launcher"
+        android:icon="@drawable/ic_shortcut_scan"
         android:shortcutShortLabel="@string/shortcut_scan"
         android:shortcutLongLabel="@string/shortcut_scan">
         <intent
