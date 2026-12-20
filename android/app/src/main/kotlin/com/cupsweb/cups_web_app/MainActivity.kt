@@ -14,6 +14,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.provider.Settings
@@ -229,6 +230,10 @@ class MainActivity : FlutterActivity() {
                 val url = call.argument<String>("url") ?: ""
                 val toolbarColor = call.argument<Number>("toolbarColor")?.toInt()
                 result.success(launchInAppBrowser(url, toolbarColor))
+            }
+
+            "openDownloadsFolder" -> {
+                result.success(openDownloadsFolder())
             }
 
             "setKeepScreenOn" -> {
@@ -557,6 +562,58 @@ class MainActivity : FlutterActivity() {
         } catch (_: Exception) {
             false
         }
+    }
+
+    /**
+     * Opens the public Downloads folder in the system file manager. When logs
+     * were exported to Downloads/CUPS-Web, that folder is opened directly.
+     */
+    private fun openDownloadsFolder(): Boolean {
+        val candidates = mutableListOf<Intent>()
+        try {
+            @Suppress("DEPRECATION")
+            val appFolder = File(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                "CUPS-Web"
+            )
+            if (appFolder.exists()) {
+                candidates.add(
+                    Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(
+                            DocumentsContract.buildDocumentUri(
+                                "com.android.externalstorage.documents",
+                                "primary:Download/CUPS-Web"
+                            ),
+                            "vnd.android.document/directory"
+                        )
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                )
+            }
+        } catch (_: Exception) {
+        }
+        candidates.add(
+            Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(
+                    DocumentsContract.buildDocumentUri(
+                        "com.android.externalstorage.documents",
+                        "primary:Download"
+                    ),
+                    "vnd.android.document/directory"
+                )
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        )
+        for (intent in candidates) {
+            try {
+                if (intent.resolveActivity(packageManager) != null) {
+                    startActivity(intent)
+                    return true
+                }
+            } catch (_: Exception) {
+            }
+        }
+        return false
     }
 
     override fun onRequestPermissionsResult(

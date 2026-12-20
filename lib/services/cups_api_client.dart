@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 
 import '../models/cups_models.dart';
 import '../models/server_profile.dart';
+import 'app_logger.dart';
 
 class DownloadedFile {
   const DownloadedFile({
@@ -27,12 +28,15 @@ class CupsApiClient {
   CupsApiClient({
     required this.profile,
     http.Client? httpClient,
+    AppLogger? logger,
     this.defaultTimeout = const Duration(seconds: 30),
     this.uploadTimeout = const Duration(seconds: 120),
-  }) : _client = httpClient ?? http.Client();
+  }) : _client = httpClient ?? http.Client(),
+       _logger = logger ?? AppLogger.instance;
 
   final ServerProfile profile;
   final http.Client _client;
+  final AppLogger _logger;
   final Duration defaultTimeout;
   final Duration uploadTimeout;
 
@@ -75,18 +79,40 @@ class CupsApiClient {
     bool auth = true,
     Duration? timeout,
   }) async {
-    final req = http.Request(method, _uri(path, query));
-    req.headers.addAll(_headers(jsonContent: body != null, auth: auth));
-    if (body != null) {
-      req.body = jsonEncode(body);
+    final stopwatch = Stopwatch()..start();
+    try {
+      final req = http.Request(method, _uri(path, query));
+      req.headers.addAll(_headers(jsonContent: body != null, auth: auth));
+      if (body != null) {
+        req.body = jsonEncode(body);
+      }
+      final streamed = await _client
+          .send(req)
+          .timeout(timeout ?? defaultTimeout);
+      final res = await http.Response.fromStream(streamed);
+      _checkError(res);
+      _logger.debug(
+        'API',
+        '$method $path → ${res.statusCode} '
+            '(${stopwatch.elapsedMilliseconds}ms)',
+      );
+      if (res.bodyBytes.isEmpty) return const <String, dynamic>{};
+      return jsonDecode(utf8.decode(res.bodyBytes));
+    } on MissingFontsException {
+      _logger.warn(
+        'API',
+        '$method $path → 缺少字体 (${stopwatch.elapsedMilliseconds}ms)',
+      );
+      rethrow;
+    } catch (e, st) {
+      _logger.error(
+        'API',
+        '$method $path 请求失败 (${stopwatch.elapsedMilliseconds}ms)',
+        error: e,
+        stackTrace: st,
+      );
+      rethrow;
     }
-    final streamed = await _client
-        .send(req)
-        .timeout(timeout ?? defaultTimeout);
-    final res = await http.Response.fromStream(streamed);
-    _checkError(res);
-    if (res.bodyBytes.isEmpty) return const <String, dynamic>{};
-    return jsonDecode(utf8.decode(res.bodyBytes));
   }
 
   Future<DownloadedFile> _requestBinary(
@@ -95,36 +121,82 @@ class CupsApiClient {
     String fallbackFilename = 'download.bin',
     Duration? timeout,
   }) async {
-    final req = http.Request('GET', _uri(path, query));
-    req.headers.addAll(_headers(auth: true));
-    final streamed = await _client
-        .send(req)
-        .timeout(timeout ?? uploadTimeout);
-    final res = await http.Response.fromStream(streamed);
-    _checkError(res);
-    return DownloadedFile(
-      bytes: res.bodyBytes,
-      filename: _parseDispositionFilename(
-        res.headers['content-disposition'],
-        fallbackFilename,
-      ),
-      contentType:
-          res.headers['content-type'] ?? 'application/octet-stream',
-      preprocessStatus: res.headers['x-preprocess-status'] ?? '',
-    );
+    final stopwatch = Stopwatch()..start();
+    try {
+      final req = http.Request('GET', _uri(path, query));
+      req.headers.addAll(_headers(auth: true));
+      final streamed = await _client
+          .send(req)
+          .timeout(timeout ?? uploadTimeout);
+      final res = await http.Response.fromStream(streamed);
+      _checkError(res);
+      _logger.debug(
+        'API',
+        'GET $path → ${res.statusCode} (${res.bodyBytes.length} B, '
+            '${stopwatch.elapsedMilliseconds}ms)',
+      );
+      return DownloadedFile(
+        bytes: res.bodyBytes,
+        filename: _parseDispositionFilename(
+          res.headers['content-disposition'],
+          fallbackFilename,
+        ),
+        contentType:
+            res.headers['content-type'] ?? 'application/octet-stream',
+        preprocessStatus: res.headers['x-preprocess-status'] ?? '',
+      );
+    } on MissingFontsException {
+      _logger.warn(
+        'API',
+        'GET $path → 缺少字体 (${stopwatch.elapsedMilliseconds}ms)',
+      );
+      rethrow;
+    } catch (e, st) {
+      _logger.error(
+        'API',
+        'GET $path 下载失败 (${stopwatch.elapsedMilliseconds}ms)',
+        error: e,
+        stackTrace: st,
+      );
+      rethrow;
+    }
   }
 
   Future<http.Response> _sendMultipart(
     http.MultipartRequest req, {
     Duration? timeout,
   }) async {
-    req.headers.addAll(_headers(auth: true));
-    final streamed = await _client
-        .send(req)
-        .timeout(timeout ?? uploadTimeout);
-    final res = await http.Response.fromStream(streamed);
-    _checkError(res);
-    return res;
+    final stopwatch = Stopwatch()..start();
+    try {
+      req.headers.addAll(_headers(auth: true));
+      final streamed = await _client
+          .send(req)
+          .timeout(timeout ?? uploadTimeout);
+      final res = await http.Response.fromStream(streamed);
+      _checkError(res);
+      _logger.debug(
+        'API',
+        '${req.method} ${req.url.path} → ${res.statusCode} '
+            '(${stopwatch.elapsedMilliseconds}ms)',
+      );
+      return res;
+    } on MissingFontsException {
+      _logger.warn(
+        'API',
+        '${req.method} ${req.url.path} → 缺少字体 '
+            '(${stopwatch.elapsedMilliseconds}ms)',
+      );
+      rethrow;
+    } catch (e, st) {
+      _logger.error(
+        'API',
+        '${req.method} ${req.url.path} 上传失败 '
+            '(${stopwatch.elapsedMilliseconds}ms)',
+        error: e,
+        stackTrace: st,
+      );
+      rethrow;
+    }
   }
 
   void _checkError(http.Response res) {

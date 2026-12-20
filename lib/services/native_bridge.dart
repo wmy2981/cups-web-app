@@ -402,6 +402,22 @@ class NativeBridge {
     return false;
   }
 
+  /// Opens the system file manager for the public Downloads folder (where
+  /// exported logs and files are saved on Android).
+  Future<bool> openDownloadsFolder() async {
+    if (kIsWeb || !Platform.isAndroid) return false;
+    try {
+      return await _methodChannel.invokeMethod<bool>(
+            'openDownloadsFolder',
+          ) ??
+          false;
+    } on MissingPluginException {
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Opens a web page inside the platform's native in-app browser on mobile
   /// (Chrome Custom Tabs on Android, SFSafariViewController on iOS) and falls
   /// back to the system browser on desktop.

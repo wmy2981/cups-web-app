@@ -7,6 +7,7 @@ import 'package:prism_ui/prism_ui.dart';
 
 import '../models/cups_models.dart';
 import '../models/server_profile.dart';
+import '../services/app_logger.dart';
 import '../services/cups_api_client.dart';
 import '../services/haptics.dart';
 import '../services/local_storage.dart';
@@ -36,11 +37,19 @@ class AppController extends ChangeNotifier {
   AppController({
     LocalStorageService? storage,
     CupsApiClient Function(ServerProfile)? clientFactory,
+    AppLogger? logger,
   }) : _storage = storage ?? LocalStorageService(),
-       _clientFactory = clientFactory ?? ((p) => CupsApiClient(profile: p));
+       _logger = logger ?? AppLogger.instance {
+    _clientFactory =
+        clientFactory ??
+        ((p) => CupsApiClient(profile: p, logger: _logger));
+  }
 
   final LocalStorageService _storage;
-  final CupsApiClient Function(ServerProfile) _clientFactory;
+  final AppLogger _logger;
+  late final CupsApiClient Function(ServerProfile) _clientFactory;
+
+  AppLogger get logger => _logger;
 
   StreamSubscription<List<NativeFileInfo>>? _shareSub;
   StreamSubscription<String>? _shortcutSub;
@@ -208,6 +217,11 @@ class AppController extends ChangeNotifier {
     });
 
     initialized = true;
+    _logger.info(
+      'APP',
+      '初始化完成：服务器 ${servers.length} 个'
+      '${activeServer != null ? '，当前 ${activeServer!.name}' : ''}',
+    );
     notifyListeners();
 
     if (activeServer != null) {
@@ -245,6 +259,11 @@ class AppController extends ChangeNotifier {
   Future<void> updateTheme(ThemeSettings next) async {
     themeSettings = next;
     AppHaptics.enabled = next.hapticEnabled;
+    _logger.debug(
+      'UI',
+      '更新主题：${next.themeMode.name} / ${next.liquidGlass.name} / '
+          '${next.colorStyle.name}',
+    );
     notifyListeners();
     await _persist();
   }
@@ -258,6 +277,7 @@ class AppController extends ChangeNotifier {
 
   Future<void> updateNotificationSettings(NotificationSettings next) async {
     notificationSettings = next;
+    _logger.debug('NOTIFY', '更新通知设置：任务通知=${next.enabled}');
     notifyListeners();
     await _persist();
   }
@@ -280,7 +300,10 @@ class AppController extends ChangeNotifier {
     required String body,
     int? id,
   }) async {
-    if (!notificationSettings.isCategoryEnabled(category)) return;
+    if (!notificationSettings.isCategoryEnabled(category)) {
+      _logger.debug('NOTIFY', '跳过通知「$title」：${category.label} 未开启');
+      return;
+    }
     final notifId = id ?? ++_notificationIdCounter;
     await NativeBridge.instance.showNotification(
       id: notifId,
@@ -288,6 +311,7 @@ class AppController extends ChangeNotifier {
       body: body,
       category: category,
     );
+    _logger.info('NOTIFY', '发送通知 [${category.label}] $title：$body');
   }
 
   static String _normalizeJobKey(String rawJobId) {
@@ -503,6 +527,11 @@ class AppController extends ChangeNotifier {
       final version = await client.getVersion();
       final pub = await client.getPublicSettings();
       final user = await client.getMe();
+      _logger.info(
+        'SERVER',
+        '测试连接成功：${profile.normalizedBaseUrl}'
+            '（${user.username} · $version）',
+      );
       return (user: user, version: version, publicSettings: pub);
     } finally {
       client.close();
@@ -522,6 +551,10 @@ class AppController extends ChangeNotifier {
     if (activate || activeServerId.isEmpty) {
       activeServerId = profile.id;
     }
+    _logger.info(
+      'SERVER',
+      '保存服务器「${profile.name}」：${profile.normalizedBaseUrl}',
+    );
     notifyListeners();
     await _persist();
     if (activate) {
@@ -530,6 +563,10 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> removeServer(String id) async {
+    final removedName = servers
+        .where((s) => s.id == id)
+        .map((s) => s.name)
+        .firstOrNull;
     servers = servers.where((s) => s.id != id).toList();
     if (activeServerId == id) {
       activeServerId = servers.isNotEmpty ? servers.first.id : '';
@@ -538,6 +575,7 @@ class AppController extends ChangeNotifier {
       selectedPrinterInfo = null;
       selectedPrinterOptions = null;
     }
+    _logger.info('SERVER', '删除服务器：${removedName ?? id}');
     notifyListeners();
     await _persist();
     if (activeServer != null) {
@@ -547,6 +585,10 @@ class AppController extends ChangeNotifier {
 
   Future<void> selectServer(String id) async {
     if (activeServerId == id) return;
+    final nextName = servers
+        .where((s) => s.id == id)
+        .map((s) => s.name)
+        .firstOrNull;
     activeServerId = id;
     currentUser = null;
     printers = [];
@@ -562,6 +604,7 @@ class AppController extends ChangeNotifier {
     scanRecords = [];
     scanUnsupported = false;
     connectionError = null;
+    _logger.info('SERVER', '切换服务器：${nextName ?? id}');
     notifyListeners();
     await _persist();
     await refreshServerOverview();
@@ -627,10 +670,21 @@ class AppController extends ChangeNotifier {
       }
 
       await _persist();
+      _logger.info(
+        'SERVER',
+        '已连接 ${profile.name}：${currentUser?.username} · $serverVersion · '
+            '打印机 ${printers.length} 台',
+      );
       if (!silent) {
         AppHaptics.success();
       }
-    } catch (e) {
+    } catch (e, st) {
+      _logger.error(
+        'SERVER',
+        '连接服务器失败：${profile.name}',
+        error: e,
+        stackTrace: st,
+      );
       connectionError = e.toString();
       if (!silent) {
         AppHaptics.error();
@@ -707,6 +761,10 @@ class AppController extends ChangeNotifier {
       added.add(item);
     }
     queue = [...queue, ...added];
+    _logger.info(
+      'QUEUE',
+      '加入打印队列：${added.map((e) => e.filename).join('、')}',
+    );
     notifyListeners();
     _persist();
     if (notifyBanner) {
@@ -735,6 +793,7 @@ class AppController extends ChangeNotifier {
       addedAt: DateTime.now(),
     );
     queue = [...queue, item];
+    _logger.info('QUEUE', '加入打印队列：$filename（${bytes.length} 字节）');
     notifyListeners();
     await _persist();
     AppHaptics.success();
@@ -817,6 +876,7 @@ class AppController extends ChangeNotifier {
 
   void clearQueue({bool onlyCompleted = false}) {
     AppHaptics.medium();
+    _logger.info('QUEUE', onlyCompleted ? '清除已完成打印项' : '清空打印队列');
     if (onlyCompleted) {
       queue = queue.where((e) => e.status != QueuedItemStatus.printed).toList();
     } else {
@@ -864,6 +924,7 @@ class AppController extends ChangeNotifier {
       await _persist();
       return res;
     } catch (e) {
+      _logger.warn('PRINT', '页数预估失败：${item.filename}', error: e);
       _banner('页数预估失败：$e', BannerLevel.warning);
       return null;
     } finally {
@@ -883,6 +944,11 @@ class AppController extends ChangeNotifier {
     final settings = allowFontFallbackOverride
         ? printSettings.copyWith(allowFontFallback: true)
         : printSettings;
+    final printerLabel = printers
+        .where((p) => p.uri == settings.printerUri)
+        .map((p) => p.name)
+        .firstOrNull ?? settings.printerUri;
+    _logger.info('PRINT', '开始打印 ${item.filename} → $printerLabel');
 
     queue = [
       for (final q in queue)
@@ -915,6 +981,11 @@ class AppController extends ChangeNotifier {
       ];
       notifyListeners();
       await _persist();
+      _logger.info(
+        'PRINT',
+        '打印任务已提交：${item.filename}'
+            '（任务 ${result.jobId}，${result.pages} 页 × ${result.copies} 份）',
+      );
       AppHaptics.success();
       final printerName = printers
           .where((p) => p.uri == settings.printerUri)
@@ -931,7 +1002,7 @@ class AppController extends ChangeNotifier {
         body: '${item.filename} (${result.pages} 页 × ${result.copies} 份)',
       );
       return result;
-    } catch (e) {
+    } catch (e, st) {
       queue = [
         for (final q in queue)
           if (q.id == item.id)
@@ -944,6 +1015,19 @@ class AppController extends ChangeNotifier {
       ];
       notifyListeners();
       await _persist();
+      if (e is MissingFontsException) {
+        _logger.warn(
+          'PRINT',
+          '打印缺少字体：${item.filename}（${e.missingFonts.join('、')}）',
+        );
+      } else {
+        _logger.error(
+          'PRINT',
+          '打印失败：${item.filename}',
+          error: e,
+          stackTrace: st,
+        );
+      }
       AppHaptics.error();
       if (e is! MissingFontsException) {
         await dispatchNotification(
@@ -985,6 +1069,7 @@ class AppController extends ChangeNotifier {
     }
 
     isPrintingQueue = true;
+    _logger.info('PRINT', '开始批量打印 ${pending.length} 个任务');
     notifyListeners();
     await NativeBridge.instance.setKeepScreenOn(true);
     try {
@@ -1019,6 +1104,11 @@ class AppController extends ChangeNotifier {
                 q,
           ];
           await _persist();
+          _logger.info(
+            'PRINT',
+            '合并照片打印已提交：${pending.length} 张'
+                '（任务 ${result.jobId}，${result.pages} 页）',
+          );
           AppHaptics.success();
           _banner('已合并提交 ${pending.length} 张照片（${result.pages} 页）', BannerLevel.success);
           final printerName = printers
@@ -1042,7 +1132,8 @@ class AppController extends ChangeNotifier {
             missingItem: null,
             preprocessStatus: result.preprocessStatus,
           );
-        } catch (e) {
+        } catch (e, st) {
+          _logger.error('PRINT', '合并照片打印失败', error: e, stackTrace: st);
           AppHaptics.error();
           _banner('合并打印失败：$e', BannerLevel.error);
           return (
@@ -1089,6 +1180,7 @@ class AppController extends ChangeNotifier {
       } else if (failCount > 0) {
         _banner('打印失败，请检查打印机状态', BannerLevel.error);
       }
+      _logger.info('PRINT', '批量打印完成：成功 $okCount，失败 $failCount');
       return (
         succeeded: okCount,
         failed: failCount,
@@ -1112,7 +1204,8 @@ class AppController extends ChangeNotifier {
       cupsJobs = await client.listCupsJobs();
       _syncActiveJobsToMonitor(cupsJobs);
       notifyListeners();
-    } catch (e) {
+    } catch (e, st) {
+      _logger.error('JOB', '刷新活动任务失败', error: e, stackTrace: st);
       _banner('刷新活动任务失败：$e', BannerLevel.error);
     } finally {
       client.close();
@@ -1125,11 +1218,18 @@ class AppController extends ChangeNotifier {
     try {
       _userCanceledJobKeys.add(job.id.toString());
       await client.cancelCupsJob(printerUri: job.printerUri, jobId: job.id);
+      _logger.info('PRINT', '取消任务 #${job.id}（${job.name}）');
       AppHaptics.success();
       _banner('已取消任务 #${job.id}', BannerLevel.success);
       await refreshCupsJobs();
-    } catch (e) {
+    } catch (e, st) {
       _userCanceledJobKeys.remove(job.id.toString());
+      _logger.error(
+        'PRINT',
+        '取消任务失败 #${job.id}',
+        error: e,
+        stackTrace: st,
+      );
       AppHaptics.error();
       _banner('取消任务失败：$e', BannerLevel.error);
     } finally {
@@ -1153,7 +1253,8 @@ class AppController extends ChangeNotifier {
         username: username,
       );
       notifyListeners();
-    } catch (e) {
+    } catch (e, st) {
+      _logger.error('JOB', '获取打印记录失败', error: e, stackTrace: st);
       _banner('获取打印记录失败：$e', BannerLevel.error);
     } finally {
       client.close();
@@ -1166,7 +1267,8 @@ class AppController extends ChangeNotifier {
     try {
       scheduledPrints = await client.listScheduledPrints();
       notifyListeners();
-    } catch (e) {
+    } catch (e, st) {
+      _logger.error('JOB', '获取定时打印失败', error: e, stackTrace: st);
       _banner('获取定时打印失败：$e', BannerLevel.error);
     } finally {
       client.close();
@@ -1180,7 +1282,8 @@ class AppController extends ChangeNotifier {
       presets = await client.listPrintPresets();
       defaultPreset = await client.getDefaultPrintPreset();
       notifyListeners();
-    } catch (e) {
+    } catch (e, st) {
+      _logger.error('JOB', '刷新预置失败', error: e, stackTrace: st);
       _banner('刷新预置失败：$e', BannerLevel.error);
     } finally {
       client.close();
@@ -1196,10 +1299,11 @@ class AppController extends ChangeNotifier {
       scanDevices = await client.listScanDevices(force: force);
       scanUnsupported = false;
       notifyListeners();
-    } catch (e) {
+    } catch (e, st) {
       if (e is CupsApiException && e.statusCode == 501) {
         markScanUnsupported();
       } else {
+        _logger.error('SCAN', '获取扫描仪列表失败', error: e, stackTrace: st);
         _banner('获取扫描仪列表失败：$e', BannerLevel.error);
       }
     } finally {
@@ -1224,10 +1328,11 @@ class AppController extends ChangeNotifier {
       );
       scanUnsupported = false;
       notifyListeners();
-    } catch (e) {
+    } catch (e, st) {
       if (e is CupsApiException && e.statusCode == 501) {
         markScanUnsupported();
       } else {
+        _logger.error('SCAN', '获取扫描记录失败', error: e, stackTrace: st);
         _banner('获取扫描记录失败：$e', BannerLevel.error);
       }
     } finally {
@@ -1238,6 +1343,7 @@ class AppController extends ChangeNotifier {
   void markScanUnsupported() {
     if (scanUnsupported) return;
     scanUnsupported = true;
+    _logger.warn('SCAN', '服务器不支持扫描功能');
     notifyListeners();
   }
 
@@ -1264,6 +1370,7 @@ class AppController extends ChangeNotifier {
         fontList = res[4] as FontListResponse?;
         fnosQueues = res[5] as FnosQueuesResponse?;
       }
+      _logger.debug('ADMIN', '管理数据已刷新');
       notifyListeners();
     } finally {
       client.close();

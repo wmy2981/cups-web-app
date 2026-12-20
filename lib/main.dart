@@ -1,18 +1,45 @@
+import 'dart:async';
+import 'dart:io' show Platform;
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:prism_ui/prism_ui.dart';
 
+import 'services/app_logger.dart';
 import 'services/native_bridge.dart';
 import 'state/app_controller.dart';
 import 'ui/app_l10n.dart';
 import 'ui/pages/home_shell.dart';
 
-void main(List<String> args) {
+Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
-  NativeBridge.instance.setStartupArguments(args);
-  final controller = AppController();
-  controller.init();
-  runApp(CupsWebApp(controller: controller));
+  final logger = AppLogger.instance;
+  FlutterError.onError = (details) {
+    logger.error(
+      'FLUTTER',
+      details.exceptionAsString(),
+      error: details.exception,
+      stackTrace: details.stack,
+    );
+    FlutterError.presentError(details);
+  };
+  WidgetsBinding.instance.platformDispatcher.onError = (error, stack) {
+    logger.error('APP', '未捕获异常：$error', error: error, stackTrace: stack);
+    return true;
+  };
+  await logger.init();
+  logger.info('APP', '应用启动 (${Platform.operatingSystem})');
+  runZonedGuarded(
+    () {
+      NativeBridge.instance.setStartupArguments(args);
+      final controller = AppController();
+      controller.init();
+      runApp(CupsWebApp(controller: controller));
+    },
+    (error, stack) {
+      logger.error('APP', '未捕获异常：$error', error: error, stackTrace: stack);
+    },
+  );
 }
 
 class CupsWebApp extends StatelessWidget {
