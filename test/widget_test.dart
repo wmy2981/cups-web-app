@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -15,6 +16,8 @@ import 'package:cups_web_app/services/cups_api_client.dart';
 import 'package:cups_web_app/services/local_storage.dart';
 import 'package:cups_web_app/services/native_bridge.dart';
 import 'package:cups_web_app/state/app_controller.dart';
+import 'package:cups_web_app/ui/app_l10n.dart';
+import 'package:cups_web_app/ui/widgets/common_widgets.dart';
 
 void main() {
   group('ThemeSettings defaults & persistence', () {
@@ -203,6 +206,167 @@ void main() {
     });
   });
 
+  group('Upstream response compatibility', () {
+    test('parses auth config, PPD candidates, fnOS queues and driver uploads', () {
+      final auth = AuthConfig.fromJson({
+        'localDevices': false,
+        'passkeyEnabled': true,
+        'oidcEnabled': true,
+        'localLogin': false,
+        'oidcButtonText': 'SSO',
+      });
+      expect(auth.localDevices, isFalse);
+      expect(auth.passkeyEnabled, isTrue);
+      expect(auth.oidcEnabled, isTrue);
+      expect(auth.localLogin, isFalse);
+      expect(auth.oidcButtonText, 'SSO');
+
+      final ppds = PpdCandidatesResponse.fromJson({
+        'driverless': {
+          'available': true,
+          'level': 2,
+          'reason': 'ipp',
+        },
+        'candidates': [
+          {
+            'ppd': 'HP/hp-laserjet.ppd',
+            'makeAndModel': 'HP LaserJet',
+            'confidence': 'exact',
+            'reason': 'model match',
+            'recommended': true,
+            'language': 'en',
+            'driverdRank': 1,
+          },
+        ],
+        'uploadedPPDs': [
+          {'ppd': 'custom.ppd', 'makeAndModel': 'Custom', 'source': 'upload'},
+        ],
+        'allowRaw': true,
+        'matcher': {'driverd': true, 'modelLines': 3},
+        'suggestedName': 'HP_LaserJet',
+        'existingQueue': '',
+      });
+      expect(ppds.driverless, isTrue);
+      expect(ppds.allowRaw, isTrue);
+      expect(ppds.candidates.single.recommended, isTrue);
+      expect(ppds.candidates.single.reason, 'model match');
+      expect(ppds.uploadedPpds, ['custom.ppd']);
+      expect(ppds.matcher, contains('driverd'));
+      expect(ppds.suggestedName, 'HP_LaserJet');
+
+      final fnos = FnosQueuesResponse.fromJson({
+        'queues': [
+          {
+            'name': 'HP_LaserJet',
+            'uri': 'ipp://localhost:631/printers/HP_LaserJet',
+            'info': 'Study',
+            'shared': true,
+          },
+        ],
+        'sharing': 'on',
+      });
+      expect(fnos.sharingState, 'on');
+      expect(fnos.queues.single.name, 'HP_LaserJet');
+      expect(fnos.queues.single.shared, isTrue);
+      expect(fnos.queues.single.uri, contains('HP_LaserJet'));
+
+      final upload = DriverUploadResult.fromJson({
+        'ok': true,
+        'type': 'deb',
+        'filename': 'vendor.deb',
+        'warning': 'archive failed',
+        'log': 'installed',
+      });
+      expect(upload.ok, isTrue);
+      expect(upload.type, 'deb');
+      expect(upload.filename, 'vendor.deb');
+      expect(upload.warning, 'archive failed');
+      expect(upload.log, 'installed');
+    });
+
+    test('guards scheduled orientation=auto for single-file schedules', () {
+      const single = ScheduledPrint(
+        id: 1,
+        name: 'single',
+        source: 'upload',
+        printerUri: 'http://localhost:631/printers/HP',
+        filename: 'doc.pdf',
+        orientation: 'auto',
+      );
+      expect(single.toUpdatePayload()['orientation'], 'portrait');
+
+      const queue = ScheduledPrint(
+        id: 2,
+        name: 'queue',
+        source: 'upload',
+        printerUri: 'http://localhost:631/printers/HP',
+        filename: 'a.jpg',
+        files: [ScheduledFile(filename: 'a.jpg', thumbnailUrl: '')],
+        orientation: 'auto',
+      );
+      expect(queue.toUpdatePayload()['orientation'], 'auto');
+
+      const bing = ScheduledPrint(
+        id: 3,
+        name: 'bing',
+        source: 'bing',
+        printerUri: 'http://localhost:631/printers/HP',
+        filename: '',
+        orientation: 'auto',
+      );
+      expect(bing.toUpdatePayload()['orientation'], 'auto');
+    });
+
+    test('scheduled payload carries runAt/photosPerRun/startDate and history', () {
+      final task = ScheduledPrint.fromJson({
+        'id': 9,
+        'name': 'weekly',
+        'source': 'upload',
+        'printerUri': 'http://localhost:631/printers/HP',
+        'filename': 'a.jpg',
+        'userId': 2,
+        'files': [
+          {'filename': 'a.jpg', 'thumbnailUrl': '/api/scheduled-prints/9/files/0'},
+        ],
+        'history': [
+          {
+            'filename': 'a.jpg',
+            'status': 'printed',
+            'error': '',
+            'runAt': '2026-12-20T08:00:00Z',
+          },
+        ],
+        'createdAt': '2026-12-01T00:00:00Z',
+        'updatedAt': '2026-12-20T08:00:00Z',
+        'photosPerRun': 3,
+        'runAt': '2026-12-21T08:00:00Z',
+        'startDate': '2026-12-20',
+        'nextFileIndex': 1,
+        'submittedCount': 4,
+        'loop': true,
+      });
+      expect(task.userId, 2);
+      expect(task.history.single.status, 'printed');
+      expect(task.history.single.runAt, '2026-12-20T08:00:00Z');
+      expect(task.createdAt, isNotEmpty);
+      expect(task.updatedAt, isNotEmpty);
+      expect(task.photosPerRun, 3);
+      expect(task.startDate, '2026-12-20');
+      expect(task.loop, isTrue);
+
+      final payload = task.toUpdatePayload(
+        photosPerRunOverride: 5,
+        loopOverride: false,
+        startDateOverride: '2026-12-25',
+        runAtOverride: '2026-12-31T09:30:00Z',
+      );
+      expect(payload['photosPerRun'], 5);
+      expect(payload['loop'], isFalse);
+      expect(payload['startDate'], '2026-12-25');
+      expect(payload['runAt'], '2026-12-31T09:30:00Z');
+    });
+  });
+
   group('Print candidate queue & widget smoke test', () {
     test('adds multiple shared files to print candidate queue and persists', () async {
       final tmpDir = await Directory.systemTemp.createTemp('cups_web_test_');
@@ -235,6 +399,12 @@ void main() {
       expect(ctrl.queue.last.isImage, isTrue);
 
       ctrl.rotateQueuedItem(ctrl.queue.last.id);
+      expect(ctrl.queue.last.rotation, 90);
+      ctrl.rotateQueuedItem(ctrl.queue.last.id, delta: -90);
+      expect(ctrl.queue.last.rotation, 0);
+      ctrl.setQueuedItemRotation(ctrl.queue.last.id, -90);
+      expect(ctrl.queue.last.rotation, 270);
+      ctrl.setQueuedItemRotation(ctrl.queue.last.id, 90);
       expect(ctrl.queue.last.rotation, 90);
     });
 
@@ -295,6 +465,200 @@ void main() {
         expect(editor.controller.text, isEmpty);
       }
       expect(find.text('测试连接'), findsOneWidget);
+    });
+
+    testWidgets('hides scan navigation when localDevices is false', (
+      tester,
+    ) async {
+      final tmpDir = Directory.systemTemp.createTempSync('cups_web_nav_');
+      addTearDown(() => tmpDir.deleteSync(recursive: true));
+
+      final ctrl = AppController(
+        storage: LocalStorageService(overrideDirectory: tmpDir.path),
+      );
+      ctrl.authConfig = const AuthConfig(localDevices: false);
+      await tester.pumpWidget(CupsWebApp(controller: ctrl));
+      await tester.pump();
+
+      expect(find.text('打印'), findsAtLeastNWidgets(1));
+      expect(find.text('任务'), findsAtLeastNWidgets(1));
+      expect(find.text('扫描'), findsNothing);
+      expect(find.text('设置'), findsOneWidget);
+    });
+
+    testWidgets('primary tabs render without layout exceptions', (
+      tester,
+    ) async {
+      final tmpDir = Directory.systemTemp.createTempSync('cups_web_tabs_');
+      addTearDown(() => tmpDir.deleteSync(recursive: true));
+
+      final ctrl = AppController(
+        storage: LocalStorageService(overrideDirectory: tmpDir.path),
+      );
+      await tester.pumpWidget(CupsWebApp(controller: ctrl));
+      await tester.pump();
+
+      for (final label in ['任务', '扫描', '设置', '打印']) {
+        await tester.tap(find.text(label).first);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(tester.takeException(), isNull, reason: 'tab $label');
+      }
+    });
+
+    testWidgets('settings pickers use anchored dropdown menus', (
+      tester,
+    ) async {
+      final tmpDir = Directory.systemTemp.createTempSync('cups_web_drop_');
+      addTearDown(() => tmpDir.deleteSync(recursive: true));
+
+      final ctrl = AppController(
+        storage: LocalStorageService(overrideDirectory: tmpDir.path),
+      );
+      await tester.pumpWidget(CupsWebApp(controller: ctrl));
+      await tester.pump();
+      await tester.tap(find.text('设置'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+
+      await tester.tap(find.text('液态玻璃'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+      expect(find.byType(PopupMenu), findsOneWidget);
+      expect(find.text('高精'), findsOneWidget);
+
+      await tester.tap(find.text('标准').last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+      expect(ctrl.themeSettings.liquidGlass, LiquidGlassOption.standard);
+      expect(find.byType(PopupMenu), findsNothing);
+    });
+
+    testWidgets('image preview rotates and reports the new angle', (
+      tester,
+    ) async {
+      final changes = <int>[];
+      final png = base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      );
+      final ctrl = AppController();
+      await tester.pumpWidget(
+        PrismApp(
+          title: 'preview test',
+          theme: ctrl.buildTheme(Brightness.light),
+          darkTheme: ctrl.buildTheme(Brightness.dark),
+          themeMode: ThemeMode.light,
+          supportedLocales: const [Locale('zh', 'CN'), Locale('en', 'US')],
+          localizationsDelegates: const [
+            AppUiLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+          ],
+          builder: (context, child) => ViewScope(
+            size: MediaQuery.sizeOf(context),
+            isMobile: true,
+            child: child!,
+          ),
+          home: Builder(
+            builder: (ctx) => FilledButton(
+              onPressed: () {
+                showFilePreviewSheet(
+                  context: ctx,
+                  filename: 'card.png',
+                  bytes: png,
+                  mimeType: 'image/png',
+                  onRotationChanged: changes.add,
+                );
+              },
+              child: const Text('打开预览'),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.text('打开预览'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('向左旋转'), findsOneWidget);
+      expect(find.text('向右旋转'), findsOneWidget);
+      await tester.ensureVisible(find.text('向右旋转'));
+      await tester.pump();
+      await tester.tap(find.text('向右旋转'));
+      await tester.pump();
+      expect(find.text('预览旋转 90°'), findsOneWidget);
+      expect(changes, [90]);
+      await tester.ensureVisible(find.text('向左旋转'));
+      await tester.pump();
+      await tester.tap(find.text('向左旋转'));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(changes, [90, 0]);
+    });
+
+    testWidgets('PDF preview swipes between rendered pages', (tester) async {
+      final png = base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      );
+      final mockClient = MockClient((req) async {
+        return http.Response.bytes(
+          png,
+          200,
+          headers: {
+            'content-type': 'image/png',
+            'x-page-count': '3',
+          },
+        );
+      });
+      final api = CupsApiClient(
+        profile: const ServerProfile(
+          id: 'srv',
+          name: 'Home',
+          baseUrl: 'http://192.168.1.20:8080',
+          apiToken: 'cw_TESTTOKEN123456',
+        ),
+        httpClient: mockClient,
+      );
+      final ctrl = AppController();
+      await tester.pumpWidget(
+        PrismApp(
+          title: 'preview test',
+          theme: ctrl.buildTheme(Brightness.light),
+          darkTheme: ctrl.buildTheme(Brightness.dark),
+          themeMode: ThemeMode.light,
+          supportedLocales: const [Locale('zh', 'CN'), Locale('en', 'US')],
+          localizationsDelegates: const [
+            AppUiLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+          ],
+          builder: (context, child) => ViewScope(
+            size: MediaQuery.sizeOf(context),
+            isMobile: true,
+            child: child!,
+          ),
+          home: Builder(
+            builder: (ctx) => FilledButton(
+              onPressed: () {
+                showFilePreviewSheet(
+                  context: ctx,
+                  filename: 'doc.pdf',
+                  bytes: Uint8List.fromList([1, 2, 3]),
+                  mimeType: 'application/pdf',
+                  apiClient: api,
+                );
+              },
+              child: const Text('打开 PDF'),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.text('打开 PDF'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PageView), findsOneWidget);
+      expect(find.text('1 / 3'), findsOneWidget);
+      await tester.drag(find.byType(PageView), const Offset(-500, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('2 / 3'), findsOneWidget);
+      expect(find.text('左右滑动切页'), findsOneWidget);
     });
   });
 }
