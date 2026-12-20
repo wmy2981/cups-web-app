@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -24,6 +26,65 @@ String formatIsoShort(String iso) {
   if (dt == null) return iso;
   String pad(int n) => n.toString().padLeft(2, '0');
   return '${dt.year}-${pad(dt.month)}-${pad(dt.day)} ${pad(dt.hour)}:${pad(dt.minute)}';
+}
+
+String formatDurationShort(int seconds) {
+  if (seconds <= 0) return '';
+  final days = seconds ~/ 86400;
+  final hours = (seconds % 86400) ~/ 3600;
+  final mins = (seconds % 3600) ~/ 60;
+  if (days > 0) return '$days 天 $hours 小时';
+  if (hours > 0) return '$hours 小时 $mins 分钟';
+  if (mins > 0) return '$mins 分钟';
+  return '$seconds 秒';
+}
+
+String localizeTrayName(String raw) {
+  final lower = raw.trim().toLowerCase();
+  if (lower.isEmpty || lower == 'auto' || lower == 'automatic') return '自动';
+  return switch (lower) {
+    'main' || 'main-tray' => '主纸盒',
+    'alternate' || 'alternate-tray' => '备用纸盒',
+    'by-pass-tray' || 'bypass-tray' || 'manual' || 'manual-feed' => '手动进纸',
+    'photo' || 'photo-tray' => '照片纸盒',
+    'envelope' || 'envelope-tray' => '信封纸盒',
+    'top' => '上层纸盒',
+    'middle' => '中层纸盒',
+    'bottom' => '下层纸盒',
+    'rear' || 'rear-tray' => '后部进纸',
+    'front' => '前部进纸',
+    'left' => '左侧纸盒',
+    'right' => '右侧纸盒',
+    'large-capacity' => '大容量纸盒',
+    _ => RegExp(r'^tray-(\d+)$').hasMatch(lower)
+        ? '纸盒 ${RegExp(r'^tray-(\d+)$').firstMatch(lower)!.group(1)}'
+        : raw,
+  };
+}
+
+String normalizePageRange(String input) {
+  return input
+      .trim()
+      .replaceAll('，', ',')
+      .replaceAll('、', ',')
+      .replaceAll('－', '-')
+      .replaceAll('–', '-')
+      .replaceAll('—', '-')
+      .replaceAll('~', '-')
+      .replaceAll(RegExp(r'\s+'), '');
+}
+
+void showPreprocessStatusToast(BuildContext context, String status) {
+  final s = status.trim().toLowerCase();
+  if (s.isEmpty || s == 'ok' || s == 'applied' || s == 'none') return;
+  final (msg, level) = switch (s) {
+    'timeout' => ('预处理超时，已使用原文件', BannerLevel.warning),
+    'failed' || 'error' => ('预处理失败，已使用原文件', BannerLevel.warning),
+    'unchanged' => ('预处理未修改文件', BannerLevel.info),
+    'disabled' => ('服务端未启用预处理', BannerLevel.info),
+    _ => ('预处理状态：$status', BannerLevel.info),
+  };
+  showAppToast(context, msg, level: level);
 }
 
 /// Shows a floating Apple-style toast banner via PrismApp's root BannerHost.
@@ -505,6 +566,66 @@ Future<T?> showOptionPickerSheet<T>({
   );
 }
 
+/// Opens a compact dropdown menu anchored to [context]'s widget instead of a
+/// full-height sheet, so pickers inside sheets never stack another sheet on
+/// top. Falls back to [showOptionPickerSheet] when no render box is available.
+Future<T?> showDropdownPicker<T>({
+  required BuildContext context,
+  required List<({T value, String label, String? subtitle})> options,
+  required T? selected,
+}) async {
+  if (options.isEmpty) return null;
+  final navigator = Navigator.maybeOf(context);
+  final box = context.findRenderObject();
+  final navigatorBox = navigator?.context.findRenderObject();
+  if (navigator == null ||
+      box is! RenderBox ||
+      !box.hasSize ||
+      navigatorBox is! RenderBox) {
+    return showOptionPickerSheet<T>(
+      context: context,
+      title: '请选择',
+      selected: selected,
+      options: options,
+    );
+  }
+  AppHaptics.light();
+  final anchor = MatrixUtils.transformRect(
+    box.getTransformTo(navigatorBox),
+    Offset.zero & box.size,
+  );
+  T? picked;
+  final route = AnchoredPopupRoute<void>(
+    barrierLabel: '关闭',
+    placement: PopupPlacement.belowPoint,
+    elevated: ElevatedSurfaceTheme.isIn(context),
+    anchorOf: () => anchor,
+    avoid: anchor,
+    builder: (_) => PopupMenu(
+      maxVisibleItems:
+          options.length > 8 &&
+              options.every(
+                (o) => o.subtitle == null || o.subtitle!.isEmpty,
+              )
+          ? 8
+          : null,
+      items: [
+        for (final opt in options)
+          PopupMenuItem(
+            label: opt.label,
+            subtitle: opt.subtitle,
+            checked: opt.value == selected,
+            onPressed: () {
+              picked = opt.value;
+            },
+          ),
+      ],
+    ),
+  );
+  await navigator.push(route);
+  return picked;
+}
+
 Future<bool> showMissingFontsDialog({
   required BuildContext context,
   required List<String> missingFonts,
@@ -554,7 +675,13 @@ Future<void> showFilePreviewSheet({
   required Uint8List bytes,
   required String mimeType,
   CupsApiClient? apiClient,
+  bool preprocess = false,
+  int preprocessTimeoutSec = 0,
+  int initialRotation = 0,
+  ValueChanged<int>? onRotationChanged,
   Future<void> Function()? onAddToQueue,
+  Future<void> Function(Uint8List bytes, String filename, String mimeType)?
+  onAddToQueueData,
 }) {
   AppHaptics.light();
   return showSheet<void>(
@@ -565,7 +692,12 @@ Future<void> showFilePreviewSheet({
       bytes: bytes,
       mimeType: mimeType,
       apiClient: apiClient,
+      preprocess: preprocess,
+      preprocessTimeoutSec: preprocessTimeoutSec,
+      initialRotation: initialRotation,
+      onRotationChanged: onRotationChanged,
       onAddToQueue: onAddToQueue,
+      onAddToQueueData: onAddToQueueData,
     ),
   );
 }
@@ -576,14 +708,25 @@ class _FilePreviewSheet extends StatefulWidget {
     required this.bytes,
     required this.mimeType,
     this.apiClient,
+    this.preprocess = false,
+    this.preprocessTimeoutSec = 0,
+    this.initialRotation = 0,
+    this.onRotationChanged,
     this.onAddToQueue,
+    this.onAddToQueueData,
   });
 
   final String filename;
   final Uint8List bytes;
   final String mimeType;
   final CupsApiClient? apiClient;
+  final bool preprocess;
+  final int preprocessTimeoutSec;
+  final int initialRotation;
+  final ValueChanged<int>? onRotationChanged;
   final Future<void> Function()? onAddToQueue;
+  final Future<void> Function(Uint8List bytes, String filename, String mimeType)?
+  onAddToQueueData;
 
   @override
   State<_FilePreviewSheet> createState() => _FilePreviewSheetState();
@@ -595,6 +738,9 @@ class _FilePreviewSheetState extends State<_FilePreviewSheet> {
   Uint8List? _renderedPage;
   bool _loadingPage = false;
   String? _error;
+  int _rotation = 0;
+  final Map<int, Uint8List> _pageCache = {};
+  PageController? _pageController;
 
   bool get _isImage {
     final lower = widget.filename.toLowerCase();
@@ -612,15 +758,44 @@ class _FilePreviewSheetState extends State<_FilePreviewSheet> {
   @override
   void initState() {
     super.initState();
+    _rotation = ((widget.initialRotation % 360) + 360) % 360;
     if (_isPdf && widget.apiClient != null) {
       _loadPdfPage(1);
     }
   }
 
+  @override
+  void dispose() {
+    _pageController?.dispose();
+    super.dispose();
+  }
+
+  void _setRotation(int next) {
+    final normalized = ((next % 360) + 360) % 360;
+    if (normalized == _rotation) return;
+    setState(() => _rotation = normalized);
+    widget.onRotationChanged?.call(_rotation);
+  }
+
+  PageController get _pdfController =>
+      _pageController ??= PageController(initialPage: math.max(0, _page - 1));
+
   Future<void> _loadPdfPage(int page) async {
     final client = widget.apiClient;
     if (client == null) return;
+    final cached = _pageCache[page];
+    if (cached != null) {
+      setState(() {
+        _page = page;
+        _renderedPage = cached;
+        _loadingPage = false;
+        _error = null;
+      });
+      return;
+    }
     setState(() {
+      _page = page;
+      _renderedPage = null;
       _loadingPage = true;
       _error = null;
     });
@@ -629,20 +804,80 @@ class _FilePreviewSheetState extends State<_FilePreviewSheet> {
         pdfBytes: widget.bytes,
         filename: widget.filename,
         page: page,
+        preprocess: widget.preprocess,
+        preprocessTimeoutSec: widget.preprocessTimeoutSec,
       );
       if (!mounted) return;
+      _pageCache[page] = res.pngBytes;
       setState(() {
         _page = page;
         _renderedPage = res.pngBytes;
         _totalPages = res.pageCount ?? _totalPages;
         _loadingPage = false;
       });
+      if (res.preprocessStatus.isNotEmpty) {
+        showPreprocessStatusToast(context, res.preprocessStatus);
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _error = e.toString();
         _loadingPage = false;
       });
+    }
+  }
+
+  Future<void> _goToPage(int page) async {
+    if (page < 1) return;
+    final total = _totalPages;
+    if (total != null && total > 1) {
+      await _pdfController.animateToPage(
+        page - 1,
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
+      );
+    } else {
+      await _loadPdfPage(page);
+    }
+  }
+
+  Future<({Uint8List bytes, String filename, String mimeType})>
+  _exportPayload() async {
+    final unchanged = (
+      bytes: widget.bytes,
+      filename: widget.filename,
+      mimeType: widget.mimeType,
+    );
+    if (!_isImage || _rotation % 360 == 0) return unchanged;
+    try {
+      final codec = await ui.instantiateImageCodec(widget.bytes);
+      final frame = await codec.getNextFrame();
+      final image = frame.image;
+      final swapped = _rotation % 180 != 0;
+      final width = swapped ? image.height : image.width;
+      final height = swapped ? image.width : image.height;
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder);
+      canvas.translate(width / 2, height / 2);
+      canvas.rotate(_rotation * math.pi / 180);
+      canvas.translate(-image.width / 2, -image.height / 2);
+      canvas.drawImage(image, Offset.zero, Paint());
+      final picture = recorder.endRecording();
+      final output = await picture.toImage(width, height);
+      final data = await output.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
+      output.dispose();
+      if (data == null) return unchanged;
+      final name = widget.filename;
+      final dot = name.lastIndexOf('.');
+      final stem = dot > 0 ? name.substring(0, dot) : name;
+      return (
+        bytes: data.buffer.asUint8List(),
+        filename: '$stem.png',
+        mimeType: 'image/png',
+      );
+    } catch (_) {
+      return unchanged;
     }
   }
 
@@ -672,11 +907,12 @@ class _FilePreviewSheetState extends State<_FilePreviewSheet> {
                   label: '保存',
                   onPressed: () async {
                     AppHaptics.medium();
+                    final payload = await _exportPayload();
                     final saved = await NativeBridge.instance
                         .saveFileToDownloads(
-                          filename: widget.filename,
-                          bytes: widget.bytes,
-                          mimeType: widget.mimeType,
+                          filename: payload.filename,
+                          bytes: payload.bytes,
+                          mimeType: payload.mimeType,
                         );
                     if (!context.mounted) return;
                     showAppToast(
@@ -693,10 +929,11 @@ class _FilePreviewSheetState extends State<_FilePreviewSheet> {
                   label: '分享',
                   onPressed: () async {
                     AppHaptics.selection();
+                    final payload = await _exportPayload();
                     await NativeBridge.instance.shareFile(
-                      filename: widget.filename,
-                      bytes: widget.bytes,
-                      mimeType: widget.mimeType,
+                      filename: payload.filename,
+                      bytes: payload.bytes,
+                      mimeType: payload.mimeType,
                     );
                   },
                 ),
@@ -705,40 +942,110 @@ class _FilePreviewSheetState extends State<_FilePreviewSheet> {
                   label: '打开',
                   onPressed: () async {
                     AppHaptics.selection();
+                    final payload = await _exportPayload();
                     await NativeBridge.instance.openFile(
-                      filename: widget.filename,
-                      bytes: widget.bytes,
-                      mimeType: widget.mimeType,
+                      filename: payload.filename,
+                      bytes: payload.bytes,
+                      mimeType: payload.mimeType,
                     );
                   },
                 ),
-                if (widget.onAddToQueue != null)
+                if (_isImage) ...[
+                  TonalButton(
+                    glyph: AppGlyphs.rotate,
+                    label: '向左旋转',
+                    onPressed: () {
+                      AppHaptics.selection();
+                      _setRotation(_rotation - 90);
+                    },
+                  ),
+                  TonalButton(
+                    glyph: AppGlyphs.rotate,
+                    label: '向右旋转',
+                    onPressed: () {
+                      AppHaptics.selection();
+                      _setRotation(_rotation + 90);
+                    },
+                  ),
+                ],
+                if (widget.onAddToQueue != null ||
+                    widget.onAddToQueueData != null)
                   FilledButton.icon(
                     icon: const GlyphIcon(AppGlyphs.printer, size: 18),
                     label: const Text('加入队列'),
                     onPressed: () async {
-                      await widget.onAddToQueue!();
+                      if (widget.onAddToQueueData != null) {
+                        final payload = await _exportPayload();
+                        await widget.onAddToQueueData!(
+                          payload.bytes,
+                          payload.filename,
+                          payload.mimeType,
+                        );
+                      } else {
+                        await widget.onAddToQueue!();
+                      }
                       if (context.mounted) Navigator.of(context).pop();
                     },
                   ),
               ],
             ),
           ),
-          if (_isImage)
+          if (_isImage) ...[
             ClipRSuperellipse(
               borderRadius: AppRadius.all(AppCorner.lg),
               child: Surface(
                 color: cs.surfaceContainerHigh,
-                child: Image.memory(widget.bytes, fit: BoxFit.contain),
+                child: RotatedBox(
+                  quarterTurns: ((_rotation ~/ 90) % 4 + 4) % 4,
+                  child: Image.memory(widget.bytes, fit: BoxFit.contain),
+                ),
               ),
-            )
-          else if (_isPdf) ...[
+            ),
+            if (_rotation != 0) ...[
+              const SizedBox(height: 8),
+              Text(
+                '预览旋转 $_rotation°',
+                textAlign: TextAlign.center,
+                style: context.listSubtitleStyle,
+              ),
+            ],
+          ] else if (_isPdf) ...[
             if (_error != null)
               Card(
                 isError: true,
                 inert: true,
                 padding: const EdgeInsets.all(16),
                 child: Text('预览失败：$_error'),
+              )
+            else if (_totalPages != null && _totalPages! > 1)
+              SizedBox(
+                height: math.min(
+                  MediaQuery.sizeOf(context).height * 0.52,
+                  560,
+                ),
+                child: PageView.builder(
+                  controller: _pdfController,
+                  itemCount: _totalPages,
+                  onPageChanged: (index) {
+                    AppHaptics.selection();
+                    _loadPdfPage(index + 1);
+                  },
+                  itemBuilder: (ctx, index) {
+                    final bytes = _pageCache[index + 1];
+                    if (bytes != null) {
+                      return Center(
+                        child: ClipRSuperellipse(
+                          borderRadius: AppRadius.all(AppCorner.lg),
+                          child: Surface(
+                            color: cs.surfaceContainerLowest,
+                            child: Image.memory(bytes, fit: BoxFit.contain),
+                          ),
+                        ),
+                      );
+                    }
+                    return const Center(child: ActivityIndicator());
+                  },
+                ),
               )
             else if (_renderedPage != null)
               ClipRSuperellipse(
@@ -763,7 +1070,7 @@ class _FilePreviewSheetState extends State<_FilePreviewSheet> {
                   onPressed: _page > 1 && !_loadingPage
                       ? () {
                           AppHaptics.selection();
-                          _loadPdfPage(_page - 1);
+                          _goToPage(_page - 1);
                         }
                       : null,
                 ),
@@ -778,12 +1085,21 @@ class _FilePreviewSheetState extends State<_FilePreviewSheet> {
                           !_loadingPage
                       ? () {
                           AppHaptics.selection();
-                          _loadPdfPage(_page + 1);
+                          _goToPage(_page + 1);
                         }
                       : null,
                 ),
               ],
             ),
+            if (_totalPages != null && _totalPages! > 1)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  '左右滑动切页',
+                  textAlign: TextAlign.center,
+                  style: context.listSubtitleStyle,
+                ),
+              ),
           ] else
             Card(
               inert: true,

@@ -218,46 +218,47 @@ class _SettingsPageState extends State<SettingsPage>
                 ),
               ),
               generateGroup([
-                DecorationListItem(
-                  title: const Text('液态玻璃'),
-                  trailing: Text(
-                    switch (theme.liquidGlass) {
-                      LiquidGlassOption.off => '关闭',
-                      LiquidGlassOption.standard => '标准',
-                      LiquidGlassOption.ultra => '高精',
-                    },
-                    style: context.listValueStyle,
-                  ),
-                  onPressed: () async {
-                    final picked =
-                        await showOptionPickerSheet<LiquidGlassOption>(
-                          context: context,
-                          title: '液态玻璃',
-                          selected: theme.liquidGlass,
-                          options: const [
-                            (
-                              value: LiquidGlassOption.off,
-                              label: '关闭',
-                              subtitle: null,
-                            ),
-                            (
-                              value: LiquidGlassOption.standard,
-                              label: '标准',
-                              subtitle: null,
-                            ),
-                            (
-                              value: LiquidGlassOption.ultra,
-                              label: '高精',
-                              subtitle: null,
-                            ),
-                          ],
+                Builder(
+                  builder: (rowContext) => DecorationListItem(
+                    title: const Text('液态玻璃'),
+                    trailing: Text(
+                      switch (theme.liquidGlass) {
+                        LiquidGlassOption.off => '关闭',
+                        LiquidGlassOption.standard => '标准',
+                        LiquidGlassOption.ultra => '高精',
+                      },
+                      style: context.listValueStyle,
+                    ),
+                    onPressed: () async {
+                      final picked =
+                          await showDropdownPicker<LiquidGlassOption>(
+                            context: rowContext,
+                            selected: theme.liquidGlass,
+                            options: const [
+                              (
+                                value: LiquidGlassOption.off,
+                                label: '关闭',
+                                subtitle: null,
+                              ),
+                              (
+                                value: LiquidGlassOption.standard,
+                                label: '标准',
+                                subtitle: null,
+                              ),
+                              (
+                                value: LiquidGlassOption.ultra,
+                                label: '高精',
+                                subtitle: null,
+                              ),
+                            ],
+                          );
+                      if (picked != null) {
+                        await controller.updateTheme(
+                          theme.copyWith(liquidGlass: picked),
                         );
-                    if (picked != null) {
-                      await controller.updateTheme(
-                        theme.copyWith(liquidGlass: picked),
-                      );
-                    }
-                  },
+                      }
+                    },
+                  ),
                 ),
                 DecorationListItem(
                   title: const Text('动态取色'),
@@ -272,34 +273,35 @@ class _SettingsPageState extends State<SettingsPage>
                     },
                   ),
                 ),
-                DecorationListItem(
-                  title: const Text('色彩风格'),
-                  trailing: Text(
-                    _colorStyleLabel(theme.colorStyle),
-                    style: context.listValueStyle,
-                  ),
-                  onPressed: () async {
-                    final picked = await showOptionPickerSheet<ColorStyle>(
-                      context: context,
-                      title: '色彩风格',
-                      selected: theme.colorStyle,
-                      options: const [
-                        (value: ColorStyle.vivid, label: '鲜明', subtitle: null),
-                        (value: ColorStyle.tinted, label: '浸润', subtitle: null),
-                        (value: ColorStyle.soft, label: '柔和', subtitle: null),
-                        (
-                          value: ColorStyle.monochrome,
-                          label: '单色',
-                          subtitle: null,
-                        ),
-                      ],
-                    );
-                    if (picked != null) {
-                      await controller.updateTheme(
-                        theme.copyWith(colorStyle: picked),
+                Builder(
+                  builder: (rowContext) => DecorationListItem(
+                    title: const Text('色彩风格'),
+                    trailing: Text(
+                      _colorStyleLabel(theme.colorStyle),
+                      style: context.listValueStyle,
+                    ),
+                    onPressed: () async {
+                      final picked = await showDropdownPicker<ColorStyle>(
+                        context: rowContext,
+                        selected: theme.colorStyle,
+                        options: const [
+                          (value: ColorStyle.vivid, label: '鲜明', subtitle: null),
+                          (value: ColorStyle.tinted, label: '浸润', subtitle: null),
+                          (value: ColorStyle.soft, label: '柔和', subtitle: null),
+                          (
+                            value: ColorStyle.monochrome,
+                            label: '单色',
+                            subtitle: null,
+                          ),
+                        ],
                       );
-                    }
-                  },
+                      if (picked != null) {
+                        await controller.updateTheme(
+                          theme.copyWith(colorStyle: picked),
+                        );
+                      }
+                    },
+                  ),
                 ),
                 DecorationListItem(
                   title: const Text('纯黑背景'),
@@ -516,7 +518,6 @@ class _SettingsPageState extends State<SettingsPage>
                 last: true,
                 items: [
                   const DecorationListItem(
-                    leading: AppBrandMark(size: 40),
                     title: Text('CUPS Web'),
                     trailing: StatusPill(
                       label: _appVersion,
@@ -524,10 +525,6 @@ class _SettingsPageState extends State<SettingsPage>
                     ),
                   ),
                   DecorationListItem(
-                    leading: const GlyphBadge(
-                      glyph: AppGlyphs.repo,
-                      tone: GlyphTone.connection,
-                    ),
                     title: const Text('App 仓库'),
                     subtitle: const Text('wmy2981/cups-web-app'),
                     trailing: const GlyphIcon(
@@ -537,10 +534,6 @@ class _SettingsPageState extends State<SettingsPage>
                     onPressed: () => _openRepo(context, _appRepoUrl),
                   ),
                   DecorationListItem(
-                    leading: const GlyphBadge(
-                      glyph: AppGlyphs.server,
-                      tone: GlyphTone.data,
-                    ),
                     title: const Text('上游项目'),
                     subtitle: const Text('hanxi/cups-web'),
                     trailing: const GlyphIcon(
