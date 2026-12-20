@@ -597,7 +597,7 @@ class _SettingsPageState extends State<SettingsPage>
                   ),
                   DecorationListItem(
                     leading: const GlyphBadge(
-                      glyph: AppGlyphs.fork,
+                      glyph: AppGlyphs.repo,
                       tone: GlyphTone.data,
                     ),
                     title: const Text('上游项目'),

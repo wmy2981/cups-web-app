@@ -372,21 +372,16 @@ abstract final class AppGlyphs {
     ], role: GlyphRole.line),
   ]);
 
-  /// Git fork mark used for upstream repository links.
-  static const fork = Glyph([
-    GlyphCircle(6, 6, 2.8, role: GlyphRole.line),
-    GlyphCircle(18, 6, 2.8, role: GlyphRole.line),
-    GlyphCircle(12, 18, 2.8, role: GlyphRole.line),
+  /// Legacy git-branch mark used for the upstream project link.
+  static const repo = Glyph([
+    GlyphCircle(7.5, 6.5, 2.1, role: GlyphRole.line),
+    GlyphCircle(7.5, 17.5, 2.1, role: GlyphRole.line),
+    GlyphCircle(16.5, 9.5, 2.1, role: GlyphRole.line),
     GlyphPolyline([
-      GlyphVertex(18, 9.2),
-      GlyphVertex(18, 12, 1.3),
-      GlyphVertex(6, 12, 1.3),
-      GlyphVertex(6, 9.2),
+      GlyphVertex(7.5, 8.6),
+      GlyphVertex(7.5, 15.4),
     ], role: GlyphRole.line),
-    GlyphPolyline([
-      GlyphVertex(12, 12),
-      GlyphVertex(12, 14.8),
-    ], role: GlyphRole.line),
+    GlyphPath('M16.5 11.6C16.5 14.5 14.2 15.8 7.5 15.8', role: GlyphRole.line),
   ]);
 
   /// GitHub mark used for this repository's link.
