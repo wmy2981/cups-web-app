@@ -565,6 +565,31 @@ void main() {
       expect(find.byType(PopupMenu), findsNothing);
     });
 
+    testWidgets('dropdown menu dismisses on outside tap', (tester) async {
+      final tmpDir = Directory.systemTemp.createTempSync('cups_web_dropout_');
+      addTearDown(() => tmpDir.deleteSync(recursive: true));
+
+      final ctrl = AppController(
+        storage: LocalStorageService(overrideDirectory: tmpDir.path),
+      );
+      await tester.pumpWidget(CupsWebApp(controller: ctrl));
+      await tester.pump();
+      await tester.tap(find.text('设置'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+
+      await tester.tap(find.text('液态玻璃'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(PopupMenu), findsOneWidget);
+
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(PopupMenu), findsNothing);
+      expect(ctrl.themeSettings.liquidGlass, LiquidGlassOption.off);
+    });
+
     testWidgets(
       'text fields unfocus on outside tap and keyboard dismiss',
       (tester) async {
