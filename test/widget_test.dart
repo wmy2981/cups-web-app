@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -597,6 +599,42 @@ void main() {
       },
       variant: TargetPlatformVariant.only(TargetPlatform.android),
     );
+
+    testWidgets('hides haptic feedback setting on desktop platforms', (
+      tester,
+    ) async {
+      final tmpDir = Directory.systemTemp.createTempSync('cups_web_haptic_');
+      addTearDown(() => tmpDir.deleteSync(recursive: true));
+
+      final ctrl = AppController(
+        storage: LocalStorageService(overrideDirectory: tmpDir.path),
+      );
+      await tester.pumpWidget(CupsWebApp(controller: ctrl));
+      await tester.pump();
+      await tester.tap(find.text('设置'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+
+      final isDesktop =
+          defaultTargetPlatform == TargetPlatform.windows ||
+          defaultTargetPlatform == TargetPlatform.macOS ||
+          defaultTargetPlatform == TargetPlatform.linux;
+      if (isDesktop) {
+        await tester.drag(find.byType(ListView).first, const Offset(0, -1200));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('交互'), findsNothing);
+        expect(find.text('触觉反馈'), findsNothing);
+      } else {
+        await tester.drag(find.byType(ListView).first, const Offset(0, -500));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.drag(find.byType(ListView).first, const Offset(0, -250));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('触觉反馈'), findsOneWidget);
+      }
+    }, variant: TargetPlatformVariant({TargetPlatform.android, TargetPlatform.windows}));
 
     testWidgets('image preview rotates and reports the new angle', (
       tester,
