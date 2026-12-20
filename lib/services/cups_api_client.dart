@@ -206,9 +206,11 @@ class CupsApiClient {
     );
   }
 
-  Future<Map<String, dynamic>> getAuthConfig() async {
+  Future<AuthConfig> getAuthConfig() async {
     final data = await _requestJson('GET', '/api/auth/config', auth: false);
-    return data is Map<String, dynamic> ? data : const {};
+    return data is Map<String, dynamic>
+        ? AuthConfig.fromJson(data)
+        : const AuthConfig();
   }
 
   Future<UserProfile> getMe() async {
@@ -313,7 +315,12 @@ class CupsApiClient {
     if (s.compressImages) fields['compress_images'] = 'true';
     if (s.imagesPerPage > 1) fields['per_page'] = s.imagesPerPage.toString();
     if (s.allowFontFallback) fields['allow_font_fallback'] = 'true';
-    if (s.preprocess) fields['preprocess'] = 'true';
+    if (s.preprocess) {
+      fields['preprocess'] = 'true';
+      if (s.preprocessTimeoutSec > 0) {
+        fields['preprocess_timeout'] = s.preprocessTimeoutSec.toString();
+      }
+    }
     if (!s.driverOptions.isEmpty) {
       fields['driver_options'] = jsonEncode(s.driverOptions.toJson());
     }
@@ -326,9 +333,13 @@ class CupsApiClient {
     required File file,
     required PrintSettings settings,
     String? filename,
+    int rotation = 0,
   }) async {
     final req = http.MultipartRequest('POST', _uri('/api/print'));
     _applyPrintFields(req.fields, settings);
+    if (rotation != 0) {
+      req.fields['rotations'] = jsonEncode([rotation]);
+    }
     req.files.add(
       await http.MultipartFile.fromPath(
         'file',
@@ -346,9 +357,13 @@ class CupsApiClient {
     required Uint8List bytes,
     required String filename,
     required PrintSettings settings,
+    int rotation = 0,
   }) async {
     final req = http.MultipartRequest('POST', _uri('/api/print'));
     _applyPrintFields(req.fields, settings);
+    if (rotation != 0) {
+      req.fields['rotations'] = jsonEncode([rotation]);
+    }
     req.files.add(
       http.MultipartFile.fromBytes('file', bytes, filename: filename),
     );
@@ -397,6 +412,9 @@ class CupsApiClient {
     String printScaling = 'auto',
     bool allowFontFallback = false,
     bool preprocess = false,
+    int preprocessTimeoutSec = 0,
+    int rotation = 0,
+    List<String?>? photoDates,
   }) async {
     final req = http.MultipartRequest('POST', _uri('/api/convert'));
     req.fields['orientation'] = orientation;
@@ -408,7 +426,16 @@ class CupsApiClient {
     if (borderless) req.fields['borderless'] = 'true';
     if (printScaling.isNotEmpty) req.fields['print_scaling'] = printScaling;
     if (allowFontFallback) req.fields['allow_font_fallback'] = 'true';
-    if (preprocess) req.fields['preprocess'] = 'true';
+    if (preprocess) {
+      req.fields['preprocess'] = 'true';
+      if (preprocessTimeoutSec > 0) {
+        req.fields['preprocess_timeout'] = preprocessTimeoutSec.toString();
+      }
+    }
+    if (rotation != 0) req.fields['rotations'] = jsonEncode([rotation]);
+    if (photoDates != null && photoDates.isNotEmpty) {
+      req.fields['photo_dates'] = jsonEncode(photoDates);
+    }
     req.files.add(
       await http.MultipartFile.fromPath(
         'file',
@@ -428,6 +455,40 @@ class CupsApiClient {
     );
   }
 
+  Future<DownloadedFile> convertBytes({
+    required Uint8List bytes,
+    required String filename,
+    String orientation = 'auto',
+    String paperSize = 'A4',
+    bool allowFontFallback = false,
+    bool preprocess = false,
+    int preprocessTimeoutSec = 0,
+  }) async {
+    final req = http.MultipartRequest('POST', _uri('/api/convert'));
+    req.fields['orientation'] = orientation;
+    req.fields['paper_size'] = paperSize;
+    if (allowFontFallback) req.fields['allow_font_fallback'] = 'true';
+    if (preprocess) {
+      req.fields['preprocess'] = 'true';
+      if (preprocessTimeoutSec > 0) {
+        req.fields['preprocess_timeout'] = preprocessTimeoutSec.toString();
+      }
+    }
+    req.files.add(
+      http.MultipartFile.fromBytes('file', bytes, filename: filename),
+    );
+    final res = await _sendMultipart(req);
+    return DownloadedFile(
+      bytes: res.bodyBytes,
+      filename: _parseDispositionFilename(
+        res.headers['content-disposition'],
+        '${p.basenameWithoutExtension(filename)}.pdf',
+      ),
+      contentType: res.headers['content-type'] ?? 'application/pdf',
+      preprocessStatus: res.headers['x-preprocess-status'] ?? '',
+    );
+  }
+
   Future<DownloadedFile> convertMultipleImages({
     required List<({File file, String filename, int rotation})> images,
     String orientation = 'auto',
@@ -439,6 +500,10 @@ class CupsApiClient {
     bool borderless = false,
     String printScaling = 'auto',
     String name = '合并图片.pdf',
+    List<String?>? photoDates,
+    bool allowFontFallback = false,
+    bool preprocess = false,
+    int preprocessTimeoutSec = 0,
   }) async {
     final req = http.MultipartRequest('POST', _uri('/api/convert'));
     req.fields['orientation'] = orientation;
@@ -451,6 +516,16 @@ class CupsApiClient {
     if (photoDateWatermark) req.fields['photo_date_watermark'] = 'true';
     if (borderless) req.fields['borderless'] = 'true';
     if (printScaling.isNotEmpty) req.fields['print_scaling'] = printScaling;
+    if (photoDates != null && photoDates.isNotEmpty) {
+      req.fields['photo_dates'] = jsonEncode(photoDates);
+    }
+    if (allowFontFallback) req.fields['allow_font_fallback'] = 'true';
+    if (preprocess) {
+      req.fields['preprocess'] = 'true';
+      if (preprocessTimeoutSec > 0) {
+        req.fields['preprocess_timeout'] = preprocessTimeoutSec.toString();
+      }
+    }
     for (final item in images) {
       req.files.add(
         await http.MultipartFile.fromPath(
@@ -468,6 +543,7 @@ class CupsApiClient {
         name,
       ),
       contentType: 'application/pdf',
+      preprocessStatus: res.headers['x-preprocess-status'] ?? '',
     );
   }
 
@@ -521,10 +597,16 @@ class CupsApiClient {
     required String filename,
     int page = 1,
     bool preprocess = false,
+    int preprocessTimeoutSec = 0,
   }) async {
     final req = http.MultipartRequest('POST', _uri('/api/preview-page'));
     req.fields['page'] = page.toString();
-    if (preprocess) req.fields['preprocess'] = 'true';
+    if (preprocess) {
+      req.fields['preprocess'] = 'true';
+      if (preprocessTimeoutSec > 0) {
+        req.fields['preprocess_timeout'] = preprocessTimeoutSec.toString();
+      }
+    }
     req.files.add(
       http.MultipartFile.fromBytes('file', pdfBytes, filename: filename),
     );
@@ -718,12 +800,21 @@ class CupsApiClient {
     String runAt = '',
     String source = 'upload', // upload | bing
     List<({File file, String filename})> files = const [],
+    bool isPhotoQueue = false,
     int photosPerRun = 1,
     bool loop = false,
     String startDate = '',
   }) async {
+    final usePhotoFiles =
+        source != 'bing' && (isPhotoQueue || files.length > 1);
+    final safeSettings =
+        (!usePhotoFiles &&
+            source != 'bing' &&
+            printSettings.orientation == 'auto')
+        ? printSettings.copyWith(orientation: 'portrait')
+        : printSettings;
     final req = http.MultipartRequest('POST', _uri('/api/scheduled-prints'));
-    _applyPrintFields(req.fields, printSettings);
+    _applyPrintFields(req.fields, safeSettings);
     req.fields['name'] = name;
     req.fields['source'] = source;
     req.fields['schedule_type'] = scheduleType;
@@ -735,7 +826,7 @@ class CupsApiClient {
     req.fields['loop'] = loop.toString();
     if (startDate.isNotEmpty) req.fields['start_date'] = startDate;
     if (source != 'bing') {
-      if (files.length == 1) {
+      if (!usePhotoFiles && files.length == 1) {
         req.files.add(
           await http.MultipartFile.fromPath(
             'file',
@@ -1048,12 +1139,12 @@ class CupsApiClient {
         .toList();
   }
 
-  Future<Map<String, dynamic>> adminListPpdCandidates({
+  Future<PpdCandidatesResponse> adminListPpdCandidates({
     required String deviceUri,
     String deviceId = '',
     String manufacturer = '',
     String model = '',
-    int limit = 8,
+    int limit = 12,
   }) async {
     final data = await _requestJson(
       'GET',
@@ -1067,10 +1158,10 @@ class CupsApiClient {
       },
       timeout: const Duration(seconds: 30),
     );
-    return data as Map<String, dynamic>;
+    return PpdCandidatesResponse.fromJson(data as Map<String, dynamic>);
   }
 
-  Future<Map<String, dynamic>> adminUploadDriver(
+  Future<DriverUploadResult> adminUploadDriver(
     File file, {
     String? filename,
   }) async {
@@ -1083,7 +1174,9 @@ class CupsApiClient {
       ),
     );
     final res = await _sendMultipart(req);
-    return jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+    return DriverUploadResult.fromJson(
+      jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>,
+    );
   }
 
   Future<String> adminSetupPrinter({
@@ -1118,9 +1211,9 @@ class CupsApiClient {
     return DriverJobView.fromJson(data as Map<String, dynamic>);
   }
 
-  Future<Map<String, dynamic>> adminListFnosQueues() async {
+  Future<FnosQueuesResponse> adminListFnosQueues() async {
     final data = await _requestJson('GET', '/api/admin/drivers/queues');
-    return data as Map<String, dynamic>;
+    return FnosQueuesResponse.fromJson(data as Map<String, dynamic>);
   }
 
   Future<void> adminSetFnosQueueSharing(String name, bool shared) async {

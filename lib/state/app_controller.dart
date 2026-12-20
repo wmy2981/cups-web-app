@@ -73,7 +73,9 @@ class AppController extends ChangeNotifier {
   UserProfile? currentUser;
   String serverVersion = '';
   PublicSettings publicSettings = const PublicSettings();
+  AuthConfig authConfig = const AuthConfig();
   String? connectionError;
+  bool _hasLocalPrintSettings = false;
 
   // Printers & Print Settings
   List<Printer> printers = [];
@@ -100,12 +102,14 @@ class AppController extends ChangeNotifier {
   ScanProbeResult? scanProbe;
   ScanJobStatus? activeScanJob;
   List<ScanRecord> scanRecords = [];
+  bool scanUnsupported = false;
 
   // Admin
   VersionCheckResult? versionCheck;
   List<AdminUser> adminUsers = [];
   AdminSettings? adminSettings;
   DriversOverview? driversOverview;
+  FnosQueuesResponse? fnosQueues;
   List<DetectedPrinter> detectedPrinters = [];
   FontListResponse? fontList;
   List<ApiKeyEntry> apiKeys = [];
@@ -128,6 +132,11 @@ class AppController extends ChangeNotifier {
 
   bool get isConnected => currentUser != null && activeServer != null;
   bool get isAdmin => currentUser?.isAdmin ?? (activeServer?.isAdmin ?? false);
+  bool get isGuest {
+    final user = currentUser;
+    if (user == null) return false;
+    return user.role == 'guest' || user.username.toLowerCase() == 'guest';
+  }
 
   Color get effectiveSeedColor {
     if (themeSettings.useDynamicColor && systemDynamicSeedColor != null) {
@@ -163,6 +172,7 @@ class AppController extends ChangeNotifier {
     notificationSettings = persisted.notifications;
     AppHaptics.enabled = themeSettings.hapticEnabled;
     if (persisted.lastPrintSettings != null) {
+      _hasLocalPrintSettings = true;
       printSettings = PrintSettings.fromPresetJson(
         persisted.lastPrintSettings!,
       );
@@ -550,6 +560,7 @@ class AppController extends ChangeNotifier {
     scheduledPrints = [];
     scanDevices = [];
     scanRecords = [];
+    scanUnsupported = false;
     connectionError = null;
     notifyListeners();
     await _persist();
@@ -567,11 +578,13 @@ class AppController extends ChangeNotifier {
       final results = await Future.wait<dynamic>([
         client.getVersion().catchError((_) => ''),
         client.getPublicSettings().catchError((_) => const PublicSettings()),
+        client.getAuthConfig().catchError((_) => const AuthConfig()),
         client.getMe(),
       ]);
       serverVersion = results[0] as String;
       publicSettings = results[1] as PublicSettings;
-      currentUser = results[2] as UserProfile;
+      authConfig = results[2] as AuthConfig;
+      currentUser = results[3] as UserProfile;
 
       final updatedProfile = profile.copyWith(
         lastUsername: currentUser!.username,
@@ -595,6 +608,13 @@ class AppController extends ChangeNotifier {
       defaultPreset = secondary[2] as PrintPreset?;
       cupsJobs = secondary[3] as List<CupsJob>;
       _syncActiveJobsToMonitor(cupsJobs);
+
+      if (!_hasLocalPrintSettings && defaultPreset != null) {
+        printSettings = PrintSettings.fromPresetJson(
+          defaultPreset!.settings,
+          base: printSettings,
+        );
+      }
 
       if (printers.isNotEmpty) {
         final hasSelected = printers.any(
@@ -646,12 +666,24 @@ class AppController extends ChangeNotifier {
 
   void updatePrintSettings(PrintSettings next, {bool reloadPrinter = false}) {
     final printerChanged = next.printerUri != printSettings.printerUri;
+    _hasLocalPrintSettings = true;
     printSettings = next;
     notifyListeners();
     _persist();
     if ((printerChanged || reloadPrinter) && next.printerUri.isNotEmpty) {
       loadPrinterDetails(next.printerUri);
     }
+  }
+
+  void resetPrintSettingsToDefault() {
+    final currentPrinter = printSettings.printerUri;
+    final next = defaultPreset != null
+        ? PrintSettings.fromPresetJson(
+            defaultPreset!.settings,
+            base: PrintSettings(printerUri: currentPrinter),
+          )
+        : PrintSettings(printerUri: currentPrinter);
+    updatePrintSettings(next);
   }
 
   // ── Print Candidate Queue ────────────────────────────────────────────────
@@ -726,15 +758,41 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  void rotateQueuedItem(String id) {
+  void rotateQueuedItem(String id, {int delta = 90}) {
     AppHaptics.selection();
     queue = [
       for (final item in queue)
         if (item.id == id)
-          item.copyWith(rotation: (item.rotation + 90) % 360)
+          item.copyWith(rotation: (item.rotation + delta + 360) % 360)
         else
           item,
     ];
+    notifyListeners();
+    _persist();
+  }
+
+  void setQueuedItemRotation(String id, int rotation) {
+    final normalized = ((rotation % 360) + 360) % 360;
+    final idx = queue.indexWhere((e) => e.id == id);
+    if (idx < 0 || queue[idx].rotation == normalized) return;
+    queue = [
+      for (final item in queue)
+        if (item.id == id) item.copyWith(rotation: normalized) else item,
+    ];
+    notifyListeners();
+    _persist();
+  }
+
+  void moveQueuedItem(String id, int offset) {
+    final idx = queue.indexWhere((e) => e.id == id);
+    if (idx < 0) return;
+    final target = idx + offset;
+    if (target < 0 || target >= queue.length) return;
+    final list = List.of(queue);
+    final moved = list.removeAt(idx);
+    list.insert(target, moved);
+    queue = list;
+    AppHaptics.selection();
     notifyListeners();
     _persist();
   }
@@ -841,6 +899,7 @@ class AppController extends ChangeNotifier {
         file: File(item.path),
         filename: item.filename,
         settings: settings,
+        rotation: item.rotation,
       );
       queue = [
         for (final q in queue)
@@ -900,7 +959,7 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  Future<({int succeeded, int failed, MissingFontsException? missingFonts, QueuedFileItem? missingItem})>
+  Future<({int succeeded, int failed, MissingFontsException? missingFonts, QueuedFileItem? missingItem, String preprocessStatus})>
   printAllPending({bool allowFontFallbackOverride = false}) async {
     final pending = queue
         .where((e) => e.status != QueuedItemStatus.printed)
@@ -911,6 +970,7 @@ class AppController extends ChangeNotifier {
         failed: 0,
         missingFonts: null,
         missingItem: null,
+        preprocessStatus: '',
       );
     }
     if (printSettings.printerUri.isEmpty) {
@@ -920,6 +980,7 @@ class AppController extends ChangeNotifier {
         failed: pending.length,
         missingFonts: null,
         missingItem: null,
+        preprocessStatus: '',
       );
     }
 
@@ -979,6 +1040,7 @@ class AppController extends ChangeNotifier {
             failed: 0,
             missingFonts: null,
             missingItem: null,
+            preprocessStatus: result.preprocessStatus,
           );
         } catch (e) {
           AppHaptics.error();
@@ -988,6 +1050,7 @@ class AppController extends ChangeNotifier {
             failed: pending.length,
             missingFonts: null,
             missingItem: null,
+            preprocessStatus: '',
           );
         } finally {
           client.close();
@@ -996,12 +1059,16 @@ class AppController extends ChangeNotifier {
 
       var okCount = 0;
       var failCount = 0;
+      var preprocessStatus = '';
       for (final item in pending) {
         try {
-          await printSingleItem(
+          final res = await printSingleItem(
             item,
             allowFontFallbackOverride: allowFontFallbackOverride,
           );
+          if (preprocessStatus.isEmpty && res.preprocessStatus.isNotEmpty) {
+            preprocessStatus = res.preprocessStatus;
+          }
           okCount++;
         } on MissingFontsException catch (mf) {
           return (
@@ -1009,6 +1076,7 @@ class AppController extends ChangeNotifier {
             failed: failCount + 1,
             missingFonts: mf,
             missingItem: item,
+            preprocessStatus: preprocessStatus,
           );
         } catch (_) {
           failCount++;
@@ -1026,6 +1094,7 @@ class AppController extends ChangeNotifier {
         failed: failCount,
         missingFonts: null,
         missingItem: null,
+        preprocessStatus: preprocessStatus,
       );
     } finally {
       isPrintingQueue = false;
@@ -1125,25 +1194,51 @@ class AppController extends ChangeNotifier {
     if (client == null) return;
     try {
       scanDevices = await client.listScanDevices(force: force);
+      scanUnsupported = false;
       notifyListeners();
     } catch (e) {
-      _banner('获取扫描仪列表失败：$e', BannerLevel.error);
+      if (e is CupsApiException && e.statusCode == 501) {
+        markScanUnsupported();
+      } else {
+        _banner('获取扫描仪列表失败：$e', BannerLevel.error);
+      }
     } finally {
       client.close();
     }
   }
 
-  Future<void> refreshScanRecords() async {
+  Future<void> refreshScanRecords({
+    int limit = 50,
+    String? startDate,
+    String? endDate,
+    String? username,
+  }) async {
     final client = api;
     if (client == null) return;
     try {
-      scanRecords = await client.listScanRecords();
+      scanRecords = await client.listScanRecords(
+        limit: limit,
+        startDate: startDate,
+        endDate: endDate,
+        username: username,
+      );
+      scanUnsupported = false;
       notifyListeners();
     } catch (e) {
-      _banner('获取扫描记录失败：$e', BannerLevel.error);
+      if (e is CupsApiException && e.statusCode == 501) {
+        markScanUnsupported();
+      } else {
+        _banner('获取扫描记录失败：$e', BannerLevel.error);
+      }
     } finally {
       client.close();
     }
+  }
+
+  void markScanUnsupported() {
+    if (scanUnsupported) return;
+    scanUnsupported = true;
+    notifyListeners();
   }
 
   // ── Admin ────────────────────────────────────────────────────────────────
@@ -1160,12 +1255,14 @@ class AppController extends ChangeNotifier {
           client.adminGetSettings().then<AdminSettings?>((v) => v, onError: (_) => null),
           client.adminListDrivers().then<DriversOverview?>((v) => v, onError: (_) => null),
           client.adminListFonts().then<FontListResponse?>((v) => v, onError: (_) => null),
+          client.adminListFnosQueues().then<FnosQueuesResponse?>((v) => v, onError: (_) => null),
         ]);
         versionCheck = res[0] as VersionCheckResult?;
         adminUsers = res[1] as List<AdminUser>;
         adminSettings = res[2] as AdminSettings?;
         driversOverview = res[3] as DriversOverview?;
         fontList = res[4] as FontListResponse?;
+        fnosQueues = res[5] as FnosQueuesResponse?;
       }
       notifyListeners();
     } finally {

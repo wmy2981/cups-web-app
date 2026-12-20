@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 class CupsApiException implements Exception {
@@ -337,6 +338,7 @@ class PrintSettings {
     this.imagesPerPage = 1,
     this.allowFontFallback = false,
     this.preprocess = false,
+    this.preprocessTimeoutSec = 0,
     this.driverOptions = const DriverOptions(),
     this.presetName = '',
   });
@@ -364,6 +366,7 @@ class PrintSettings {
   final int imagesPerPage;
   final bool allowFontFallback;
   final bool preprocess;
+  final int preprocessTimeoutSec;
   final DriverOptions driverOptions;
   final String presetName;
 
@@ -396,6 +399,7 @@ class PrintSettings {
     int? imagesPerPage,
     bool? allowFontFallback,
     bool? preprocess,
+    int? preprocessTimeoutSec,
     DriverOptions? driverOptions,
     String? presetName,
   }) => PrintSettings(
@@ -422,6 +426,7 @@ class PrintSettings {
     imagesPerPage: imagesPerPage ?? this.imagesPerPage,
     allowFontFallback: allowFontFallback ?? this.allowFontFallback,
     preprocess: preprocess ?? this.preprocess,
+    preprocessTimeoutSec: preprocessTimeoutSec ?? this.preprocessTimeoutSec,
     driverOptions: driverOptions ?? this.driverOptions,
     presetName: presetName ?? this.presetName,
   );
@@ -760,6 +765,27 @@ class ScheduledFile {
   );
 }
 
+class ScheduledRun {
+  const ScheduledRun({
+    this.filename = '',
+    this.status = '',
+    this.error = '',
+    this.runAt = '',
+  });
+
+  final String filename;
+  final String status;
+  final String error;
+  final String runAt;
+
+  factory ScheduledRun.fromJson(Map<String, dynamic> json) => ScheduledRun(
+    filename: json['filename'] as String? ?? '',
+    status: json['status'] as String? ?? '',
+    error: json['error'] as String? ?? '',
+    runAt: json['runAt'] as String? ?? '',
+  );
+}
+
 class ScheduledPrint {
   const ScheduledPrint({
     required this.id,
@@ -767,8 +793,12 @@ class ScheduledPrint {
     required this.source,
     required this.printerUri,
     required this.filename,
+    this.userId = 0,
     this.username = '',
     this.files = const [],
+    this.history = const [],
+    this.createdAt = '',
+    this.updatedAt = '',
     this.photosPerRun = 1,
     this.nextFileIndex = 0,
     this.submittedCount = 0,
@@ -811,8 +841,12 @@ class ScheduledPrint {
   final String source;
   final String printerUri;
   final String filename;
+  final int userId;
   final String username;
   final List<ScheduledFile> files;
+  final List<ScheduledRun> history;
+  final String createdAt;
+  final String updatedAt;
   final int photosPerRun;
   final int nextFileIndex;
   final int submittedCount;
@@ -849,38 +883,64 @@ class ScheduledPrint {
   final bool enabled;
   final DriverOptions driverOptions;
 
-  Map<String, dynamic> toUpdatePayload({bool? enabledOverride}) => {
-    'source': source,
-    'photosPerRun': photosPerRun,
-    'driverOptions': driverOptions.toJson(),
-    'loop': loop,
-    'startDate': startDate,
-    'name': name,
-    'printerUri': printerUri,
-    'enabled': enabledOverride ?? enabled,
-    'sides': sides,
-    'isDuplex': isDuplex,
-    'isColor': isColor,
-    'copies': copies,
-    'orientation': orientation,
-    'paperSize': paperSize,
-    'paperType': paperType,
-    'mediaSource': mediaSource,
-    'printScaling': printScaling,
-    'pageRange': pageRange,
-    'pageSet': pageSet,
-    'mirror': mirror,
-    'photoDateWatermark': photoDateWatermark,
-    'watermarkText': watermarkText,
-    'numberUp': numberUp,
-    'numberUpLayout': numberUpLayout,
-    'pageBorder': pageBorder,
-    'scheduleType': scheduleType,
-    'scheduleTime': scheduleTime,
-    'scheduleWeekday': scheduleWeekday,
-    'scheduleDay': scheduleDay,
-    'runAt': runAt,
-  };
+  bool get isPhotoQueue => source != 'bing' && files.isNotEmpty;
+
+  Map<String, dynamic> toUpdatePayload({
+    bool? enabledOverride,
+    String? nameOverride,
+    String? printerUriOverride,
+    String? scheduleTypeOverride,
+    String? scheduleTimeOverride,
+    int? scheduleWeekdayOverride,
+    int? scheduleDayOverride,
+    String? runAtOverride,
+    int? photosPerRunOverride,
+    bool? loopOverride,
+    String? startDateOverride,
+    PrintSettings? printSettingsOverride,
+  }) {
+    final effSides = printSettingsOverride?.sides ?? sides;
+    final rawOri = printSettingsOverride?.orientation ?? orientation;
+    final safeOri =
+        (!isPhotoQueue && source != 'bing' && rawOri == 'auto')
+            ? 'portrait'
+            : rawOri;
+    return {
+      'source': source,
+      'photosPerRun': photosPerRunOverride ?? photosPerRun,
+      'driverOptions':
+          (printSettingsOverride?.driverOptions ?? driverOptions).toJson(),
+      'loop': loopOverride ?? loop,
+      'startDate': startDateOverride ?? startDate,
+      'name': nameOverride ?? name,
+      'printerUri': printerUriOverride ?? printerUri,
+      'enabled': enabledOverride ?? enabled,
+      'sides': effSides,
+      'isDuplex': effSides != 'one-sided',
+      'isColor': printSettingsOverride?.isColor ?? isColor,
+      'copies': printSettingsOverride?.copies ?? copies,
+      'orientation': safeOri,
+      'paperSize': printSettingsOverride?.paperSize ?? paperSize,
+      'paperType': printSettingsOverride?.paperType ?? paperType,
+      'mediaSource': printSettingsOverride?.mediaSource ?? mediaSource,
+      'printScaling':
+          printSettingsOverride?.effectivePrintScaling ?? printScaling,
+      'pageRange': printSettingsOverride?.pageRange ?? pageRange,
+      'pageSet': printSettingsOverride?.pageSet ?? pageSet,
+      'mirror': printSettingsOverride?.mirror ?? mirror,
+      'photoDateWatermark':
+          printSettingsOverride?.photoDateWatermark ?? photoDateWatermark,
+      'watermarkText': printSettingsOverride?.watermarkText ?? watermarkText,
+      'numberUp': printSettingsOverride?.numberUp ?? numberUp,
+      'numberUpLayout': printSettingsOverride?.numberUpLayout ?? numberUpLayout,
+      'pageBorder': printSettingsOverride?.pageBorder ?? pageBorder,
+      'scheduleType': scheduleTypeOverride ?? scheduleType,
+      'scheduleTime': scheduleTimeOverride ?? scheduleTime,
+      'scheduleWeekday': scheduleWeekdayOverride ?? scheduleWeekday,
+      'scheduleDay': scheduleDayOverride ?? scheduleDay,
+      'runAt': runAtOverride ?? runAt,
+    };
+  }
 
   factory ScheduledPrint.fromJson(Map<String, dynamic> json) => ScheduledPrint(
     id: (json['id'] as num?)?.toInt() ?? 0,
@@ -888,11 +948,18 @@ class ScheduledPrint {
     source: json['source'] as String? ?? 'upload',
     printerUri: json['printerUri'] as String? ?? '',
     filename: json['filename'] as String? ?? '',
+    userId: (json['userId'] as num?)?.toInt() ?? 0,
     username: json['username'] as String? ?? '',
     files: (json['files'] as List<dynamic>? ?? const [])
         .whereType<Map<String, dynamic>>()
         .map(ScheduledFile.fromJson)
         .toList(),
+    history: (json['history'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(ScheduledRun.fromJson)
+        .toList(),
+    createdAt: json['createdAt'] as String? ?? '',
+    updatedAt: json['updatedAt'] as String? ?? '',
     photosPerRun: (json['photosPerRun'] as num?)?.toInt() ?? 1,
     nextFileIndex: (json['nextFileIndex'] as num?)?.toInt() ?? 0,
     submittedCount: (json['submittedCount'] as num?)?.toInt() ?? 0,
@@ -1288,6 +1355,52 @@ class VersionCheckResult {
       );
 }
 
+class AuthConfig {
+  const AuthConfig({
+    this.localDevices = true,
+    this.passkeyEnabled = false,
+    this.oidcEnabled = false,
+    this.localLogin = true,
+    this.oidcButtonText = '',
+  });
+
+  final bool localDevices;
+  final bool passkeyEnabled;
+  final bool oidcEnabled;
+  final bool localLogin;
+  final String oidcButtonText;
+
+  factory AuthConfig.fromJson(Map<String, dynamic> json) => AuthConfig(
+    localDevices: json['localDevices'] as bool? ?? true,
+    passkeyEnabled: json['passkeyEnabled'] as bool? ?? false,
+    oidcEnabled: json['oidcEnabled'] as bool? ?? false,
+    localLogin: json['localLogin'] as bool? ?? true,
+    oidcButtonText: json['oidcButtonText'] as String? ?? '',
+  );
+}
+
+class CustomDebPackage {
+  const CustomDebPackage({
+    required this.filename,
+    this.installedAt = '',
+    this.installedArch = '',
+    this.sizeBytes = 0,
+  });
+
+  final String filename;
+  final String installedAt;
+  final String installedArch;
+  final int sizeBytes;
+
+  factory CustomDebPackage.fromJson(Map<String, dynamic> json) =>
+      CustomDebPackage(
+        filename: json['filename'] as String? ?? '',
+        installedAt: json['installedAt'] as String? ?? '',
+        installedArch: json['installedArch'] as String? ?? '',
+        sizeBytes: (json['sizeBytes'] as num?)?.toInt() ?? 0,
+      );
+}
+
 class DriverStatus {
   const DriverStatus({
     required this.name,
@@ -1298,6 +1411,11 @@ class DriverStatus {
     this.installed = false,
     this.installedAt = '',
     this.installedArch = '',
+    this.arch = const [],
+    this.needCompile = false,
+    this.restoreMode = '',
+    this.packageCount = 0,
+    this.manifestVersion = 0,
   });
 
   final String name;
@@ -1308,6 +1426,11 @@ class DriverStatus {
   final bool installed;
   final String installedAt;
   final String installedArch;
+  final List<String> arch;
+  final bool needCompile;
+  final String restoreMode;
+  final int packageCount;
+  final int manifestVersion;
 
   factory DriverStatus.fromJson(Map<String, dynamic> json) => DriverStatus(
     name: json['name'] as String? ?? '',
@@ -1319,6 +1442,13 @@ class DriverStatus {
     installed: json['installed'] as bool? ?? false,
     installedAt: json['installedAt'] as String? ?? '',
     installedArch: json['installedArch'] as String? ?? '',
+    arch: (json['arch'] as List<dynamic>? ?? const [])
+        .map((e) => e.toString())
+        .toList(),
+    needCompile: json['needCompile'] as bool? ?? false,
+    restoreMode: json['restoreMode'] as String? ?? '',
+    packageCount: (json['packageCount'] as num?)?.toInt() ?? 0,
+    manifestVersion: (json['manifestVersion'] as num?)?.toInt() ?? 0,
   );
 }
 
@@ -1349,6 +1479,7 @@ class DriversOverview {
     this.currentArch = '',
     this.bundledOnly = false,
     this.drivers = const [],
+    this.customDebs = const [],
     this.hplipPlugin,
     this.customDebNotice = '',
   });
@@ -1356,6 +1487,7 @@ class DriversOverview {
   final String currentArch;
   final bool bundledOnly;
   final List<DriverStatus> drivers;
+  final List<CustomDebPackage> customDebs;
   final HplipPluginStatus? hplipPlugin;
   final String customDebNotice;
 
@@ -1366,6 +1498,10 @@ class DriversOverview {
         drivers: (json['drivers'] as List<dynamic>? ?? const [])
             .whereType<Map<String, dynamic>>()
             .map(DriverStatus.fromJson)
+            .toList(),
+        customDebs: (json['customDebs'] as List<dynamic>? ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(CustomDebPackage.fromJson)
             .toList(),
         hplipPlugin: json['hplipPlugin'] is Map<String, dynamic>
             ? HplipPluginStatus.fromJson(
@@ -1383,6 +1519,10 @@ class PpdCandidate {
     this.source = '',
     this.confidence = '',
     this.score = 0,
+    this.reason = '',
+    this.recommended = false,
+    this.language = '',
+    this.driverdRank = 0,
   });
 
   final String ppd;
@@ -1390,6 +1530,10 @@ class PpdCandidate {
   final String source;
   final String confidence;
   final int score;
+  final String reason;
+  final bool recommended;
+  final String language;
+  final int driverdRank;
 
   factory PpdCandidate.fromJson(Map<String, dynamic> json) => PpdCandidate(
     ppd: json['ppd'] as String? ?? '',
@@ -1398,7 +1542,150 @@ class PpdCandidate {
     source: json['source'] as String? ?? '',
     confidence: json['confidence'] as String? ?? '',
     score: (json['score'] as num?)?.toInt() ?? 0,
+    reason: json['reason'] as String? ?? '',
+    recommended: json['recommended'] as bool? ?? false,
+    language: json['language'] as String? ?? '',
+    driverdRank: (json['driverdRank'] as num?)?.toInt() ?? 0,
   );
+}
+
+class PpdCandidatesResponse {
+  const PpdCandidatesResponse({
+    this.driverless = false,
+    this.candidates = const [],
+    this.uploadedPpds = const [],
+    this.allowRaw = false,
+    this.matcher = '',
+    this.suggestedName = '',
+    this.existingQueue = '',
+  });
+
+  final bool driverless;
+  final List<PpdCandidate> candidates;
+  final List<String> uploadedPpds;
+  final bool allowRaw;
+  final String matcher;
+  final String suggestedName;
+  final String existingQueue;
+
+  factory PpdCandidatesResponse.fromJson(Map<String, dynamic> json) =>
+      PpdCandidatesResponse(
+        driverless: switch (json['driverless']) {
+          final bool value => value,
+          final Map<dynamic, dynamic> value => value['available'] == true,
+          _ => false,
+        },
+        candidates: (json['candidates'] as List<dynamic>? ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(PpdCandidate.fromJson)
+            .toList(),
+        uploadedPpds: (json['uploadedPPDs'] as List<dynamic>? ?? const [])
+            .map((e) => e is Map ? (e['ppd'] ?? '').toString() : e.toString())
+            .where((e) => e.isNotEmpty)
+            .toList(),
+        allowRaw: json['allowRaw'] as bool? ?? false,
+        matcher: switch (json['matcher']) {
+          final String value => value,
+          final Map<dynamic, dynamic> value => jsonEncode(value),
+          _ => '',
+        },
+        suggestedName: json['suggestedName'] as String? ?? '',
+        existingQueue: json['existingQueue'] as String? ?? '',
+      );
+}
+
+class FnosQueueInfo {
+  const FnosQueueInfo({
+    required this.name,
+    this.shared = false,
+    this.deviceUri = '',
+    this.info = '',
+    this.uri = '',
+    this.location = '',
+    this.makeAndModel = '',
+  });
+
+  final String name;
+  final bool shared;
+  final String deviceUri;
+  final String info;
+  final String uri;
+  final String location;
+  final String makeAndModel;
+
+  factory FnosQueueInfo.fromJson(Map<String, dynamic> json) => FnosQueueInfo(
+    name: json['name'] as String? ?? '',
+    shared: json['shared'] as bool? ?? false,
+    deviceUri: json['deviceUri'] as String? ?? '',
+    info: json['info'] as String? ?? '',
+    uri: json['uri'] as String? ?? '',
+    location: json['location'] as String? ?? '',
+    makeAndModel: json['makeAndModel'] as String? ?? '',
+  );
+}
+
+class FnosQueuesResponse {
+  const FnosQueuesResponse({
+    this.queues = const [],
+    this.sharing = const {},
+    this.sharingState = '',
+  });
+
+  final List<FnosQueueInfo> queues;
+  final Map<String, bool> sharing;
+  final String sharingState;
+
+  factory FnosQueuesResponse.fromJson(Map<String, dynamic> json) {
+    final rawSharing = json['sharing'];
+    final sharingState = rawSharing is String ? rawSharing.trim() : '';
+    final sharingMap = <String, bool>{};
+    if (rawSharing is Map) {
+      for (final entry in rawSharing.entries) {
+        sharingMap[entry.key.toString()] = entry.value == true;
+      }
+    }
+    final rawQueues = json['queues'] as List<dynamic>? ?? const [];
+    final queues = <FnosQueueInfo>[];
+    for (final item in rawQueues) {
+      if (item is Map<String, dynamic>) {
+        queues.add(FnosQueueInfo.fromJson(item));
+      } else if (item is String && item.isNotEmpty) {
+        queues.add(
+          FnosQueueInfo(name: item, shared: sharingMap[item] ?? false),
+        );
+      }
+    }
+    return FnosQueuesResponse(
+      queues: queues,
+      sharing: sharingMap,
+      sharingState: sharingState,
+    );
+  }
+}
+
+class DriverUploadResult {
+  const DriverUploadResult({
+    this.ok = true,
+    this.type = '',
+    this.filename = '',
+    this.warning = '',
+    this.log = '',
+  });
+
+  final bool ok;
+  final String type;
+  final String filename;
+  final String warning;
+  final String log;
+
+  factory DriverUploadResult.fromJson(Map<String, dynamic> json) =>
+      DriverUploadResult(
+        ok: json['ok'] as bool? ?? true,
+        type: json['type'] as String? ?? '',
+        filename: json['filename'] as String? ?? '',
+        warning: json['warning'] as String? ?? '',
+        log: json['log'] as String? ?? '',
+      );
 }
 
 class DetectedPrinter {
@@ -1408,11 +1695,19 @@ class DetectedPrinter {
     this.model = '',
     this.deviceId = '',
     this.scheme = '',
+    this.connection = '',
+    this.hasDriver = false,
+    this.makeAndModel = '',
+    this.info = '',
+    this.location = '',
+    this.candidateCount = 0,
     this.driverState = '',
     this.existingQueue = '',
     this.suggestedName = '',
     this.topCandidate,
     this.matchedDriverName = '',
+    this.matchedDriverDisplayName = '',
+    this.matchedDriverNeedCompile = false,
   });
 
   final String deviceUri;
@@ -1420,15 +1715,25 @@ class DetectedPrinter {
   final String model;
   final String deviceId;
   final String scheme;
+  final String connection;
+  final bool hasDriver;
+  final String makeAndModel;
+  final String info;
+  final String location;
+  final int candidateCount;
   final String driverState;
   final String existingQueue;
   final String suggestedName;
   final PpdCandidate? topCandidate;
   final String matchedDriverName;
+  final String matchedDriverDisplayName;
+  final bool matchedDriverNeedCompile;
 
   String get displayName {
     final name = [manufacturer, model].where((e) => e.isNotEmpty).join(' ');
-    return name.isEmpty ? deviceUri : name;
+    if (name.isNotEmpty) return name;
+    if (makeAndModel.isNotEmpty) return makeAndModel;
+    return deviceUri;
   }
 
   factory DetectedPrinter.fromJson(Map<String, dynamic> json) {
@@ -1439,6 +1744,12 @@ class DetectedPrinter {
       model: json['model'] as String? ?? '',
       deviceId: json['deviceId'] as String? ?? '',
       scheme: json['scheme'] as String? ?? '',
+      connection: json['connection'] as String? ?? '',
+      hasDriver: json['hasDriver'] as bool? ?? false,
+      makeAndModel: json['makeAndModel'] as String? ?? '',
+      info: json['info'] as String? ?? '',
+      location: json['location'] as String? ?? '',
+      candidateCount: (json['candidateCount'] as num?)?.toInt() ?? 0,
       driverState: json['driverState'] as String? ?? '',
       existingQueue: json['existingQueue'] as String? ?? '',
       suggestedName: json['suggestedName'] as String? ?? '',
@@ -1448,6 +1759,12 @@ class DetectedPrinter {
       matchedDriverName: match is Map<String, dynamic>
           ? (match['name'] as String? ?? '')
           : '',
+      matchedDriverDisplayName: match is Map<String, dynamic>
+          ? (match['displayName'] as String? ?? '')
+          : '',
+      matchedDriverNeedCompile: match is Map<String, dynamic>
+          ? (match['needCompile'] as bool? ?? false)
+          : false,
     );
   }
 }
