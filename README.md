@@ -1,28 +1,72 @@
-# CUPS Web Flutter App
+# CUPS Web App
+
+[![CI](https://github.com/wmy2981/cups-web-app/actions/workflows/ci.yml/badge.svg)](https://github.com/wmy2981/cups-web-app/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/wmy2981/cups-web-app?display_name=tag)](https://github.com/wmy2981/cups-web-app/releases)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
 基于 [hanxi/cups-web](https://github.com/hanxi/cups-web) API Token 与 [chen08209/prism_ui](https://github.com/chen08209/prism_ui) 构建的原生 Flutter 客户端。
 
-## 核心能力
+## 功能特性
 
-1. **完整 cups-web API 支持**
-   - **服务器与鉴权**：支持多服务器管理，允许添加 **HTTP**（局域网/内网穿透）与 **HTTPS** 服务器，支持 `Authorization: Bearer <token>` 与 `X-API-Key` 两种 API Token 认证方式。
-   - **打印与排版**：单文件打印、多图合并排版打印（逐图旋转、每页拼图数、日期水印、反色、压缩大图）、完整打印参数（彩色/黑白、单面/双面长边/短边、份数、方向、PPD 驱动纸张/介质/质量、进纸盒、缩放含自定义百分比、页码范围、奇偶页/偶数倒序手动双面、N-up 多页合一与边框、镜像、文字水印、字体缺失 422 自动提示与回退、上传预处理）。
-   - **文档工具**：服务端转 PDF（含 Ghostscript 规范化）、发票二合一与证件拼版（`/api/compose`）、页数预估（`/api/estimate`）、PDF 逐页服务端渲染预览（`/api/preview-page`）。
-   - **预置、队列与记录**：打印预置增删改套用与全局默认预置、CUPS 实时活动任务列表与取消、历史打印记录（含管理员查看全员）、原件/渲染 PDF 下载与一键重新打印。
-   - **定时打印与 Bing 壁纸**：定时任务列表/新建/开关/立即执行/删除，支持单文件、照片队列循环与每日 Bing 壁纸预览和定时打印。
-   - **远程 SANE 扫描**：扫描仪发现与健康探测、动态设备选项、异步扫描任务进度与日志、取消扫描、历史下载以及一键加入打印候选队列（扫描即复印）。
-   - **管理员控制台**：版本更新检查、用户增删、系统参数配置、历史清理、打印机自动探测与驱动一键配置/安装/卸载、PPD/DEB 驱动上传、自定义字体上传/删除/刷新、API 密钥查看。
+### 1. 完整覆盖 `hanxi/cups-web` API
 
-2. **打印候选队列与原生桥**
-   - **系统分享自动入队**：支持从系统相册、微信、文件管理器等应用分享单个或多个文件（含纯文本）及外部「打开方式」自动加入本地持久化打印候选队列，等待用户确认参数后打印。
-   - **其它原生桥**：系统多文件选择器、相机拍照直入队列、保存到下载目录（MediaStore）、原生分享/外部打开、Android 12+ 动态壁纸取色（Monet）、桌面长按快捷方式（Shortcuts）、任务完成本地通知、打印/扫描过程屏幕常亮、原生触觉反馈。
+- **多服务器与明文 HTTP 支持**：支持添加并切换多个 `http://`（局域网 / 内网穿透）和 `https://` 服务器，使用 `cw_...` API Token 鉴权（支持 `Authorization: Bearer` 与 `X-API-Key` 两种请求头）。
+- **打印与排版**：
+  - 支持单文件打印与多张照片合并排版打印（逐图旋转、每页拼图数、照片日期水印、反色、大图压缩）。
+  - 完整打印参数：彩色/黑白、单面/双面长边/双面短边、份数、方向、PPD/IPP 驱动纸张与介质及打印质量、进纸盒、缩放模式（含 10–400% 自定义缩放）、页码范围、奇偶页与偶数页倒序手动双面、N-up 多页合一（排列方向与子页边框）、镜像翻转、文字水印、服务端上传预处理。
+  - 自动处理 `422 MISSING_FONTS`，展示缺失字体列表并支持一键使用回退字体继续打印。
+- **文档工具与预览**：
+  - 服务端转 PDF（含 Ghostscript 规范化）、发票二合一与证件照拼版（`/api/compose`）、页数预估（`/api/estimate`）、PDF 逐页服务端渲染预览（`/api/preview-page`）。
+- **预置、队列与历史**：
+  - 打印预置增删改与套用、全局默认预置设置。
+  - CUPS 活动任务实时查看与取消。
+  - 打印记录浏览（管理员支持查看全员）、原件及渲染 PDF 下载/预览、一键重新打印。
+- **定时打印与 Bing 壁纸**：
+  - 支持单文件、照片队列循环及每日 Bing 壁纸定时打印，内置今日 Bing 壁纸预览，支持开关、立即执行与删除。
+- **远程 SANE 扫描**：
+  - 扫描仪发现与健康探测、动态设备参数、实时扫描进度与日志、取消任务、扫描历史查看与下载，支持一键送入打印候选队列实现远程复印。
+- **管理员控制台**：
+  - 服务端版本更新检查、用户管理、系统参数与配额配置、历史文件清理、USB/网络打印机自动探测与一键驱动配置、内置驱动安装/卸载、自定义 `.ppd`/`.deb` 驱动上传、自定义字体（`.ttf`/`.ttc`/`.otf`）管理、API 密钥查看。
 
-3. **prism_ui 主题与图标**
-   - 默认配置：**无液态玻璃**、**动态取色**、**深浅色跟随系统**、**触觉反馈开启**。
-   - 支持自由配置：液态玻璃（关闭 / 标准 / 极清）、动态取色开关、自定义种子色板、色彩风格（鲜明 / 浸润 / 柔和 / 单色）、OLED 纯黑深色与深浅色模式。
-   - 内置原生矢量图标：Android Adaptive Icon（`ic_launcher_foreground.xml` / `ic_launcher_background.xml` / `ic_launcher_monochrome.xml`）、`assets/icon.svg` 及应用内矢量品牌徽标与全套自定义 `prism_ui` `Glyph` 图标。
+### 2. 打印候选队列与原生桥能力
 
-## 开发与构建
+- **系统分享自动入队**：在相册、微信、文件管理器等任意应用中「分享」一个或多个文件（或文本），或通过「打开方式」发送到本 App，自动写入本地持久化打印候选队列，等待用户调整参数后打印。
+- **原生系统桥**：
+  - 系统多文件选择器（`ACTION_OPEN_DOCUMENT`）与系统相机拍照直入队列。
+  - 原生保存到系统下载目录（Android `MediaStore`）、系统分享与外部应用打开（`FileProvider`）。
+  - Android 12+ 系统壁纸动态取色（Monet）。
+  - 桌面图标长按快捷方式（选择文件打印 / 拍照添加打印 / 远程扫描）。
+  - 打印/扫描过程屏幕常亮、完成通知与原生触觉反馈。
+
+### 3. `prism_ui` 主题样式与原生矢量图标
+
+- **默认主题**：无液态玻璃、动态取色开启、深浅色跟随系统、触觉反馈开启。
+- **可配置项**：
+  - 液态玻璃：关闭 / 标准 / 极清
+  - 色彩模式：跟随系统 / 浅色 / 深色 + OLED 纯黑深色
+  - 色彩风格：`Vivid`（鲜明）/ `Tinted`（浸润）/ `Soft`（柔和）/ `Monochrome`（单色）
+  - 动态取色开关与自定义种子色板
+- **矢量图标**：Android Adaptive Icon 原生矢量资源（前景/背景/Android 13+ 单色主题图标）、`assets/icon.svg` 矢量源及应用内自定义 `prism_ui` `Glyph` 图标。
+
+## 下载与安装
+
+前往 [Releases](https://github.com/wmy2981/cups-web-app/releases) 页面下载对应架构的 Android APK：
+
+- `*-android-arm64-v8a.apk`：主流 64 位 Android 设备（推荐）
+- `*-android-armeabi-v7a.apk`：老旧 32 位 ARM 设备
+- `*-android-x86_64.apk`：x86_64 模拟器 / 平板设备
+- `*-android-universal.apk`：通用全架构安装包
+- `SHA256SUMS.txt`：各产物 SHA-256 校验值
+
+## 快速开始
+
+1. 在 `cups-web` 网页端登录并在「API 密钥」页面创建一个 API Token（`cw_...`）。
+2. 打开本 App，进入「设置」→「添加服务器」，填入服务器地址（如 `http://192.168.1.10:8080` 或 `https://print.example.com`）与 API Token，点击「测试连接」并保存。
+3. 直接在「打印」页选择文件/拍照，或从系统任意应用分享文件到 **CUPS Web** 即可加入候选队列等待打印。
+
+## 本地开发
+
+环境要求：Flutter `>=3.47.0`（Dart `>=3.10.0`）、JDK 17、Android SDK（API 35/36）。
 
 ```bash
 flutter pub get
@@ -30,3 +74,14 @@ flutter analyze
 flutter test
 flutter build apk --debug
 ```
+
+## 文档
+
+- [架构与原生桥说明](docs/ARCHITECTURE.md)
+- [语义化版本与发版流程](docs/RELEASE.md)
+- [变更日志](CHANGELOG.md)
+- [AI 协作与工程规范](AGENTS.md)
+
+## 许可证
+
+本项目遵循 [GNU General Public License v3.0](LICENSE)（因依赖采用 GPL-3.0 的 `prism_ui`）。
