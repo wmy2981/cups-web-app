@@ -487,10 +487,9 @@ class _PrintPageState extends State<PrintPage> {
             ),
           ],
           body: AppContentView(
-            refreshing: c.loading,
-            onRefresh: () {
+            onRefresh: () async {
               AppHaptics.light();
-              c.refreshServerOverview();
+              await c.refreshServerOverview();
             },
             children: [
               if (c.activeServer == null)

@@ -1,5 +1,3 @@
-import 'dart:ui' show lerpDouble;
-
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/prism_ui.dart';
 
@@ -25,13 +23,46 @@ class _HomeShellState extends State<HomeShell>
     with SingleTickerProviderStateMixin {
   int _selectedIndex = 0;
   int? _previousIndex;
-  int _direction = 1;
   final Set<int> _mountedTabs = {0};
+  final Map<int, Widget> _tabCache = {};
 
   late final AnimationController _tabAnim = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 240),
+    duration: const Duration(milliseconds: 210),
     value: 1.0,
+  );
+
+  // Sequential fade-through curves: outgoing fades out completely before
+  // incoming fades in with a crisp subtle scale, preventing double-AppBar
+  // ghosting while keeping every tab's State and scroll position intact.
+  late final Animation<double> _outgoingOpacity = Tween<double>(
+    begin: 1.0,
+    end: 0.0,
+  ).animate(
+    CurvedAnimation(
+      parent: _tabAnim,
+      curve: const Interval(0.0, 0.34, curve: Curves.easeOut),
+    ),
+  );
+
+  late final Animation<double> _incomingOpacity = Tween<double>(
+    begin: 0.0,
+    end: 1.0,
+  ).animate(
+    CurvedAnimation(
+      parent: _tabAnim,
+      curve: const Interval(0.30, 1.0, curve: Curves.easeOutCubic),
+    ),
+  );
+
+  late final Animation<double> _incomingScale = Tween<double>(
+    begin: 0.985,
+    end: 1.0,
+  ).animate(
+    CurvedAnimation(
+      parent: _tabAnim,
+      curve: const Interval(0.30, 1.0, curve: Curves.easeOutCubic),
+    ),
   );
 
   static const _destinations = [
@@ -89,7 +120,6 @@ class _HomeShellState extends State<HomeShell>
     if (haptic) AppHaptics.selection();
     final disableAnim = context.disableAnimations;
     setState(() {
-      _direction = index > _selectedIndex ? 1 : -1;
       _previousIndex = disableAnim ? null : _selectedIndex;
       _selectedIndex = index;
       _mountedTabs.add(index);
@@ -101,30 +131,34 @@ class _HomeShellState extends State<HomeShell>
     }
   }
 
-  Widget _buildTab(int index) => switch (index) {
-    0 => PrintPage(
-      key: const ValueKey('tab_print'),
-      controller: widget.controller,
-      onOpenSettings: () => _selectTab(4),
-    ),
-    1 => JobsPage(
-      key: const ValueKey('tab_jobs'),
-      controller: widget.controller,
-    ),
-    2 => ScanPage(
-      key: const ValueKey('tab_scan'),
-      controller: widget.controller,
-    ),
-    3 => AdminPage(
-      key: const ValueKey('tab_admin'),
-      controller: widget.controller,
-    ),
-    4 => SettingsPage(
-      key: const ValueKey('tab_settings'),
-      controller: widget.controller,
-    ),
-    _ => const SizedBox.shrink(),
-  };
+  Widget _tabWidget(int index) {
+    return _tabCache.putIfAbsent(index, () {
+      return switch (index) {
+        0 => PrintPage(
+          key: const ValueKey('tab_print'),
+          controller: widget.controller,
+          onOpenSettings: () => _selectTab(4),
+        ),
+        1 => JobsPage(
+          key: const ValueKey('tab_jobs'),
+          controller: widget.controller,
+        ),
+        2 => ScanPage(
+          key: const ValueKey('tab_scan'),
+          controller: widget.controller,
+        ),
+        3 => AdminPage(
+          key: const ValueKey('tab_admin'),
+          controller: widget.controller,
+        ),
+        4 => SettingsPage(
+          key: const ValueKey('tab_settings'),
+          controller: widget.controller,
+        ),
+        _ => const SizedBox.shrink(),
+      };
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -137,19 +171,12 @@ class _HomeShellState extends State<HomeShell>
         children: [
           BottomInsetScope(
             inset: dockInset,
-            child: AnimatedBuilder(
-              animation: _tabAnim,
-              builder: (context, _) {
-                final t = Curves.easeOutCubic.transform(_tabAnim.value);
-                return Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    for (var i = 0; i < _destinations.length; i++)
-                      if (_mountedTabs.contains(i))
-                        _buildAnimatedLayer(index: i, progress: t),
-                  ],
-                );
-              },
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                for (var i = 0; i < _destinations.length; i++)
+                  if (_mountedTabs.contains(i)) _buildTabLayer(i),
+              ],
             ),
           ),
           Align(
@@ -165,40 +192,32 @@ class _HomeShellState extends State<HomeShell>
     );
   }
 
-  Widget _buildAnimatedLayer({required int index, required double progress}) {
+  Widget _buildTabLayer(int index) {
     final isCurrent = index == _selectedIndex;
-    final isOutgoing = index == _previousIndex && progress < 1.0;
+    final isOutgoing = index == _previousIndex;
     final visible = isCurrent || isOutgoing;
 
-    final double opacity;
-    final double dx;
-    final double scale;
+    final Animation<double> opacity;
+    final Animation<double> scale;
     if (isCurrent) {
-      opacity = _previousIndex == null ? 1.0 : progress.clamp(0.0, 1.0);
-      dx = _previousIndex == null ? 0.0 : lerpDouble(_direction * 16.0, 0.0, progress)!;
-      scale = _previousIndex == null ? 1.0 : lerpDouble(0.988, 1.0, progress)!;
+      opacity = _previousIndex == null
+          ? kAlwaysCompleteAnimation
+          : _incomingOpacity;
+      scale = _previousIndex == null
+          ? kAlwaysCompleteAnimation
+          : _incomingScale;
     } else if (isOutgoing) {
-      opacity = (1.0 - progress * 1.15).clamp(0.0, 1.0);
-      dx = lerpDouble(0.0, -_direction * 12.0, progress)!;
-      scale = lerpDouble(1.0, 0.992, progress)!;
+      opacity = _outgoingOpacity;
+      scale = kAlwaysCompleteAnimation;
     } else {
-      opacity = 0.0;
-      dx = 0.0;
-      scale = 1.0;
+      opacity = kAlwaysDismissedAnimation;
+      scale = kAlwaysCompleteAnimation;
     }
 
-    Widget child = _buildTab(index);
-    if (dx != 0.0 || scale != 1.0) {
-      child = Transform.translate(
-        offset: Offset(dx, 0),
-        child: Transform.scale(scale: scale, child: child),
-      );
-    }
-    if (opacity < 1.0) {
-      child = Opacity(opacity: opacity, child: child);
-    }
-
+    // Keep widget tree structure strictly invariant so tabs never remount or
+    // lose scroll position across transitions.
     return Offstage(
+      key: ValueKey('tab_layer_$index'),
       offstage: !visible,
       child: TickerMode(
         enabled: isCurrent,
@@ -206,7 +225,15 @@ class _HomeShellState extends State<HomeShell>
           ignoring: !isCurrent,
           child: ExcludeSemantics(
             excluding: !isCurrent,
-            child: RepaintBoundary(child: child),
+            child: RepaintBoundary(
+              child: FadeTransition(
+                opacity: opacity,
+                child: ScaleTransition(
+                  scale: scale,
+                  child: _tabWidget(index),
+                ),
+              ),
+            ),
           ),
         ),
       ),

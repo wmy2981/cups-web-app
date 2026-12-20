@@ -57,9 +57,12 @@
   - `*-android-armeabi-v7a.apk`：老旧 32 位 ARM 设备
   - `*-android-x86_64.apk`：x86_64 模拟器 / 平板设备
   - `*-android-universal.apk`：通用全架构安装包
+- **Windows 安装版（Inno Setup）**：
+  - `*-windows-x64-setup.exe`：Windows 64 位标准安装程序（支持安装、升级与卸载时可选保留数据）
+  - `*-windows-arm64-setup.exe`：Windows ARM64 标准安装程序（支持安装、升级与卸载时可选保留数据）
 - **Windows 便携版**：
-  - `*-windows-x64.zip`：Windows 64 位（x86_64）
-  - `*-windows-arm64.zip`：Windows ARM64
+  - `*-windows-x64-portable.zip`：Windows 64 位（x86_64）免安装便携包
+  - `*-windows-arm64-portable.zip`：Windows ARM64 免安装便携包
 - `SHA256SUMS.txt`：各产物 SHA-256 校验值
 
 ## 快速开始

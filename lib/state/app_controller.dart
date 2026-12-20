@@ -14,6 +14,24 @@ import '../services/native_bridge.dart';
 
 typedef BannerCallback = void Function(String message, BannerLevel level);
 
+class _TrackedPrintJob {
+  _TrackedPrintJob({
+    required this.key,
+    required this.rawJobId,
+    required this.title,
+    required this.printerName,
+    required this.startedAt,
+    this.seenInCups = false,
+  });
+
+  final String key;
+  final String rawJobId;
+  final String title;
+  final String printerName;
+  final DateTime startedAt;
+  bool seenInCups;
+}
+
 class AppController extends ChangeNotifier {
   AppController({
     LocalStorageService? storage,
@@ -33,10 +51,21 @@ class AppController extends ChangeNotifier {
   bool initialized = false;
   bool loading = false;
 
-  // Theme & Native Bridge state
+  // Theme, Notifications & Native Bridge state
   ThemeSettings themeSettings = const ThemeSettings();
+  NotificationSettings notificationSettings = const NotificationSettings();
+  NotificationPermissionStatus notificationPermission =
+      const NotificationPermissionStatus();
   Color? systemDynamicSeedColor;
   DeviceBridgeInfo bridgeInfo = const DeviceBridgeInfo();
+
+  // Print job completion monitor
+  final Map<String, _TrackedPrintJob> _trackedJobs = {};
+  final Set<String> _notifiedJobKeys = {};
+  final Set<String> _userCanceledJobKeys = {};
+  Timer? _jobMonitorTimer;
+  bool _jobPollInFlight = false;
+  int _notificationIdCounter = 2000;
 
   // Multi-server & Auth state
   List<ServerProfile> servers = [];
@@ -131,6 +160,7 @@ class AppController extends ChangeNotifier {
       activeServerId = servers.first.id;
     }
     themeSettings = persisted.theme;
+    notificationSettings = persisted.notifications;
     AppHaptics.enabled = themeSettings.hapticEnabled;
     if (persisted.lastPrintSettings != null) {
       printSettings = PrintSettings.fromPresetJson(
@@ -143,6 +173,8 @@ class AppController extends ChangeNotifier {
 
     bridgeInfo = await NativeBridge.instance.getDeviceBridgeInfo();
     systemDynamicSeedColor = await NativeBridge.instance.getDynamicSeedColor();
+    notificationPermission = await NativeBridge.instance
+        .getNotificationPermissionStatus();
 
     // Receive cold-start shared files
     final initialShared = await NativeBridge.instance.getInitialSharedFiles();
@@ -175,6 +207,7 @@ class AppController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _jobMonitorTimer?.cancel();
     _shareSub?.cancel();
     _shortcutSub?.cancel();
     super.dispose();
@@ -186,6 +219,7 @@ class AppController extends ChangeNotifier {
         servers: servers,
         activeServerId: activeServerId,
         theme: themeSettings,
+        notifications: notificationSettings,
         queue: queue,
         lastPrintSettings: printSettings.toPresetJson(includeWatermark: false),
       ),
@@ -208,6 +242,246 @@ class AppController extends ChangeNotifier {
   Future<void> refreshDynamicSeedColor() async {
     systemDynamicSeedColor = await NativeBridge.instance.getDynamicSeedColor();
     notifyListeners();
+  }
+
+  // ── Notifications & Job Completion Monitor ───────────────────────────────
+
+  Future<void> updateNotificationSettings(NotificationSettings next) async {
+    notificationSettings = next;
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> refreshNotificationPermission() async {
+    notificationPermission = await NativeBridge.instance
+        .getNotificationPermissionStatus();
+    notifyListeners();
+  }
+
+  Future<bool> requestNotificationPermission() async {
+    final granted = await NativeBridge.instance.requestNotificationPermission();
+    await refreshNotificationPermission();
+    return granted || notificationPermission.granted;
+  }
+
+  Future<void> dispatchNotification({
+    required NotificationCategory category,
+    required String title,
+    required String body,
+    int? id,
+  }) async {
+    if (!notificationSettings.isCategoryEnabled(category)) return;
+    final notifId = id ?? ++_notificationIdCounter;
+    await NativeBridge.instance.showNotification(
+      id: notifId,
+      title: title,
+      body: body,
+      category: category,
+    );
+  }
+
+  static String _normalizeJobKey(String rawJobId) {
+    final trimmed = rawJobId.trim();
+    if (trimmed.isEmpty) return '';
+    final match = RegExp(r'(\d+)$').firstMatch(trimmed);
+    return match != null ? match.group(1)! : trimmed;
+  }
+
+  void trackSubmittedJob({
+    required String jobId,
+    required String filename,
+    String printerName = '',
+  }) {
+    final key = _normalizeJobKey(jobId);
+    if (key.isEmpty || _notifiedJobKeys.contains(key)) return;
+    _trackedJobs[key] = _TrackedPrintJob(
+      key: key,
+      rawJobId: jobId,
+      title: filename.isEmpty ? '打印任务 #$key' : filename,
+      printerName: printerName,
+      startedAt: DateTime.now(),
+    );
+    _ensureJobMonitorRunning();
+  }
+
+  void _syncActiveJobsToMonitor(List<CupsJob> activeJobs) {
+    for (final job in activeJobs) {
+      final key = job.id.toString();
+      // IPP active job states: 3=pending, 4=pending-held, 5=processing, 6=stopped
+      if (job.state >= 3 && job.state <= 6 && !_notifiedJobKeys.contains(key)) {
+        final existing = _trackedJobs[key];
+        if (existing != null) {
+          existing.seenInCups = true;
+        } else {
+          _trackedJobs[key] = _TrackedPrintJob(
+            key: key,
+            rawJobId: key,
+            title: job.name.isNotEmpty ? job.name : '打印任务 #$key',
+            printerName: job.printerName,
+            startedAt: DateTime.now(),
+            seenInCups: true,
+          );
+        }
+      }
+    }
+    if (_trackedJobs.isNotEmpty) {
+      _ensureJobMonitorRunning();
+    }
+  }
+
+  void _ensureJobMonitorRunning() {
+    if (_jobMonitorTimer != null || _trackedJobs.isEmpty) return;
+    _jobMonitorTimer = Timer.periodic(
+      const Duration(seconds: 4),
+      (_) => _pollTrackedJobs(),
+    );
+  }
+
+  void _stopJobMonitorIfIdle() {
+    if (_trackedJobs.isEmpty) {
+      _jobMonitorTimer?.cancel();
+      _jobMonitorTimer = null;
+    }
+  }
+
+  Future<void> _pollTrackedJobs() async {
+    if (_jobPollInFlight || _trackedJobs.isEmpty) {
+      _stopJobMonitorIfIdle();
+      return;
+    }
+    final client = api;
+    if (client == null) {
+      _trackedJobs.clear();
+      _stopJobMonitorIfIdle();
+      return;
+    }
+    _jobPollInFlight = true;
+    try {
+      final active = await client.listCupsJobs();
+      cupsJobs = active;
+      final activeByKey = <String, CupsJob>{
+        for (final j in active) j.id.toString(): j,
+      };
+      final now = DateTime.now();
+      final missing = <_TrackedPrintJob>[];
+
+      for (final entry in _trackedJobs.entries.toList()) {
+        final key = entry.key;
+        final tracked = entry.value;
+        final live = activeByKey[key];
+
+        if (live != null) {
+          tracked.seenInCups = true;
+          if (live.state == 9) {
+            _trackedJobs.remove(key);
+            if (_notifiedJobKeys.add(key)) {
+              await _notifyJobFinished(tracked, completed: true);
+            }
+          } else if (live.state == 8) {
+            _trackedJobs.remove(key);
+            if (_notifiedJobKeys.add(key)) {
+              final reason = live.stateReasons.isNotEmpty
+                  ? live.stateReasons.join(', ')
+                  : live.stateText;
+              await _notifyJobFinished(
+                tracked,
+                completed: false,
+                detail: reason.isNotEmpty ? '打印异常：$reason' : '打印中止',
+              );
+            }
+          } else if (live.state == 7) {
+            _trackedJobs.remove(key);
+            if (!_userCanceledJobKeys.remove(key) && _notifiedJobKeys.add(key)) {
+              await _notifyJobFinished(
+                tracked,
+                completed: false,
+                detail: '任务已取消',
+              );
+            }
+          } else if (now.difference(tracked.startedAt) >
+              const Duration(minutes: 15)) {
+            _trackedJobs.remove(key);
+          }
+        } else {
+          // Wait at least 5s after submission if never observed in active queue
+          // before treating disappearance as completion.
+          if (tracked.seenInCups ||
+              now.difference(tracked.startedAt) >= const Duration(seconds: 5)) {
+            missing.add(tracked);
+            _trackedJobs.remove(key);
+          }
+        }
+      }
+
+      if (missing.isNotEmpty) {
+        List<PrintRecord> recentRecords = const [];
+        try {
+          recentRecords = await client.listPrintRecords();
+        } catch (_) {}
+
+        for (final tracked in missing) {
+          if (_userCanceledJobKeys.remove(tracked.key)) continue;
+          if (!_notifiedJobKeys.add(tracked.key)) continue;
+
+          PrintRecord? matched;
+          for (final rec in recentRecords) {
+            if (_normalizeJobKey(rec.jobId) == tracked.key) {
+              matched = rec;
+              break;
+            }
+          }
+          final status = matched?.status.toLowerCase() ?? '';
+          if (status.contains('fail') ||
+              status.contains('error') ||
+              status.contains('abort')) {
+            await _notifyJobFinished(
+              tracked,
+              completed: false,
+              detail: '打印失败',
+            );
+          } else if (status.contains('cancel')) {
+            await _notifyJobFinished(
+              tracked,
+              completed: false,
+              detail: '任务已取消',
+            );
+          } else {
+            await _notifyJobFinished(tracked, completed: true);
+          }
+        }
+      }
+
+      notifyListeners();
+    } catch (_) {
+      // Transient poll failure: retry on next tick.
+    } finally {
+      client.close();
+      _jobPollInFlight = false;
+      _stopJobMonitorIfIdle();
+    }
+  }
+
+  Future<void> _notifyJobFinished(
+    _TrackedPrintJob job, {
+    required bool completed,
+    String? detail,
+  }) async {
+    final printerSuffix = job.printerName.isNotEmpty
+        ? ' · ${job.printerName}'
+        : '';
+    if (completed) {
+      await dispatchNotification(
+        category: NotificationCategory.printCompleted,
+        title: '打印完成',
+        body: '${job.title}$printerSuffix',
+      );
+    } else {
+      await dispatchNotification(
+        category: NotificationCategory.printFailed,
+        title: detail ?? '打印异常',
+        body: '${job.title}$printerSuffix',
+      );
+    }
   }
 
   // ── Server Management ────────────────────────────────────────────────────
@@ -270,6 +544,8 @@ class AppController extends ChangeNotifier {
     selectedPrinterOptions = null;
     presets = [];
     cupsJobs = [];
+    _trackedJobs.clear();
+    _stopJobMonitorIfIdle();
     printRecords = [];
     scheduledPrints = [];
     scanDevices = [];
@@ -318,6 +594,7 @@ class AppController extends ChangeNotifier {
       presets = secondary[1] as List<PrintPreset>;
       defaultPreset = secondary[2] as PrintPreset?;
       cupsJobs = secondary[3] as List<CupsJob>;
+      _syncActiveJobsToMonitor(cupsJobs);
 
       if (printers.isNotEmpty) {
         final hasSelected = printers.any(
@@ -580,7 +857,17 @@ class AppController extends ChangeNotifier {
       notifyListeners();
       await _persist();
       AppHaptics.success();
-      await NativeBridge.instance.showNotification(
+      final printerName = printers
+          .where((p) => p.uri == settings.printerUri)
+          .map((p) => p.name)
+          .firstOrNull ?? '';
+      trackSubmittedJob(
+        jobId: result.jobId,
+        filename: item.filename,
+        printerName: printerName,
+      );
+      await dispatchNotification(
+        category: NotificationCategory.printSubmitted,
         title: '打印任务已提交',
         body: '${item.filename} (${result.pages} 页 × ${result.copies} 份)',
       );
@@ -599,6 +886,13 @@ class AppController extends ChangeNotifier {
       notifyListeners();
       await _persist();
       AppHaptics.error();
+      if (e is! MissingFontsException) {
+        await dispatchNotification(
+          category: NotificationCategory.printFailed,
+          title: '打印失败',
+          body: '${item.filename}：$e',
+        );
+      }
       rethrow;
     } finally {
       await NativeBridge.instance.setKeepScreenOn(false);
@@ -666,7 +960,17 @@ class AppController extends ChangeNotifier {
           await _persist();
           AppHaptics.success();
           _banner('已合并提交 ${pending.length} 张照片（${result.pages} 页）', BannerLevel.success);
-          await NativeBridge.instance.showNotification(
+          final printerName = printers
+              .where((p) => p.uri == printSettings.printerUri)
+              .map((p) => p.name)
+              .firstOrNull ?? '';
+          trackSubmittedJob(
+            jobId: result.jobId,
+            filename: '合并照片（${pending.length} 张）',
+            printerName: printerName,
+          );
+          await dispatchNotification(
+            category: NotificationCategory.printSubmitted,
             title: '合并照片打印已提交',
             body: '共 ${pending.length} 张照片 · ${result.pages} 页',
           );
@@ -737,6 +1041,7 @@ class AppController extends ChangeNotifier {
     if (client == null) return;
     try {
       cupsJobs = await client.listCupsJobs();
+      _syncActiveJobsToMonitor(cupsJobs);
       notifyListeners();
     } catch (e) {
       _banner('刷新活动任务失败：$e', BannerLevel.error);
@@ -749,11 +1054,13 @@ class AppController extends ChangeNotifier {
     final client = api;
     if (client == null) return;
     try {
+      _userCanceledJobKeys.add(job.id.toString());
       await client.cancelCupsJob(printerUri: job.printerUri, jobId: job.id);
       AppHaptics.success();
       _banner('已取消任务 #${job.id}', BannerLevel.success);
       await refreshCupsJobs();
     } catch (e) {
+      _userCanceledJobKeys.remove(job.id.toString());
       AppHaptics.error();
       _banner('取消任务失败：$e', BannerLevel.error);
     } finally {

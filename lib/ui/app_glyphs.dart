@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/icons/icons.dart';
-import 'package:prism_ui/prism_ui.dart';
 
 /// Custom stroke-based vector glyphs matching prism_ui's 24×24 glyph engine.
 abstract final class AppGlyphs {
@@ -399,9 +398,20 @@ abstract final class AppGlyphs {
       GlyphVertex(19.2, 9.5),
     ], role: GlyphRole.line),
   ]);
+
+  static const bell = Glyph([
+    GlyphPath(
+      'M6.2 15.8V10.5C6.2 7.3 8.8 4.8 12 4.8C15.2 4.8 17.8 7.3 17.8 10.5V15.8L19.6 17.6H4.4L6.2 15.8Z',
+      role: GlyphRole.line,
+    ),
+    GlyphPath(
+      'M9.8 19.2C10.3 20.2 11.1 20.7 12 20.7C12.9 20.7 13.7 20.2 14.2 19.2',
+      role: GlyphRole.line,
+    ),
+  ]);
 }
 
-/// Native vector brand icon painted identically to the Android Adaptive Vector Icon.
+/// Native vector brand icon painted identically to assets/icon.svg and the launcher icon.
 class AppBrandMark extends StatelessWidget {
   const AppBrandMark({super.key, this.size = 56});
 
@@ -409,132 +419,144 @@ class AppBrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = context.colorScheme;
     return SizedBox.square(
       dimension: size,
-      child: CustomPaint(
-        painter: _BrandMarkPainter(
-          primary: scheme.primary,
-          onPrimary: scheme.onPrimary,
-          container: scheme.primaryContainer,
-        ),
-      ),
+      child: const CustomPaint(painter: _BrandMarkPainter()),
     );
   }
 }
 
 class _BrandMarkPainter extends CustomPainter {
-  const _BrandMarkPainter({
-    required this.primary,
-    required this.onPrimary,
-    required this.container,
-  });
-
-  final Color primary;
-  final Color onPrimary;
-  final Color container;
+  const _BrandMarkPainter();
 
   @override
   void paint(Canvas canvas, Size size) {
-    final s = size.width;
+    final u = size.width / 108.0;
     final bgRect = Offset.zero & size;
+
+    // Rounded background matching assets/icon.svg (viewBox 108x108, rx=24)
     final rrect = RSuperellipse.fromRectAndRadius(
       bgRect,
-      Radius.circular(s * 0.24),
+      Radius.circular(24.0 * u),
     );
     final bgPaint = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [primary, Color.lerp(primary, const Color(0xFF0A2463), 0.32)!],
+      ..shader = const LinearGradient(
+        begin: Alignment(-0.76, -0.84),
+        end: Alignment(0.80, 0.88),
+        stops: [0.0, 0.58, 1.0],
+        colors: [Color(0xFF0A84FF), Color(0xFF0059D6), Color(0xFF122C6F)],
       ).createShader(bgRect);
     canvas.drawRSuperellipse(rrect, bgPaint);
 
-    // Subtle wireless arcs above printer
-    final arcPaint = Paint()
-      ..color = onPrimary.withValues(alpha: 0.72)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = s * 0.045
-      ..strokeCap = StrokeCap.round;
-    canvas.drawArc(
-      Rect.fromCircle(center: Offset(s * 0.5, s * 0.30), radius: s * 0.13),
-      -math.pi * 0.76,
-      math.pi * 0.52,
-      false,
-      arcPaint,
-    );
-    canvas.drawArc(
-      Rect.fromCircle(center: Offset(s * 0.5, s * 0.30), radius: s * 0.21),
-      -math.pi * 0.72,
-      math.pi * 0.44,
-      false,
-      arcPaint..color = onPrimary.withValues(alpha: 0.42),
-    );
-
-    // Printer body
-    final bodyPaint = Paint()..color = onPrimary;
-    canvas.drawRRect(
-      RRect.fromLTRBR(
-        s * 0.20,
-        s * 0.36,
-        s * 0.80,
-        s * 0.66,
-        Radius.circular(s * 0.085),
-      ),
-      bodyPaint,
-    );
-
-    // Top paper tray slot
-    canvas.drawRRect(
-      RRect.fromLTRBR(
-        s * 0.32,
-        s * 0.24,
-        s * 0.68,
-        s * 0.38,
-        Radius.circular(s * 0.04),
-      ),
-      Paint()..color = onPrimary.withValues(alpha: 0.88),
-    );
-
-    // Status LED dot
+    // Subtle soft highlight circle (cx=54, cy=54, r=40, white 10%)
     canvas.drawCircle(
-      Offset(s * 0.69, s * 0.46),
-      s * 0.032,
-      Paint()..color = primary,
+      Offset(54.0 * u, 54.0 * u),
+      40.0 * u,
+      Paint()..color = const Color(0x1AFFFFFF),
     );
 
-    // Emerging printed sheet
+    // Wireless signal arcs (exact cubic beziers from assets/icon.svg)
+    final outerArc = Path()
+      ..moveTo(41.5 * u, 31.5 * u)
+      ..cubicTo(48.2 * u, 25.2 * u, 59.8 * u, 25.2 * u, 66.5 * u, 31.5 * u);
+    canvas.drawPath(
+      outerArc,
+      Paint()
+        ..color = const Color(0x80FFFFFF)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.8 * u
+        ..strokeCap = StrokeCap.round,
+    );
+
+    final innerArc = Path()
+      ..moveTo(46.2 * u, 36.2 * u)
+      ..cubicTo(50.5 * u, 32.2 * u, 57.5 * u, 32.2 * u, 61.8 * u, 36.2 * u);
+    canvas.drawPath(
+      innerArc,
+      Paint()
+        ..color = const Color(0xCCFFFFFF)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.8 * u
+        ..strokeCap = StrokeCap.round,
+    );
+
+    // Top paper tray (x=37..71, y=39..47, top corners r=3)
+    canvas.drawRRect(
+      RRect.fromLTRBAndCorners(
+        37.0 * u,
+        39.0 * u,
+        71.0 * u,
+        47.0 * u,
+        topLeft: Radius.circular(3.0 * u),
+        topRight: Radius.circular(3.0 * u),
+      ),
+      Paint()..color = const Color(0xE6FFFFFF),
+    );
+
+    // Printer main body (x=28..80, y=45..71, rx=6)
     canvas.drawRRect(
       RRect.fromLTRBR(
-        s * 0.30,
-        s * 0.54,
-        s * 0.70,
-        s * 0.82,
-        Radius.circular(s * 0.045),
+        28.0 * u,
+        45.0 * u,
+        80.0 * u,
+        71.0 * u,
+        Radius.circular(6.0 * u),
       ),
-      Paint()..color = container,
+      Paint()..color = const Color(0xFFFFFFFF),
+    );
+
+    // Status LED dot (cx=70, cy=53.6, r=2.6)
+    canvas.drawCircle(
+      Offset(70.0 * u, 53.6 * u),
+      2.6 * u,
+      Paint()..color = const Color(0xFF0A84FF),
+    );
+
+    // Paper exit slot shadow (x=34.5..73.5, y=60..63.5, top corners r=1.5)
+    canvas.drawRRect(
+      RRect.fromLTRBAndCorners(
+        34.5 * u,
+        60.0 * u,
+        73.5 * u,
+        63.5 * u,
+        topLeft: Radius.circular(1.5 * u),
+        topRight: Radius.circular(1.5 * u),
+      ),
+      Paint()..color = const Color(0x260A2463),
+    );
+
+    // Emerging icy-blue printed sheet (x=38..70, y=61..83, bottom corners r=4)
+    canvas.drawRRect(
+      RRect.fromLTRBAndCorners(
+        38.0 * u,
+        61.0 * u,
+        70.0 * u,
+        83.0 * u,
+        bottomLeft: Radius.circular(4.0 * u),
+        bottomRight: Radius.circular(4.0 * u),
+      ),
+      Paint()..color = const Color(0xFFDCEEFF),
     );
 
     // Printed lines on sheet
-    final linePaint = Paint()
-      ..color = primary.withValues(alpha: 0.78)
-      ..strokeWidth = s * 0.036
-      ..strokeCap = StrokeCap.round;
     canvas.drawLine(
-      Offset(s * 0.38, s * 0.64),
-      Offset(s * 0.62, s * 0.64),
-      linePaint,
+      Offset(45.0 * u, 69.5 * u),
+      Offset(63.0 * u, 69.5 * u),
+      Paint()
+        ..color = const Color(0xFF0A66E0)
+        ..strokeWidth = 2.8 * u
+        ..strokeCap = StrokeCap.round,
     );
     canvas.drawLine(
-      Offset(s * 0.38, s * 0.73),
-      Offset(s * 0.55, s * 0.73),
-      linePaint,
+      Offset(45.0 * u, 75.8 * u),
+      Offset(58.0 * u, 75.8 * u),
+      Paint()
+        ..color = const Color(0xB30A66E0)
+        ..strokeWidth = 2.8 * u
+        ..strokeCap = StrokeCap.round,
     );
   }
 
   @override
-  bool shouldRepaint(_BrandMarkPainter oldDelegate) =>
-      oldDelegate.primary != primary ||
-      oldDelegate.onPrimary != onPrimary ||
-      oldDelegate.container != container;
+  bool shouldRepaint(_BrandMarkPainter oldDelegate) => false;
 }

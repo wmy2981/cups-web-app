@@ -32,9 +32,9 @@ This project strictly follows [Semantic Versioning 2.0.0](https://semver.org/):
    - Validates the SemVer tag against `pubspec.yaml`.
    - Runs `flutter analyze` and `flutter test`.
    - Builds release APKs for `arm64-v8a`, `armeabi-v7a`, `x86_64`, and `universal`.
-   - Builds Windows portable archives for `windows-x64` (`windows-latest`) and `windows-arm64` (`windows-11-arm`).
+   - Builds Windows portable archives (`*-portable.zip`) and Inno Setup installers (`*-setup.exe`) for `windows-x64` (`windows-latest`) and `windows-arm64` (`windows-11-arm`).
    - Generates `SHA256SUMS.txt`.
-   - Creates the GitHub Release and attaches all Android, Windows, and checksum assets.
+   - Creates the GitHub Release with Simplified Chinese notes from `CHANGELOG.md` and attaches all Android, Windows, and checksum assets.
 
 ## Optional Production Keystore Signing
 

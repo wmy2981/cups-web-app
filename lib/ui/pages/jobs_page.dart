@@ -128,6 +128,10 @@ class _JobsPageState extends State<JobsPage> {
         ),
       );
       AppHaptics.success();
+      c.trackSubmittedJob(
+        jobId: res.jobId,
+        filename: rec.filename,
+      );
       if (mounted) {
         showAppToast(context, '已提交（${res.pages} 页）', level: BannerLevel.success);
       }
@@ -302,10 +306,9 @@ class _JobsPageState extends State<JobsPage> {
           ),
         ],
         body: AppContentView(
-          refreshing: _busy,
-          onRefresh: () {
+          onRefresh: () async {
             AppHaptics.light();
-            _refreshCurrentTab();
+            await _refreshCurrentTab();
           },
           children: [
             Padding(
@@ -328,8 +331,10 @@ class _JobsPageState extends State<JobsPage> {
             ),
             PageTransitionSwitcher(
               duration: context.motionDuration(
-                const Duration(milliseconds: 220),
+                const Duration(milliseconds: 200),
               ),
+              layoutBuilder: (entries) =>
+                  Stack(alignment: Alignment.topCenter, children: entries),
               transitionBuilder: (child, primary, secondary) =>
                   FadeThroughTransition(
                     animation: primary,

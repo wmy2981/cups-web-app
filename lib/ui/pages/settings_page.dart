@@ -12,12 +12,40 @@ import '../widgets/common_widgets.dart';
 
 const String _appRepoUrl = 'https://github.com/wmy2981/cups-web-app';
 const String _upstreamRepoUrl = 'https://github.com/hanxi/cups-web';
-const String _appVersion = 'v0.2.0';
+const String _appVersion = 'v0.3.0';
 
-class SettingsPage extends StatelessWidget {
+class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key, required this.controller});
 
   final AppController controller;
+
+  @override
+  State<SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends State<SettingsPage>
+    with WidgetsBindingObserver {
+  AppController get controller => widget.controller;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    Future.microtask(controller.refreshNotificationPermission);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      controller.refreshNotificationPermission();
+    }
+  }
 
   Future<void> _openServerEditor(
     BuildContext context, {
@@ -40,12 +68,50 @@ class SettingsPage extends StatelessWidget {
     }
   }
 
+  Future<void> _handlePermissionTap(BuildContext context) async {
+    AppHaptics.selection();
+    final perm = controller.notificationPermission;
+    if (perm.granted) {
+      await NativeBridge.instance.openNotificationSettings();
+      return;
+    }
+    if (perm.canRequest) {
+      final granted = await controller.requestNotificationPermission();
+      if (!context.mounted) return;
+      showAppToast(
+        context,
+        granted ? '已开启通知权限' : '未获得通知权限，可在系统设置中开启',
+        level: granted ? BannerLevel.success : BannerLevel.warning,
+      );
+      return;
+    }
+    final opened = await NativeBridge.instance.openNotificationSettings();
+    if (!opened && context.mounted) {
+      showAppToast(context, '无法打开系统通知设置', level: BannerLevel.warning);
+    }
+  }
+
+  Future<void> _openSystemNotificationSettings(
+    BuildContext context, {
+    String? channelId,
+  }) async {
+    AppHaptics.selection();
+    final opened = await NativeBridge.instance.openNotificationSettings(
+      channelId: channelId,
+    );
+    if (!opened && context.mounted) {
+      showAppToast(context, '无法打开系统通知设置', level: BannerLevel.warning);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
         final theme = controller.themeSettings;
+        final notif = controller.notificationSettings;
+        final perm = controller.notificationPermission;
         final cs = context.colorScheme;
 
         return AppPageScaffold(
@@ -299,6 +365,131 @@ class SettingsPage extends StatelessWidget {
                   ),
                 ),
               ]),
+
+              // Notifications
+              generateSection(
+                title: '通知',
+                items: [
+                  DecorationListItem(
+                    leading: const GlyphBadge(
+                      glyph: AppGlyphs.bell,
+                      tone: GlyphTone.settings,
+                    ),
+                    title: const Text('通知权限'),
+                    trailing: StatusPill(
+                      label: perm.granted
+                          ? '已开启'
+                          : (perm.canRequest ? '未授权' : '已关闭'),
+                      tone: perm.granted
+                          ? StatusTone.success
+                          : (perm.canRequest
+                                ? StatusTone.warning
+                                : StatusTone.error),
+                    ),
+                    onPressed: () => _handlePermissionTap(context),
+                  ),
+                  DecorationListItem(
+                    title: const Text('系统通知设置'),
+                    trailing: const GlyphIcon(Glyphs.chevronForward),
+                    onPressed: () => _openSystemNotificationSettings(context),
+                  ),
+                  DecorationListItem(
+                    title: const Text('任务状态通知'),
+                    trailing: Switch(
+                      value: notif.enabled,
+                      onChanged: (v) async {
+                        AppHaptics.selection();
+                        await controller.updateNotificationSettings(
+                          notif.copyWith(enabled: v),
+                        );
+                        if (v &&
+                            !controller.notificationPermission.granted &&
+                            controller.notificationPermission.canRequest) {
+                          await controller.requestNotificationPermission();
+                        }
+                      },
+                    ),
+                  ),
+                  if (notif.enabled) ...[
+                    DecorationListItem(
+                      title: const Text('打印完成'),
+                      trailing: Switch(
+                        value: notif.printCompleted,
+                        onChanged: (v) {
+                          AppHaptics.selection();
+                          controller.updateNotificationSettings(
+                            notif.copyWith(printCompleted: v),
+                          );
+                        },
+                      ),
+                      onPressed: perm.supportsChannels
+                          ? () => _openSystemNotificationSettings(
+                              context,
+                              channelId:
+                                  NotificationCategory.printCompleted.channelId,
+                            )
+                          : null,
+                    ),
+                    DecorationListItem(
+                      title: const Text('打印异常'),
+                      trailing: Switch(
+                        value: notif.printFailed,
+                        onChanged: (v) {
+                          AppHaptics.selection();
+                          controller.updateNotificationSettings(
+                            notif.copyWith(printFailed: v),
+                          );
+                        },
+                      ),
+                      onPressed: perm.supportsChannels
+                          ? () => _openSystemNotificationSettings(
+                              context,
+                              channelId:
+                                  NotificationCategory.printFailed.channelId,
+                            )
+                          : null,
+                    ),
+                    DecorationListItem(
+                      title: const Text('任务提交'),
+                      trailing: Switch(
+                        value: notif.printSubmitted,
+                        onChanged: (v) {
+                          AppHaptics.selection();
+                          controller.updateNotificationSettings(
+                            notif.copyWith(printSubmitted: v),
+                          );
+                        },
+                      ),
+                      onPressed: perm.supportsChannels
+                          ? () => _openSystemNotificationSettings(
+                              context,
+                              channelId:
+                                  NotificationCategory.printSubmitted.channelId,
+                            )
+                          : null,
+                    ),
+                    DecorationListItem(
+                      title: const Text('扫描完成'),
+                      trailing: Switch(
+                        value: notif.scanCompleted,
+                        onChanged: (v) {
+                          AppHaptics.selection();
+                          controller.updateNotificationSettings(
+                            notif.copyWith(scanCompleted: v),
+                          );
+                        },
+                      ),
+                      onPressed: perm.supportsChannels
+                          ? () => _openSystemNotificationSettings(
+                              context,
+                              channelId:
+                                  NotificationCategory.scanCompleted.channelId,
+                            )
+                          : null,
+                    ),
+                  ],
+                ],
+              ),
 
               // Haptics
               generateSection(

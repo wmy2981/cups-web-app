@@ -124,10 +124,9 @@ class _AdminPageState extends State<AdminPage> {
             ),
           ],
           body: AppContentView(
-            refreshing: _busy,
-            onRefresh: () {
+            onRefresh: () async {
               AppHaptics.light();
-              _refresh();
+              await _refresh();
             },
             children: [
               if (c.activeServer == null)
@@ -177,8 +176,9 @@ class _AdminPageState extends State<AdminPage> {
                       trailing: const GlyphIcon(Glyphs.chevronForward),
                       onPressed: () {
                         AppHaptics.selection();
-                        NativeBridge.instance.openUrl(
+                        NativeBridge.instance.openInAppBrowser(
                           c.activeServer!.normalizedBaseUrl,
+                          toolbarColor: context.colorScheme.surface,
                         );
                       },
                     ),

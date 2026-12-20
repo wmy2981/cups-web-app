@@ -31,6 +31,25 @@ void main() {
       expect(roundTripped.useDynamicColor, isTrue);
       expect(roundTripped.themeMode, ThemeMode.system);
       expect(roundTripped.colorStyle, defaults.colorStyle);
+
+      const notifDefaults = NotificationSettings();
+      expect(notifDefaults.enabled, isTrue);
+      expect(notifDefaults.printCompleted, isTrue);
+      expect(notifDefaults.printFailed, isTrue);
+      expect(notifDefaults.printSubmitted, isFalse);
+      expect(notifDefaults.scanCompleted, isTrue);
+      expect(
+        notifDefaults.isCategoryEnabled(NotificationCategory.printCompleted),
+        isTrue,
+      );
+      expect(
+        notifDefaults.isCategoryEnabled(NotificationCategory.printSubmitted),
+        isFalse,
+      );
+      final notifRoundTripped = NotificationSettings.fromJson(
+        notifDefaults.copyWith(printSubmitted: true).toJson(),
+      );
+      expect(notifRoundTripped.printSubmitted, isTrue);
     });
   });
 
@@ -242,13 +261,21 @@ void main() {
       expect(find.text('液态玻璃'), findsOneWidget);
       expect(find.text('动态取色'), findsOneWidget);
 
-      await tester.drag(find.byType(ListView).first, const Offset(0, -600));
+      await tester.drag(find.byType(ListView).first, const Offset(0, -500));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('通知权限'), findsOneWidget);
+      expect(find.text('系统通知设置'), findsOneWidget);
+      expect(find.text('任务状态通知'), findsOneWidget);
+      expect(find.text('打印完成'), findsOneWidget);
+
+      await tester.drag(find.byType(ListView).first, const Offset(0, -700));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('App 仓库'), findsOneWidget);
       expect(find.text('上游项目'), findsOneWidget);
 
-      await tester.drag(find.byType(ListView).first, const Offset(0, 600));
+      await tester.drag(find.byType(ListView).first, const Offset(0, 1200));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 

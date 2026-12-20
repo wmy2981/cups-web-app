@@ -13,6 +13,7 @@ class PersistedAppState {
     this.servers = const [],
     this.activeServerId = '',
     this.theme = const ThemeSettings(),
+    this.notifications = const NotificationSettings(),
     this.queue = const [],
     this.lastPrintSettings,
   });
@@ -20,6 +21,7 @@ class PersistedAppState {
   final List<ServerProfile> servers;
   final String activeServerId;
   final ThemeSettings theme;
+  final NotificationSettings notifications;
   final List<QueuedFileItem> queue;
   final Map<String, dynamic>? lastPrintSettings;
 
@@ -27,6 +29,7 @@ class PersistedAppState {
     'servers': servers.map((e) => e.toJson()).toList(),
     'activeServerId': activeServerId,
     'theme': theme.toJson(),
+    'notifications': notifications.toJson(),
     'queue': queue.map((e) => e.toJson()).toList(),
     if (lastPrintSettings != null) 'lastPrintSettings': lastPrintSettings,
   };
@@ -39,6 +42,9 @@ class PersistedAppState {
             .toList(),
         activeServerId: json['activeServerId'] as String? ?? '',
         theme: ThemeSettings.fromJson(json['theme'] as Map<String, dynamic>?),
+        notifications: NotificationSettings.fromJson(
+          json['notifications'] as Map<String, dynamic>?,
+        ),
         queue: (json['queue'] as List<dynamic>? ?? const [])
             .whereType<Map<String, dynamic>>()
             .map(QueuedFileItem.fromJson)

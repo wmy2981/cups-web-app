@@ -1,8 +1,11 @@
 package com.cupsweb.cups_web_app
 
+import android.Manifest
 import android.app.Activity
 import android.app.NotificationChannel
+import android.app.NotificationChannelGroup
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -13,10 +16,15 @@ import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import android.view.WindowManager
 import android.webkit.MimeTypeMap
+import androidx.browser.customtabs.CustomTabColorSchemeParams
+import androidx.browser.customtabs.CustomTabsIntent
+import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
@@ -35,7 +43,21 @@ class MainActivity : FlutterActivity() {
         private const val SHORTCUT_EVENT_CHANNEL = "com.cupsweb.cups_web_app/shortcut_events"
         private const val REQ_PICK_FILES = 4101
         private const val REQ_CAPTURE_PHOTO = 4102
-        private const val NOTIF_CHANNEL_ID = "cups_web_jobs"
+        private const val REQ_POST_NOTIFICATIONS = 4103
+        private const val PREFS_NAME = "cups_web_native_prefs"
+        private const val KEY_NOTIF_PERMISSION_ASKED = "notif_permission_asked"
+        private const val NOTIF_GROUP_ID = "cups_web_tasks"
+        private const val LEGACY_NOTIF_CHANNEL_ID = "cups_web_jobs"
+        private const val CHANNEL_PRINT_COMPLETED = "cups_print_completed"
+        private const val CHANNEL_PRINT_FAILED = "cups_print_failed"
+        private const val CHANNEL_PRINT_SUBMITTED = "cups_print_submitted"
+        private const val CHANNEL_SCAN_COMPLETED = "cups_scan_completed"
+        private val VALID_CHANNELS = setOf(
+            CHANNEL_PRINT_COMPLETED,
+            CHANNEL_PRINT_FAILED,
+            CHANNEL_PRINT_SUBMITTED,
+            CHANNEL_SCAN_COMPLETED
+        )
     }
 
     private var shareEventSink: EventChannel.EventSink? = null
@@ -46,6 +68,7 @@ class MainActivity : FlutterActivity() {
     private var pendingPickResult: MethodChannel.Result? = null
     private var pendingCameraResult: MethodChannel.Result? = null
     private var pendingCameraFile: File? = null
+    private var pendingNotifPermissionResult: MethodChannel.Result? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -202,6 +225,12 @@ class MainActivity : FlutterActivity() {
                 }
             }
 
+            "openInAppBrowser" -> {
+                val url = call.argument<String>("url") ?: ""
+                val toolbarColor = call.argument<Number>("toolbarColor")?.toInt()
+                result.success(launchInAppBrowser(url, toolbarColor))
+            }
+
             "setKeepScreenOn" -> {
                 val enabled = call.argument<Boolean>("enabled") ?: false
                 runOnUiThread {
@@ -214,11 +243,25 @@ class MainActivity : FlutterActivity() {
                 result.success(null)
             }
 
+            "getNotificationPermissionStatus" -> {
+                result.success(queryNotificationPermissionStatus())
+            }
+
+            "requestNotificationPermission" -> {
+                requestNotificationPermission(result)
+            }
+
+            "openNotificationSettings" -> {
+                val channelId = call.argument<String>("channelId")
+                result.success(openAppNotificationSettings(channelId))
+            }
+
             "showNotification" -> {
                 val id = call.argument<Int>("id") ?: 1001
                 val title = call.argument<String>("title") ?: "CUPS Web"
                 val body = call.argument<String>("body") ?: ""
-                postNotification(id, title, body)
+                val channelId = call.argument<String>("channelId") ?: CHANNEL_PRINT_COMPLETED
+                postNotification(id, title, body, channelId)
                 result.success(null)
             }
 
@@ -516,33 +559,215 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun ensureNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            val channel = NotificationChannel(
-                NOTIF_CHANNEL_ID,
-                "打印与扫描状态通知",
-                NotificationManager.IMPORTANCE_DEFAULT
-            )
-            nm.createNotificationChannel(channel)
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_POST_NOTIFICATIONS) {
+            val callback = pendingNotifPermissionResult
+            pendingNotifPermissionResult = null
+            val granted = grantResults.isNotEmpty() &&
+                grantResults[0] == PackageManager.PERMISSION_GRANTED
+            callback?.success(granted && NotificationManagerCompat.from(this).areNotificationsEnabled())
         }
     }
 
-    private fun postNotification(id: Int, title: String, body: String) {
+    private fun launchInAppBrowser(url: String, toolbarColor: Int?): Boolean {
+        val uri = try {
+            Uri.parse(url)
+        } catch (_: Exception) {
+            return false
+        }
+        val scheme = uri.scheme?.lowercase()
+        if (scheme != "http" && scheme != "https") return false
+        return try {
+            val builder = CustomTabsIntent.Builder()
+                .setShowTitle(true)
+                .setUrlBarHidingEnabled(true)
+                .setShareState(CustomTabsIntent.SHARE_STATE_ON)
+            if (toolbarColor != null) {
+                val colors = CustomTabColorSchemeParams.Builder()
+                    .setToolbarColor(toolbarColor)
+                    .build()
+                builder.setDefaultColorSchemeParams(colors)
+            }
+            builder.build().launchUrl(this, uri)
+            true
+        } catch (_: Exception) {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, uri))
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+    }
+
+    private fun queryNotificationPermissionStatus(): Map<String, Any> {
+        val systemEnabled = NotificationManagerCompat.from(this).areNotificationsEnabled()
+        val runtimeGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+        val canRequest = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !runtimeGranted) {
+            val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val askedBefore = prefs.getBoolean(KEY_NOTIF_PERMISSION_ASKED, false)
+            !askedBefore || ActivityCompat.shouldShowRequestPermissionRationale(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            )
+        } else {
+            false
+        }
+        return mapOf(
+            "granted" to (systemEnabled && runtimeGranted),
+            "systemEnabled" to systemEnabled,
+            "canRequest" to canRequest,
+            "supportsChannels" to (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+        )
+    }
+
+    private fun requestNotificationPermission(result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            result.success(NotificationManagerCompat.from(this).areNotificationsEnabled())
+            return
+        }
+        if (ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+        ) {
+            result.success(NotificationManagerCompat.from(this).areNotificationsEnabled())
+            return
+        }
+        if (pendingNotifPermissionResult != null) {
+            result.success(false)
+            return
+        }
+        getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_NOTIF_PERMISSION_ASKED, true)
+            .apply()
+        pendingNotifPermissionResult = result
+        ActivityCompat.requestPermissions(
+            this,
+            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+            REQ_POST_NOTIFICATIONS
+        )
+    }
+
+    private fun openAppNotificationSettings(channelId: String?): Boolean {
+        val intents = mutableListOf<Intent>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            if (!channelId.isNullOrBlank() && channelId in VALID_CHANNELS) {
+                intents.add(
+                    Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+                        putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                        putExtra(Settings.EXTRA_CHANNEL_ID, channelId)
+                    }
+                )
+            }
+            intents.add(
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                    putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                }
+            )
+        }
+        intents.add(
+            Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.fromParts("package", packageName, null)
+            )
+        )
+        for (intent in intents) {
+            try {
+                startActivity(intent)
+                return true
+            } catch (_: Exception) {
+                // Try next fallback intent.
+            }
+        }
+        return false
+    }
+
+    private fun ensureNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.deleteNotificationChannel(LEGACY_NOTIF_CHANNEL_ID)
+            nm.createNotificationChannelGroup(
+                NotificationChannelGroup(NOTIF_GROUP_ID, "任务通知")
+            )
+            val channels = listOf(
+                NotificationChannel(
+                    CHANNEL_PRINT_COMPLETED,
+                    "打印完成",
+                    NotificationManager.IMPORTANCE_DEFAULT
+                ).apply {
+                    description = "打印任务完成时发送通知"
+                    group = NOTIF_GROUP_ID
+                },
+                NotificationChannel(
+                    CHANNEL_PRINT_FAILED,
+                    "打印异常",
+                    NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = "打印失败或任务被取消时发送通知"
+                    group = NOTIF_GROUP_ID
+                },
+                NotificationChannel(
+                    CHANNEL_PRINT_SUBMITTED,
+                    "任务提交",
+                    NotificationManager.IMPORTANCE_LOW
+                ).apply {
+                    description = "打印任务提交至服务器时发送通知"
+                    group = NOTIF_GROUP_ID
+                },
+                NotificationChannel(
+                    CHANNEL_SCAN_COMPLETED,
+                    "扫描完成",
+                    NotificationManager.IMPORTANCE_DEFAULT
+                ).apply {
+                    description = "扫描任务完成时发送通知"
+                    group = NOTIF_GROUP_ID
+                }
+            )
+            nm.createNotificationChannels(channels)
+        }
+    }
+
+    private fun postNotification(id: Int, title: String, body: String, channelId: String) {
+        if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) {
+            return
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(
                     this,
-                    android.Manifest.permission.POST_NOTIFICATIONS
+                    Manifest.permission.POST_NOTIFICATIONS
                 ) != PackageManager.PERMISSION_GRANTED
             ) {
                 return
             }
         }
+        val targetChannel = if (channelId in VALID_CHANNELS) channelId else CHANNEL_PRINT_COMPLETED
+        val launchIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        val contentIntent = PendingIntent.getActivity(this, id, launchIntent, pendingFlags)
+
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val notification = NotificationCompat.Builder(this, NOTIF_CHANNEL_ID)
+        val notification = NotificationCompat.Builder(this, targetChannel)
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
             .setContentTitle(title)
             .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setContentIntent(contentIntent)
             .setAutoCancel(true)
             .build()
         nm.notify(id, notification)

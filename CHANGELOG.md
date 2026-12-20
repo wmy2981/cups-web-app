@@ -1,51 +1,68 @@
-# Changelog
+# 更新日志
 
-All notable changes to this project will be documented in this file.
+本项目的所有重要变更均记录在此文件中。
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+本日志格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本 2.0.0](https://semver.org/lang/zh-CN/)。
 
-## [Unreleased]
+## [未发布]
+
+## [0.3.0] - 2026-12-20
+
+### 新增
+
+- **打印任务状态通知**：基于系统原生通知 API（Android 通知渠道、iOS `UNUserNotificationCenter`、Windows WinRT Toast）自动追踪打印任务完成、异常及扫描完成状态并推送提醒。
+- **通知管理与权限检查**：设置页新增通知分组，支持 App 内总开关、按类别独立开关（打印完成、打印异常、任务提交、扫描完成）、实时权限状态检测、一键申请权限，以及直接跳转至系统本应用（及对应渠道）的通知设置页。
+- **应用内浏览器**：移动端点击「打开网页管理」自动使用系统级应用内浏览器（Android Chrome Custom Tabs / iOS `SFSafariViewController`）。
+- **Windows 标准安装版与便携版**：基于 Inno Setup 6 提供 `x64` 与 `arm64` 标准安装程序（`setup.exe`）与免安装便携包（`portable.zip`），包含完整的安装、覆盖升级、开始菜单/桌面快捷方式及卸载流程。
+- **卸载时可选保留用户数据**：Android 启用系统原生「保留应用数据」选项（`hasFragileUserData`）；Windows 卸载程序支持弹窗选择保留或清除 `%APPDATA%\CUPS Web` 中的配置与数据。
+
+### 优化与变更
+
+- **Windows 数据目录规范**：用户配置与队列数据统一存放于 `%APPDATA%\CUPS Web`，并自动迁移旧版本 `%LOCALAPPDATA%\cups_web_app` 中的已有数据。
+- **更新日志与发行说明**：`CHANGELOG.md` 与 GitHub Release 发行说明统一采用简体中文编写并加入项目规范。
+
+### 修复
+
+- **Android 安装包升级冲突**：配置固定正式发布签名密钥，彻底解决新版本覆盖安装失败提示冲突的问题（从旧版 `v0.1.0` / `v0.2.0` 升级至 `v0.3.0` 需先卸载旧版一次，此后版本均可直接平滑覆盖升级）。
+- **页面切换与刷新窜动重影**：重构主导航页签容器与下拉刷新状态管理，消除切换页签时的重影、状态重建与下拉刷新异常位移，过渡效果更自然流畅。
+- **关于页应用图标**：修正关于页矢量图标配色与几何比例，与桌面真实启动图标完全一致。
 
 ## [0.2.0] - 2026-12-20
 
-### Added
+### 新增
 
-- Windows desktop support (`windows-x64` and `windows-arm64`) with native file picker, Windows DWM accent color dynamic theming, Downloads export, file/URL open, command-line file intake, custom vector `.ico`, and automated multi-arch GitHub Actions CI & Release packaging.
-- Smooth directional cross-fade/slide tab transitions in `HomeShell` and `FadeThroughTransition` in `JobsPage`.
-- Sliding `SegmentedControl` for light/dark/system theme switching in Settings.
-- Clickable repository cards in About linking to `wmy2981/cups-web-app` and `hanxi/cups-web`.
-- Bouncing pull-to-refresh across Print, Jobs, Scan, and Admin pages on Android, iOS, and Windows.
+- **Windows 桌面端支持**：支持 `windows-x64` 与 `windows-arm64` 架构，集成原生文件选择器、Windows 系统强调色动态取色、下载目录导出、文件/链接打开、命令行拖入文件入队、多尺寸自定义 `.ico` 图标，以及自动化双架构 CI 与发行打包。
+- **页签切换过渡动画**：为主导航与任务页子标签加入过渡动效。
+- **外观交互增强**：深浅色模式切换升级为分段滑块控件；关于页新增可点击的 App 仓库与上游项目卡片链接。
+- **下拉刷新**：在打印、任务、扫描与管理页支持弹性下拉刷新。
 
-### Fixed
+### 修复
 
-- Fixed bottom sheet title overlapping first list item by aligning `AppBar` compact `toolbarHeight` (`sheetToolbarHeight`) and unifying `AppContentView` top clearance.
-- Fixed top bar spacing to first section header across all pages.
-- Fixed grouped card corner mismatches and unnatural junctions between text inputs and list items with seamless `AppInputListItem` inline rows.
-- Redrew `refresh`, `rotate`, and `settings` vector glyphs with exact geometry.
-- Removed prefilled text in the Add Server sheet and switched server connection test feedback to floating toast notifications.
-- Refined copy across all pages to a clean, minimalist production style.
+- 修复所有底部抽屉标题与首项内容重叠的问题。
+- 修复顶栏与下方首个分组标题间距过小的问题。
+- 修复分组卡片圆角错位以及输入框与相邻菜单项交接不自然的问题。
+- 重绘刷新、旋转与设置矢量图标，修复右上角刷新图标变形。
+- 移除添加服务器页的默认预填内容，并将连接测试与校验提示改为顶部浮动 Toast。
+- 精简全局文案与视觉层级，移除多余的说明小字与开发术语。
 
 ## [0.1.0] - 2026-12-20
 
-### Added
+### 新增
 
-- Multi-server management supporting both cleartext `http://` and `https://` `hanxi/cups-web` instances with API Token (`Authorization: Bearer` and `X-API-Key`).
-- Full `hanxi/cups-web` API coverage:
-  - Printers list, live IPP printer status, ink/toner markers, and PPD/IPP driver options.
-  - Single-file and multi-photo merged printing with complete options (color, duplex long/short edge, copies, orientation, paper size/type, quality, tray, scaling including custom percentage, page range, odd/even/even-reverse manual duplex, N-up layout & borders, mirror, watermark, photo date watermark, invert, image compression, missing-font 422 fallback prompt, server preprocess).
-  - Server-side PDF conversion (including Ghostscript normalization), invoice 2-up & ID card composition, page count estimation, and server-rendered PDF page-by-page preview.
-  - Print presets CRUD and global default preset management.
-  - Active CUPS job queue viewing and job cancellation.
-  - Print history records (including admin all-user view), original/rendered file downloads, and one-tap reprint.
-  - Scheduled prints (single file, multi-photo queue loop, and Bing daily wallpaper preview/scheduling).
-  - Remote SANE scanning (device discovery, health probe, options, live scan progress/logs, cancel, history, and one-tap send to print queue).
-  - Admin console (version update check, user management, system settings, cleanup, printer detection & driver setup/install/remove, PPD/DEB upload, custom font upload/delete/refresh, API keys viewer).
-- Persistent print candidate queue with OS share intake (single/multiple files, plain text, and Open-With), file picker, camera capture, native save to Downloads, share/open export, screen wakelock, job notifications, and Android App Shortcuts.
-- `prism_ui` interface with configurable theme styles (default: no liquid glass, dynamic color enabled via Android 12+ Monet bridge, dark/light following system, vivid/tinted/soft/monochrome color styles, OLED pure black dark mode, custom seed color swatches) and haptic feedback.
-- Custom native vector app icons (Android Adaptive Icon foreground/background/monochrome drawables, SVG master, and in-app vector glyphs).
-- GitHub Actions CI (`analyze`, `test`, debug APK build) and automated multi-ABI GitHub Release workflow.
+- **多服务器管理**：同时支持明文 `http://`（局域网 / 内网穿透）与 `https://` 的 `hanxi/cups-web` 服务，支持 `Authorization: Bearer` 与 `X-API-Key` 两种 API Token 鉴权方式。
+- **完整 `hanxi/cups-web` API 功能**：
+  - 打印机列表、实时 IPP 状态、墨量/耗材余量及 PPD/IPP 驱动选项。
+  - 单文件打印与多图合并打印，完整支持色彩、双面、份数、方向、纸张尺寸/类型、质量、纸盒、缩放（含自定义比例）、页码范围、奇偶页/倒序手动双面、多页合一、镜像、文字水印、照片日期水印、反色、图片压缩、缺失字体 422 回退确认与服务端预处理。
+  - 服务端 PDF 转换（含标准化）、发票二合一与证件排版、页数预估、服务端逐页 PDF 预览。
+  - 打印预置管理与全局默认预置设置。
+  - 活动打印任务查看与取消、打印历史记录查看/原文件及排版文件下载/一键重打、定时打印与每日必应壁纸预览及定时打印。
+  - 远程 SANE 扫描（设备发现、健康探测、参数配置、实时进度日志、取消、扫描历史及一键加入打印队列）。
+  - 管理员控制台（服务版本更新检查、用户管理、系统配置、历史清理、打印机探测与驱动安装卸载、PPD/DEB 驱动上传、自定义字体管理、API 密钥查看）。
+- **打印候选队列与原生桥能力**：支持系统单文件/多文件/文本分享与「打开方式」冷热启动自动入队、系统文件选择、拍照入队、导出至下载目录、系统分享与外部打开、屏幕常亮防休眠、桌面快捷方式及触觉反馈。
+- **主题与图标**：基于 `prism_ui` 构建，支持可配置主题样式（默认关闭液态玻璃、开启动态取色、深浅色跟随系统、开启触觉反馈），并配备自定义原生矢量图标与 Android 自适应图标。
+- **自动化工程流程**：配置 GitHub Actions CI 检查与基于语义化版本标签的多架构 Android APK 自动发行工作流。
 
-[Unreleased]: https://github.com/wmy2981/cups-web-app/compare/v0.2.0...HEAD
+[未发布]: https://github.com/wmy2981/cups-web-app/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/wmy2981/cups-web-app/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/wmy2981/cups-web-app/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/wmy2981/cups-web-app/releases/tag/v0.1.0

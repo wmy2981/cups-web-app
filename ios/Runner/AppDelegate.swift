@@ -1,9 +1,11 @@
 import Flutter
+import SafariServices
 import UIKit
 import UniformTypeIdentifiers
+import UserNotifications
 
 @main
-@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate, FlutterStreamHandler {
+@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate, FlutterStreamHandler, UNUserNotificationCenterDelegate {
   private var shareEventSink: FlutterEventSink?
   private var pendingSharedFiles: [[String: Any]] = []
 
@@ -11,7 +13,20 @@ import UniformTypeIdentifiers
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    UNUserNotificationCenter.current().delegate = self
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    willPresent notification: UNNotification,
+    withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+  ) {
+    if #available(iOS 14.0, *) {
+      completionHandler([.banner, .sound])
+    } else {
+      completionHandler([.alert, .sound])
+    }
   }
 
   override func application(
@@ -76,6 +91,74 @@ import UniformTypeIdentifiers
       } else {
         result(false)
       }
+    case "openInAppBrowser":
+      if let args = call.arguments as? [String: Any],
+         let urlStr = args["url"] as? String,
+         let url = URL(string: urlStr),
+         let scheme = url.scheme?.lowercased(),
+         (scheme == "http" || scheme == "https") {
+        DispatchQueue.main.async {
+          guard let presenter = self.topViewController() else {
+            UIApplication.shared.open(url, options: [:]) { ok in result(ok) }
+            return
+          }
+          let safari = SFSafariViewController(url: url)
+          safari.dismissButtonStyle = .close
+          presenter.present(safari, animated: true) { result(true) }
+        }
+      } else {
+        result(false)
+      }
+    case "getNotificationPermissionStatus":
+      UNUserNotificationCenter.current().getNotificationSettings { settings in
+        let granted = settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
+        let canRequest = settings.authorizationStatus == .notDetermined
+        DispatchQueue.main.async {
+          result([
+            "granted": granted,
+            "systemEnabled": granted,
+            "canRequest": canRequest,
+            "supportsChannels": false
+          ])
+        }
+      }
+    case "requestNotificationPermission":
+      UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { ok, _ in
+        DispatchQueue.main.async { result(ok) }
+      }
+    case "openNotificationSettings":
+      DispatchQueue.main.async {
+        let target: String
+        if #available(iOS 16.0, *) {
+          target = UIApplication.openNotificationSettingsURLString
+        } else {
+          target = UIApplication.openSettingsURLString
+        }
+        if let url = URL(string: target) {
+          UIApplication.shared.open(url, options: [:]) { ok in result(ok) }
+        } else {
+          result(false)
+        }
+      }
+    case "showNotification":
+      let args = call.arguments as? [String: Any]
+      let id = args?["id"] as? Int ?? 1001
+      let title = args?["title"] as? String ?? "CUPS Web"
+      let body = args?["body"] as? String ?? ""
+      let channelId = args?["channelId"] as? String ?? "cups_print_completed"
+      let content = UNMutableNotificationContent()
+      content.title = title
+      content.body = body
+      content.sound = .default
+      content.categoryIdentifier = channelId
+      let request = UNNotificationRequest(
+        identifier: "cups_web_\(id)",
+        content: content,
+        trigger: nil
+      )
+      UNUserNotificationCenter.current().add(request) { _ in
+        DispatchQueue.main.async { result(nil) }
+      }
     case "setKeepScreenOn":
       if let args = call.arguments as? [String: Any],
          let enabled = args["enabled"] as? Bool {
@@ -117,6 +200,16 @@ import UniformTypeIdentifiers
     default:
       result(FlutterMethodNotImplemented)
     }
+  }
+
+  private func topViewController() -> UIViewController? {
+    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    let keyWindow = scenes.flatMap { $0.windows }.first { $0.isKeyWindow } ?? window
+    var current = keyWindow?.rootViewController
+    while let presented = current?.presentedViewController {
+      current = presented
+    }
+    return current
   }
 
   private func stageIncomingUrl(_ url: URL) -> [String: Any]? {

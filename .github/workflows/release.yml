@@ -99,16 +99,18 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Decode optional Android release keystore
+      - name: Decode Android release keystore
         shell: bash
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          if [[ -n "$KEYSTORE_B64" ]]; then
-            KEYSTORE_FILE="${RUNNER_TEMP}/release-keystore.jks"
-            echo "$KEYSTORE_B64" | base64 -d > "$KEYSTORE_FILE"
-            echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
+          if [[ -z "$KEYSTORE_B64" ]]; then
+            echo "Error: ANDROID_KEYSTORE_BASE64 secret is required for release APK signing." >&2
+            exit 1
           fi
+          KEYSTORE_FILE="${RUNNER_TEMP}/release-keystore.jks"
+          echo "$KEYSTORE_B64" | base64 -d > "$KEYSTORE_FILE"
+          echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
 
       - name: Build Android split-per-ABI release APKs
         env:
@@ -205,9 +207,45 @@ jobs:
             throw ("Architecture mismatch: got 0x{0:X4}, expected 0x{1:X4}" -f $machine, $expected)
           }
           New-Item -ItemType Directory -Force -Path staged-windows | Out-Null
-          $outZip = "staged-windows/cups-web-app-$tag-windows-$arch.zip"
+          $outZip = "staged-windows/cups-web-app-$tag-windows-$arch-portable.zip"
           Compress-Archive -Path "$releaseDir/*" -DestinationPath $outZip -Force
           Get-Item $outZip
+
+      - name: Build Windows ${{ matrix.arch }} Inno Setup installer
+        shell: pwsh
+        run: |
+          $tag = '${{ needs.prepare.outputs.tag }}'
+          $version = '${{ needs.prepare.outputs.version }}'
+          $arch = '${{ matrix.arch }}'
+          $isccCandidates = @(
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "${env:ProgramFiles}\Inno Setup 6\ISCC.exe"
+          )
+          $iscc = $isccCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) {
+            choco install innosetup --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw "Failed to install Inno Setup" }
+            $iscc = $isccCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (-not $iscc) { throw "ISCC.exe not found after installation" }
+          $innoDir = Split-Path $iscc -Parent
+          $zhIsl = Join-Path $innoDir "Languages\ChineseSimplified.isl"
+          $sourceDir = (Resolve-Path "build/windows/$arch/runner/Release").Path
+          $outputDir = (Resolve-Path "staged-windows").Path
+          $isccArgs = @(
+            "/DMyAppVersion=$version",
+            "/DMyAppArch=$arch",
+            "/DMySourceDir=$sourceDir",
+            "/DMyOutputDir=$outputDir",
+            "/DMyOutputBaseFilename=cups-web-app-$tag-windows-$arch-setup"
+          )
+          if (Test-Path $zhIsl) {
+            $isccArgs += "/DHasZhCN=1"
+          }
+          $isccArgs += "windows/installer/cups_web_app.iss"
+          & $iscc @isccArgs
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
+          Get-Item "staged-windows/cups-web-app-$tag-windows-$arch-setup.exe"
 
       - name: Upload Windows ${{ matrix.arch }} artifact
         uses: actions/upload-artifact@v4
@@ -234,7 +272,7 @@ jobs:
         run: |
           (
             cd release-assets
-            sha256sum *.apk *.zip > SHA256SUMS.txt
+            sha256sum *.apk *.zip *.exe > SHA256SUMS.txt
           )
           ls -lh release-assets
 
@@ -251,7 +289,7 @@ jobs:
           ' CHANGELOG.md > "$NOTES_FILE"
 
           if [[ ! -s "$NOTES_FILE" ]]; then
-            echo "Release ${{ needs.prepare.outputs.tag }}" > "$NOTES_FILE"
+            echo "发行版本 ${{ needs.prepare.outputs.tag }}" > "$NOTES_FILE"
           fi
 
           cat >> "$NOTES_FILE" << 'EOF'
@@ -264,9 +302,13 @@ jobs:
           - `android-x86_64.apk`：x86_64 模拟器 / 平板设备
           - `android-universal.apk`：全架构通用安装包
 
+          **Windows 安装版（Inno Setup）**
+          - `windows-x64-setup.exe`：Windows 64 位标准安装程序（支持安装、升级与卸载时可选保留数据）
+          - `windows-arm64-setup.exe`：Windows ARM64 标准安装程序（支持安装、升级与卸载时可选保留数据）
+
           **Windows 便携版**
-          - `windows-x64.zip`：Windows 64 位（x86_64 / Intel / AMD）
-          - `windows-arm64.zip`：Windows ARM64（Snapdragon / Apple Silicon 虚拟机）
+          - `windows-x64-portable.zip`：Windows 64 位免安装便携包
+          - `windows-arm64-portable.zip`：Windows ARM64 免安装便携包
 
           - `SHA256SUMS.txt`：各安装包 SHA-256 校验值
           EOF
@@ -284,6 +326,7 @@ jobs:
           fi
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" release-assets/* --clobber
+            gh release edit "$TAG" "${ARGS[@]}"
           else
             gh release create "$TAG" release-assets/* "${ARGS[@]}"
           fi

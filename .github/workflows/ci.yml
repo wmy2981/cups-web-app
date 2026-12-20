@@ -102,13 +102,48 @@ jobs:
           if ($machine -ne $expected) {
             throw ("Architecture mismatch: got 0x{0:X4}, expected 0x{1:X4}" -f $machine, $expected)
           }
-          $outZip = "cups-web-app-windows-$arch.zip"
+          New-Item -ItemType Directory -Force -Path staged-windows | Out-Null
+          $outZip = "staged-windows/cups-web-app-windows-$arch-portable.zip"
           Compress-Archive -Path "$releaseDir/*" -DestinationPath $outZip -Force
           Get-Item $outZip
+
+      - name: Build Windows ${{ matrix.arch }} Inno Setup installer
+        shell: pwsh
+        run: |
+          $arch = '${{ matrix.arch }}'
+          $isccCandidates = @(
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "${env:ProgramFiles}\Inno Setup 6\ISCC.exe"
+          )
+          $iscc = $isccCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) {
+            choco install innosetup --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw "Failed to install Inno Setup" }
+            $iscc = $isccCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (-not $iscc) { throw "ISCC.exe not found after installation" }
+          $innoDir = Split-Path $iscc -Parent
+          $zhIsl = Join-Path $innoDir "Languages\ChineseSimplified.isl"
+          $sourceDir = (Resolve-Path "build/windows/$arch/runner/Release").Path
+          $outputDir = (Resolve-Path "staged-windows").Path
+          $isccArgs = @(
+            "/DMyAppVersion=0.0.0-ci",
+            "/DMyAppArch=$arch",
+            "/DMySourceDir=$sourceDir",
+            "/DMyOutputDir=$outputDir",
+            "/DMyOutputBaseFilename=cups-web-app-windows-$arch-setup"
+          )
+          if (Test-Path $zhIsl) {
+            $isccArgs += "/DHasZhCN=1"
+          }
+          $isccArgs += "windows/installer/cups_web_app.iss"
+          & $iscc @isccArgs
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
+          Get-Item "staged-windows/cups-web-app-windows-$arch-setup.exe"
 
       - name: Upload Windows ${{ matrix.arch }} artifact
         uses: actions/upload-artifact@v4
         with:
           name: cups-web-app-windows-${{ matrix.arch }}
-          path: cups-web-app-windows-${{ matrix.arch }}.zip
+          path: staged-windows/*
           retention-days: 7

@@ -168,7 +168,8 @@ class _ScanPageState extends State<ScanPage> {
                 level: BannerLevel.success,
               );
             }
-            await NativeBridge.instance.showNotification(
+            await c.dispatchNotification(
+              category: NotificationCategory.scanCompleted,
               title: '扫描完成',
               body: '${status.filename} (${formatBytes(status.sizeBytes)})',
             );
@@ -298,10 +299,9 @@ class _ScanPageState extends State<ScanPage> {
             ),
           ],
           body: AppContentView(
-            refreshing: _busy,
-            onRefresh: () {
+            onRefresh: () async {
               AppHaptics.light();
-              _loadAll(forceDevices: true);
+              await _loadAll(forceDevices: true);
             },
             children: [
               generateSection(

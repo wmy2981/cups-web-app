@@ -83,21 +83,40 @@ class AppScrollBehavior extends BaseScrollBehavior {
 /// Consistent page/sheet scroll body that clears the floating app bar or sheet
 /// toolbar without title overlap, and enables bouncing pull-to-refresh when
 /// [onRefresh] is provided.
-class AppContentView extends StatelessWidget {
+///
+/// PullRefresh state is tracked exclusively for real pull gestures so unrelated
+/// background or initial loads never shift the list downward.
+class AppContentView extends StatefulWidget {
   const AppContentView({
     super.key,
     required this.children,
     this.bottom = 24,
-    this.refreshing = false,
     this.onRefresh,
     this.controller,
   });
 
   final List<Widget> children;
   final double bottom;
-  final bool refreshing;
-  final VoidCallback? onRefresh;
+  final Future<void> Function()? onRefresh;
   final ScrollController? controller;
+
+  @override
+  State<AppContentView> createState() => _AppContentViewState();
+}
+
+class _AppContentViewState extends State<AppContentView> {
+  bool _pullRefreshing = false;
+
+  Future<void> _handlePullRefresh() async {
+    final cb = widget.onRefresh;
+    if (cb == null || _pullRefreshing) return;
+    setState(() => _pullRefreshing = true);
+    try {
+      await cb();
+    } finally {
+      if (mounted) setState(() => _pullRefreshing = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -105,18 +124,18 @@ class AppContentView extends StatelessWidget {
     final top = context.contentTopPadding + (compact ? 6.0 : 12.0);
     final padding = context.listInsets.page(
       top: top,
-      bottom: bottom + context.bottomInset,
+      bottom: widget.bottom + context.bottomInset,
     );
     final list = ListView(
-      controller: controller,
-      physics: onRefresh != null
+      controller: widget.controller,
+      physics: widget.onRefresh != null
           ? const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics())
           : const BouncingScrollPhysics(),
       padding: padding,
-      children: children,
+      children: widget.children,
     );
 
-    if (onRefresh == null) {
+    if (widget.onRefresh == null) {
       return ScrollConfiguration(
         behavior: const AppScrollBehavior(),
         child: list,
@@ -126,8 +145,8 @@ class AppContentView extends StatelessWidget {
     return ScrollConfiguration(
       behavior: const AppScrollBehavior(),
       child: PullRefresh(
-        refreshing: refreshing,
-        onRefresh: onRefresh!,
+        refreshing: _pullRefreshing,
+        onRefresh: _handlePullRefresh,
         semanticLabel: '刷新',
         child: list,
       ),

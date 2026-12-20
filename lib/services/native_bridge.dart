@@ -8,6 +8,40 @@ import 'package:path/path.dart' as p;
 
 enum AppHapticType { light, medium, heavy, selection, success, warning, error }
 
+enum NotificationCategory {
+  printCompleted('cups_print_completed', '打印完成'),
+  printFailed('cups_print_failed', '打印异常'),
+  printSubmitted('cups_print_submitted', '任务提交'),
+  scanCompleted('cups_scan_completed', '扫描完成');
+
+  const NotificationCategory(this.channelId, this.label);
+
+  final String channelId;
+  final String label;
+}
+
+class NotificationPermissionStatus {
+  const NotificationPermissionStatus({
+    this.granted = false,
+    this.systemEnabled = false,
+    this.canRequest = false,
+    this.supportsChannels = false,
+  });
+
+  final bool granted;
+  final bool systemEnabled;
+  final bool canRequest;
+  final bool supportsChannels;
+
+  factory NotificationPermissionStatus.fromMap(Map<dynamic, dynamic> map) =>
+      NotificationPermissionStatus(
+        granted: map['granted'] as bool? ?? false,
+        systemEnabled: map['systemEnabled'] as bool? ?? false,
+        canRequest: map['canRequest'] as bool? ?? false,
+        supportsChannels: map['supportsChannels'] as bool? ?? false,
+      );
+}
+
 class NativeFileInfo {
   const NativeFileInfo({
     required this.path,
@@ -225,11 +259,7 @@ class NativeBridge {
       if (dir != null && dir.isNotEmpty) return dir;
     } on MissingPluginException {
       if (_isWindows) {
-        final base =
-            Platform.environment['LOCALAPPDATA'] ??
-            Platform.environment['APPDATA'] ??
-            Directory.systemTemp.path;
-        return p.join(base, 'cups_web_app');
+        return _resolveWindowsAppDataDir();
       }
     } catch (_) {}
     return null;
@@ -325,6 +355,25 @@ class NativeBridge {
     return false;
   }
 
+  /// Opens a web page inside the platform's native in-app browser on mobile
+  /// (Chrome Custom Tabs on Android, SFSafariViewController on iOS) and falls
+  /// back to the system browser on desktop.
+  Future<bool> openInAppBrowser(String url, {Color? toolbarColor}) async {
+    if (_isWindows || (!kIsWeb && !Platform.isAndroid && !Platform.isIOS)) {
+      return openUrl(url);
+    }
+    try {
+      final ok = await _methodChannel.invokeMethod<bool>('openInAppBrowser', {
+        'url': url,
+        if (toolbarColor != null) 'toolbarColor': toolbarColor.toARGB32(),
+      });
+      if (ok == true) return true;
+    } on MissingPluginException {
+      return openUrl(url);
+    } catch (_) {}
+    return openUrl(url);
+  }
+
   Future<void> setKeepScreenOn(bool enabled) async {
     try {
       await _methodChannel.invokeMethod<void>('setKeepScreenOn', {
@@ -335,9 +384,60 @@ class NativeBridge {
     } catch (_) {}
   }
 
+  Future<NotificationPermissionStatus> getNotificationPermissionStatus() async {
+    try {
+      final map = await _methodChannel.invokeMethod<Map<dynamic, dynamic>>(
+        'getNotificationPermissionStatus',
+      );
+      if (map != null) return NotificationPermissionStatus.fromMap(map);
+    } on MissingPluginException {
+      if (_isWindows) {
+        final enabled = await _isWindowsToastEnabled();
+        return NotificationPermissionStatus(
+          granted: enabled,
+          systemEnabled: enabled,
+          canRequest: false,
+          supportsChannels: false,
+        );
+      }
+    } catch (_) {}
+    return const NotificationPermissionStatus();
+  }
+
+  Future<bool> requestNotificationPermission() async {
+    try {
+      final ok = await _methodChannel.invokeMethod<bool>(
+        'requestNotificationPermission',
+      );
+      if (ok != null) return ok;
+    } on MissingPluginException {
+      if (_isWindows) return _isWindowsToastEnabled();
+    } catch (_) {}
+    return false;
+  }
+
+  Future<bool> openNotificationSettings({String? channelId}) async {
+    try {
+      final ok = await _methodChannel.invokeMethod<bool>(
+        'openNotificationSettings',
+        {'channelId': ?channelId},
+      );
+      if (ok == true) return true;
+    } on MissingPluginException {
+      if (_isWindows) {
+        try {
+          await Process.start('cmd', ['/c', 'start', '', 'ms-settings:notifications']);
+          return true;
+        } catch (_) {}
+      }
+    } catch (_) {}
+    return false;
+  }
+
   Future<void> showNotification({
     required String title,
     required String body,
+    NotificationCategory category = NotificationCategory.printCompleted,
     int id = 1001,
   }) async {
     try {
@@ -345,9 +445,12 @@ class NativeBridge {
         'id': id,
         'title': title,
         'body': body,
+        'channelId': category.channelId,
       });
     } on MissingPluginException {
-      // No-op.
+      if (_isWindows) {
+        await _showWindowsToast(title: title, body: body);
+      }
     } catch (_) {}
   }
 
@@ -387,12 +490,136 @@ class NativeBridge {
         platform: Platform.operatingSystem,
         dynamicColorSupported: _isWindows,
         cleartextHttpEnabled: true,
+        notificationsSupported: _isWindows,
       );
     } catch (_) {}
     return const DeviceBridgeInfo();
   }
 
   // ── Windows Desktop Native Helpers ───────────────────────────────────────
+
+  bool _windowsAumidRegistered = false;
+
+  /// Resolves the canonical Windows AppData storage directory (%APPDATA%\CUPS Web)
+  /// and migrates legacy %LOCALAPPDATA%\cups_web_app data on first launch.
+  Future<String> _resolveWindowsAppDataDir() async {
+    final roaming =
+        Platform.environment['APPDATA'] ??
+        Platform.environment['LOCALAPPDATA'] ??
+        Directory.systemTemp.path;
+    final targetDir = Directory(p.join(roaming, 'CUPS Web'));
+    if (!await targetDir.exists()) {
+      await targetDir.create(recursive: true);
+    }
+
+    final targetState = File(p.join(targetDir.path, 'cups_web_app_state.json'));
+    if (!await targetState.exists()) {
+      final local = Platform.environment['LOCALAPPDATA'];
+      if (local != null && local.isNotEmpty) {
+        final legacyDir = Directory(p.join(local, 'cups_web_app'));
+        final legacyState = File(
+          p.join(legacyDir.path, 'cups_web_app_state.json'),
+        );
+        if (await legacyState.exists()) {
+          try {
+            await legacyState.copy(targetState.path);
+            final legacyQueue = Directory(p.join(legacyDir.path, 'print_queue'));
+            if (await legacyQueue.exists()) {
+              final targetQueue = Directory(
+                p.join(targetDir.path, 'print_queue'),
+              );
+              await targetQueue.create(recursive: true);
+              await for (final entity in legacyQueue.list()) {
+                if (entity is File) {
+                  await entity.copy(
+                    p.join(targetQueue.path, p.basename(entity.path)),
+                  );
+                }
+              }
+            }
+          } catch (_) {}
+        }
+      }
+    }
+    return targetDir.path;
+  }
+
+  Future<bool> _isWindowsToastEnabled() async {
+    try {
+      final res = await Process.run('reg.exe', [
+        'query',
+        r'HKCU\Software\Microsoft\Windows\CurrentVersion\PushNotifications',
+        '/v',
+        'ToastEnabled',
+      ]);
+      if (res.exitCode != 0) return true;
+      final match = RegExp(r'0x([0-9a-fA-F]+)').firstMatch(res.stdout.toString());
+      if (match == null) return true;
+      return int.parse(match.group(1)!, radix: 16) != 0;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  Future<void> _ensureWindowsAumid() async {
+    if (_windowsAumidRegistered) return;
+    _windowsAumidRegistered = true;
+    try {
+      const regKey = r'HKCU\Software\Classes\AppUserModelId\com.cupsweb.cups_web_app';
+      await Process.run('reg.exe', [
+        'add',
+        regKey,
+        '/v',
+        'DisplayName',
+        '/t',
+        'REG_SZ',
+        '/d',
+        'CUPS Web',
+        '/f',
+      ]);
+    } catch (_) {}
+  }
+
+  Future<void> _showWindowsToast({
+    required String title,
+    required String body,
+  }) async {
+    try {
+      await _ensureWindowsAumid();
+      String xmlEscape(String input) => input
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;')
+          .replaceAll("'", '&apos;');
+      final safeTitle = xmlEscape(title);
+      final safeBody = xmlEscape(body);
+      final b64Xml = base64Encode(
+        utf8.encode(
+          '<toast><visual><binding template="ToastGeneric">'
+          '<text>$safeTitle</text><text>$safeBody</text>'
+          '</binding></visual></toast>',
+        ),
+      );
+      final script =
+          '''
+[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null
+[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null
+\$xml = New-Object Windows.Data.Xml.Dom.XmlDocument
+\$xml.LoadXml([System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('$b64Xml')))
+\$toast = [Windows.UI.Notifications.ToastNotification]::new(\$xml)
+[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('com.cupsweb.cups_web_app').Show(\$toast)
+''';
+      await Process.start('powershell.exe', [
+        '-NoProfile',
+        '-NonInteractive',
+        '-WindowStyle',
+        'Hidden',
+        '-Command',
+        script,
+      ]);
+    } catch (_) {}
+  }
 
   Future<List<NativeFileInfo>> _pickFilesWindows({
     required bool allowMultiple,

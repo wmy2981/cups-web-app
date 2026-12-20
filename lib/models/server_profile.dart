@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/prism_ui.dart';
 
+import '../services/native_bridge.dart';
+
 enum LiquidGlassOption {
   off,
   standard,
@@ -87,6 +89,67 @@ class ThemeSettings {
       liquidGlass: LiquidGlassOption.fromName(json['liquidGlass'] as String?),
       pureBlackDark: json['pureBlackDark'] as bool? ?? false,
       hapticEnabled: json['hapticEnabled'] as bool? ?? true,
+    );
+  }
+}
+
+class NotificationSettings {
+  const NotificationSettings({
+    this.enabled = true,
+    this.printCompleted = true,
+    this.printFailed = true,
+    this.printSubmitted = false,
+    this.scanCompleted = true,
+  });
+
+  final bool enabled;
+  final bool printCompleted;
+  final bool printFailed;
+  final bool printSubmitted;
+  final bool scanCompleted;
+
+  bool isCategoryEnabled(NotificationCategory category) {
+    if (!enabled) return false;
+    return switch (category) {
+      NotificationCategory.printCompleted => printCompleted,
+      NotificationCategory.printFailed => printFailed,
+      NotificationCategory.printSubmitted => printSubmitted,
+      NotificationCategory.scanCompleted => scanCompleted,
+    };
+  }
+
+  NotificationSettings copyWith({
+    bool? enabled,
+    bool? printCompleted,
+    bool? printFailed,
+    bool? printSubmitted,
+    bool? scanCompleted,
+  }) {
+    return NotificationSettings(
+      enabled: enabled ?? this.enabled,
+      printCompleted: printCompleted ?? this.printCompleted,
+      printFailed: printFailed ?? this.printFailed,
+      printSubmitted: printSubmitted ?? this.printSubmitted,
+      scanCompleted: scanCompleted ?? this.scanCompleted,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'enabled': enabled,
+    'printCompleted': printCompleted,
+    'printFailed': printFailed,
+    'printSubmitted': printSubmitted,
+    'scanCompleted': scanCompleted,
+  };
+
+  factory NotificationSettings.fromJson(Map<String, dynamic>? json) {
+    if (json == null) return const NotificationSettings();
+    return NotificationSettings(
+      enabled: json['enabled'] as bool? ?? true,
+      printCompleted: json['printCompleted'] as bool? ?? true,
+      printFailed: json['printFailed'] as bool? ?? true,
+      printSubmitted: json['printSubmitted'] as bool? ?? false,
+      scanCompleted: json['scanCompleted'] as bool? ?? true,
     );
   }
 }

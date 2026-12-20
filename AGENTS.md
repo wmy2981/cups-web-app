@@ -50,8 +50,9 @@ This file defines repository conventions, architecture boundaries, verification 
 
 - **Semantic Versioning (SemVer 2.0.0)**: `MAJOR.MINOR.PATCH` (see `docs/RELEASE.md`).
   - Keep `pubspec.yaml` (`version: X.Y.Z+BUILD`), `lib/ui/pages/settings_page.dart` display version, `CHANGELOG.md`, and Git tag (`vX.Y.Z`) in sync.
+- **Changelog & Release Notes Language**: `CHANGELOG.md` and GitHub Release notes MUST always be written in **Simplified Chinese (简体中文)**.
 - **Commit Messages**: Conventional Commits (`type(scope): lowercase imperative description`), e.g. `feat(print): support custom duplex layout`, `fix(android): preserve filename on share intent`.
-- **Releases**: Pushing a SemVer tag `vX.Y.Z` triggers `.github/workflows/release.yml`, which runs `flutter analyze`, `flutter test`, builds split-per-ABI + universal release APKs with SHA-256 checksums, and publishes a GitHub Release.
+- **Releases**: Pushing a SemVer tag `vX.Y.Z` triggers `.github/workflows/release.yml`, which runs `flutter analyze`, `flutter test`, builds signed split-per-ABI + universal Android release APKs (using `ANDROID_KEYSTORE_*` secrets), builds Windows `x64` & `arm64` portable ZIPs and Inno Setup installers (`windows/installer/cups_web_app.iss`), generates `SHA256SUMS.txt`, and publishes a GitHub Release with Simplified Chinese notes from `CHANGELOG.md`.
 
 ## Verification Checklist
 
