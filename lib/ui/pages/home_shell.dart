@@ -1,10 +1,13 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/prism_ui.dart';
 
 import '../../services/haptics.dart';
+import '../../services/native_bridge.dart';
 import '../../state/app_controller.dart';
 import '../app_glyphs.dart';
 import 'admin_page.dart';
@@ -28,6 +31,7 @@ class _HomeShellState extends State<HomeShell>
   int? _previousIndex;
   final Set<int> _mountedTabs = {0};
   final Map<int, Widget> _tabCache = {};
+  StreamSubscription<List<NativeFileInfo>>? _dropSubscription;
 
   late final AnimationController _tabAnim = AnimationController(
     vsync: this,
@@ -88,17 +92,25 @@ class _HomeShellState extends State<HomeShell>
   void initState() {
     super.initState();
     _tabAnim.addStatusListener(_handleAnimStatus);
+    widget.controller.addListener(_handleControllerChange);
     widget.controller.onBanner = (message, level) {
       if (!mounted) return;
       BannerHost.maybeOf(context)?.show(message, level: level);
     };
     widget.controller.onShortcutAction = _handleShortcut;
+    _dropSubscription = NativeBridge.instance.desktopDropStream.listen((files) {
+      if (!mounted || files.isEmpty) return;
+      widget.controller.addNativeFilesToQueue(files, notifyBanner: true);
+      _selectTab(0, haptic: false);
+    });
   }
 
   @override
   void dispose() {
+    _dropSubscription?.cancel();
     _tabAnim.removeStatusListener(_handleAnimStatus);
     _tabAnim.dispose();
+    widget.controller.removeListener(_handleControllerChange);
     widget.controller.onBanner = null;
     widget.controller.onShortcutAction = null;
     super.dispose();
@@ -122,7 +134,32 @@ class _HomeShellState extends State<HomeShell>
         _selectTab(0, haptic: false);
         Future.microtask(widget.controller.capturePhotoToQueue);
       case 'scan':
-        _selectTab(2, haptic: false);
+        if (_visibleTabIndices().contains(2)) {
+          _selectTab(2, haptic: false);
+        }
+    }
+  }
+
+  List<int> _visibleTabIndices() {
+    final c = widget.controller;
+    return [
+      0,
+      1,
+      if (c.authConfig.localDevices) 2,
+      if (c.isAdmin) 3,
+      4,
+    ];
+  }
+
+  void _handleControllerChange() {
+    if (!mounted) return;
+    final visible = _visibleTabIndices();
+    if (!visible.contains(_selectedIndex)) {
+      setState(() {
+        _selectedIndex = visible.first;
+        _previousIndex = null;
+        _tabAnim.value = 1.0;
+      });
     }
   }
 
@@ -173,87 +210,104 @@ class _HomeShellState extends State<HomeShell>
 
   @override
   Widget build(BuildContext context) {
-    final isDesktop =
-        !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
-    final useSidebar = isDesktop || !ViewScope.isMobileOf(context);
-    final canExpand = MediaQuery.sizeOf(context).width >= 760;
-    final dockInset = useSidebar ? 0.0 : NavigationDock.insetOf(context);
-    final isLtr = Directionality.of(context) == TextDirection.ltr;
+    return ListenableBuilder(
+      listenable: widget.controller,
+      builder: (context, _) {
+        final isDesktop =
+            !kIsWeb &&
+            (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
+        final useSidebar = isDesktop || !ViewScope.isMobileOf(context);
+        final canExpand = MediaQuery.sizeOf(context).width >= 760;
+        final dockInset = useSidebar ? 0.0 : NavigationDock.insetOf(context);
+        final isLtr = Directionality.of(context) == TextDirection.ltr;
+        final visibleTabs = _visibleTabIndices();
+        final dockIndex = math.max(0, visibleTabs.indexOf(_selectedIndex));
+        final dockDestinations = [
+          for (final index in visibleTabs) _destinations[index],
+        ];
+        final sidebarDestinations = [
+          for (final index in visibleTabs) _sidebarDestinations[index],
+        ];
+        void selectDockTab(int index) {
+          if (index < 0 || index >= visibleTabs.length) return;
+          _selectTab(visibleTabs[index]);
+        }
 
-    final pageStack = BottomInsetScope(
-      inset: dockInset,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          for (var i = 0; i < _destinations.length; i++)
-            if (_mountedTabs.contains(i)) _buildTabLayer(i),
-        ],
-      ),
-    );
+        final pageStack = BottomInsetScope(
+          inset: dockInset,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              for (var i = 0; i < _destinations.length; i++)
+                if (_mountedTabs.contains(i)) _buildTabLayer(i),
+            ],
+          ),
+        );
 
-    if (useSidebar) {
-      return Surface(
-        color: SurfaceLevel.page.colorOf(context.colorScheme),
-        child: Row(
-          children: [
-            Surface(
-              color: context.colorScheme.chromeSurface,
-              shape: BorderDirectional(
-                end: Divider.createBorderSide(context),
-              ),
-              child: MediaQuery.removePadding(
-                context: context,
-                removeLeft: !isLtr,
-                removeRight: isLtr,
-                child: ListenableBuilder(
-                  listenable: widget.controller,
-                  builder: (context, _) {
-                    final expanded =
-                        canExpand &&
-                        widget.controller.themeSettings.sidebarExpanded;
-                    return NavigationSidebar(
-                      destinations: _sidebarDestinations,
-                      selectedIndex: _selectedIndex,
-                      expanded: expanded,
-                      onSelected: _selectTab,
-                      onToggle: canExpand
-                          ? () {
-                              AppHaptics.selection();
-                              final theme = widget.controller.themeSettings;
-                              widget.controller.updateTheme(
-                                theme.copyWith(
-                                  sidebarExpanded: !theme.sidebarExpanded,
-                                ),
-                              );
-                            }
-                          : null,
-                    );
-                  },
+        if (useSidebar) {
+          return Surface(
+            color: SurfaceLevel.page.colorOf(context.colorScheme),
+            child: Row(
+              children: [
+                Surface(
+                  color: context.colorScheme.chromeSurface,
+                  shape: BorderDirectional(
+                    end: Divider.createBorderSide(context),
+                  ),
+                  child: MediaQuery.removePadding(
+                    context: context,
+                    removeLeft: !isLtr,
+                    removeRight: isLtr,
+                    child: Builder(
+                      builder: (context) {
+                        final expanded =
+                            canExpand &&
+                            widget.controller.themeSettings.sidebarExpanded;
+                        return NavigationSidebar(
+                          destinations: sidebarDestinations,
+                          selectedIndex: dockIndex,
+                          expanded: expanded,
+                          onSelected: selectDockTab,
+                          onToggle: canExpand
+                              ? () {
+                                  AppHaptics.selection();
+                                  final theme = widget.controller.themeSettings;
+                                  widget.controller.updateTheme(
+                                    theme.copyWith(
+                                      sidebarExpanded: !theme.sidebarExpanded,
+                                    ),
+                                  );
+                                }
+                              : null,
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                Expanded(child: pageStack),
+              ],
+            ),
+          );
+        }
+
+        return Surface(
+          color: SurfaceLevel.page.colorOf(context.colorScheme),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              pageStack,
+              Align(
+                alignment: Alignment.bottomCenter,
+                child: NavigationDock(
+                  destinations: dockDestinations,
+                  selectedIndex: dockIndex,
+                  onSelected: selectDockTab,
                 ),
               ),
-            ),
-            Expanded(child: pageStack),
-          ],
-        ),
-      );
-    }
-
-    return Surface(
-      color: SurfaceLevel.page.colorOf(context.colorScheme),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          pageStack,
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: NavigationDock(
-              destinations: _destinations,
-              selectedIndex: _selectedIndex,
-              onSelected: _selectTab,
-            ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 

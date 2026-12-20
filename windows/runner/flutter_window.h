@@ -34,6 +34,10 @@ class FlutterWindow : public Win32Window {
   // Native window appearance channel (title bar & background theme sync).
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       window_channel_;
+
+  // Native desktop file-drop channel (WM_DROPFILES -> Dart print queue).
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
+      drop_channel_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

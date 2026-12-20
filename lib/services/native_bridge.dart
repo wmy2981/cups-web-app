@@ -106,9 +106,14 @@ class NativeBridge {
   static const _shortcutEventChannel = EventChannel(
     'com.cupsweb.cups_web_app/shortcut_events',
   );
+  static const _dropChannel = MethodChannel(
+    'com.cupsweb.cups_web_app/drop',
+  );
 
   Stream<List<NativeFileInfo>>? _sharedFilesStream;
   Stream<String>? _shortcutStream;
+  StreamController<List<NativeFileInfo>>? _dropController;
+  bool _dropHandlerInstalled = false;
   List<String> _startupArguments = const [];
   (bool, int, int)? _lastWindowTheme;
 
@@ -148,6 +153,46 @@ class NativeBridge {
         .map((event) => event?.toString() ?? '')
         .where((s) => s.isNotEmpty)
         .handleError((_) {});
+  }
+
+  /// Desktop (Windows) files dropped onto the app window via WM_DROPFILES.
+  Stream<List<NativeFileInfo>> get desktopDropStream {
+    if (kIsWeb || !Platform.isWindows) return const Stream.empty();
+    _dropController ??= StreamController<List<NativeFileInfo>>.broadcast();
+    if (!_dropHandlerInstalled) {
+      _dropHandlerInstalled = true;
+      _dropChannel.setMethodCallHandler(_handleDropCall);
+    }
+    return _dropController!.stream;
+  }
+
+  Future<void> _handleDropCall(MethodCall call) async {
+    if (call.method != 'onDroppedFiles') return;
+    final raw = call.arguments;
+    if (raw is! List) return;
+    final files = <NativeFileInfo>[];
+    for (final item in raw) {
+      if (item is! String || item.isEmpty) continue;
+      final file = File(item);
+      try {
+        if (!await file.exists()) continue;
+        final stat = await file.stat();
+        files.add(
+          NativeFileInfo(
+            path: file.path,
+            filename: p.basename(file.path),
+            mimeType: _guessMimeType(file.path),
+            sizeBytes: stat.size,
+            source: 'drop',
+          ),
+        );
+      } catch (_) {
+        // Ignore files that vanished or cannot be stat'ed.
+      }
+    }
+    if (files.isNotEmpty) {
+      _dropController?.add(files);
+    }
   }
 
   Future<List<NativeFileInfo>> getInitialSharedFiles() async {

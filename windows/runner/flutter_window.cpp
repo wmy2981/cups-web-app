@@ -1,9 +1,11 @@
 #include "flutter_window.h"
 
 #include <flutter/standard_method_codec.h>
+#include <shellapi.h>
 
 #include <cstdint>
 #include <optional>
+#include <string>
 
 #include "flutter/generated_plugin_registrant.h"
 
@@ -29,6 +31,22 @@ bool ExtractRgbColorRef(const flutter::EncodableMap& args,
   const BYTE b = static_cast<BYTE>(rgb & 0xFF);
   *out = RGB(r, g, b);
   return true;
+}
+
+std::string WideToUtf8(const std::wstring& wide) {
+  if (wide.empty()) {
+    return std::string();
+  }
+  const int size = ::WideCharToMultiByte(
+      CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()), nullptr, 0,
+      nullptr, nullptr);
+  if (size <= 0) {
+    return std::string();
+  }
+  std::string out(static_cast<size_t>(size), '\0');
+  ::WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()),
+                        out.data(), size, nullptr, nullptr);
+  return out;
 }
 
 }  // namespace
@@ -87,6 +105,13 @@ bool FlutterWindow::OnCreate() {
         }
       });
 
+  drop_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(),
+          "com.cupsweb.cups_web_app/drop",
+          &flutter::StandardMethodCodec::GetInstance());
+  ::DragAcceptFiles(GetHandle(), TRUE);
+
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -102,6 +127,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  drop_channel_.reset();
   window_channel_.reset();
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
@@ -114,6 +140,35 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (message == WM_DROPFILES) {
+    HDROP drop = reinterpret_cast<HDROP>(wparam);
+    if (drop != nullptr) {
+      const UINT count = ::DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0);
+      flutter::EncodableList paths;
+      for (UINT i = 0; i < count; ++i) {
+        const UINT length = ::DragQueryFileW(drop, i, nullptr, 0);
+        if (length == 0) {
+          continue;
+        }
+        std::wstring buffer(static_cast<size_t>(length) + 1, L'\0');
+        const UINT copied =
+            ::DragQueryFileW(drop, i, buffer.data(), length + 1);
+        if (copied == 0) {
+          continue;
+        }
+        buffer.resize(copied);
+        paths.push_back(flutter::EncodableValue(WideToUtf8(buffer)));
+      }
+      ::DragFinish(drop);
+      if (drop_channel_ && !paths.empty()) {
+        drop_channel_->InvokeMethod(
+            "onDroppedFiles",
+            std::make_unique<flutter::EncodableValue>(paths));
+      }
+    }
+    return 0;
+  }
+
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =
