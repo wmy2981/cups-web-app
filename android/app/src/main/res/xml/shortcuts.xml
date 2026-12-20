@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="pick_files"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_pick_files"
+        android:shortcutLongLabel="@string/shortcut_pick_files">
+        <intent
+            android:action="com.cupsweb.cups_web_app.SHORTCUT"
+            android:targetPackage="com.cupsweb.cups_web_app"
+            android:targetClass="com.cupsweb.cups_web_app.MainActivity">
+            <extra android:name="shortcut_action" android:value="pick_files" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="camera"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_camera"
+        android:shortcutLongLabel="@string/shortcut_camera">
+        <intent
+            android:action="com.cupsweb.cups_web_app.SHORTCUT"
+            android:targetPackage="com.cupsweb.cups_web_app"
+            android:targetClass="com.cupsweb.cups_web_app.MainActivity">
+            <extra android:name="shortcut_action" android:value="camera" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="scan"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_scan"
+        android:shortcutLongLabel="@string/shortcut_scan">
+        <intent
+            android:action="com.cupsweb.cups_web_app.SHORTCUT"
+            android:targetPackage="com.cupsweb.cups_web_app"
+            android:targetClass="com.cupsweb.cups_web_app.MainActivity">
+            <extra android:name="shortcut_action" android:value="scan" />
+        </intent>
+    </shortcut>
+</shortcuts>

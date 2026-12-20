@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer wireless arc -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M41.5,31.5 C48.2,25.2 59.8,25.2 66.5,31.5"
+        android:strokeWidth="2.8"
+        android:strokeColor="#80FFFFFF"
+        android:strokeLineCap="round" />
+    <!-- Inner wireless arc -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M46.2,36.2 C50.5,32.2 57.5,32.2 61.8,36.2"
+        android:strokeWidth="2.8"
+        android:strokeColor="#CCFFFFFF"
+        android:strokeLineCap="round" />
+    <!-- Top paper feed tray -->
+    <path
+        android:fillColor="#E6FFFFFF"
+        android:pathData="M40,39 L68,39 C69.7,39 71,40.3 71,42 L71,47 L37,47 L37,42 C37,40.3 38.3,39 40,39 Z" />
+    <!-- Main printer chassis -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M34,45 L74,45 C77.3,45 80,47.7 80,51 L80,65 C80,68.3 77.3,71 74,71 L34,71 C30.7,71 28,68.3 28,65 L28,51 C28,47.7 30.7,45 34,45 Z" />
+    <!-- Status LED indicator -->
+    <path
+        android:fillColor="#FF0A84FF"
+        android:pathData="M70,51 A2.6,2.6 0 1,0 70,56.2 A2.6,2.6 0 1,0 70,51 Z" />
+    <!-- Output slot shadow -->
+    <path
+        android:fillColor="#260A2463"
+        android:pathData="M36,60 L72,60 C72.8,60 73.5,60.7 73.5,61.5 L73.5,63.5 L34.5,63.5 L34.5,61.5 C34.5,60.7 35.2,60 36,60 Z" />
+    <!-- Emerging printed document sheet -->
+    <path
+        android:fillColor="#FFDCEEFF"
+        android:pathData="M38,61 L70,61 L70,79 C70,81.2 68.2,83 66,83 L42,83 C39.8,83 38,81.2 38,79 Z" />
+    <!-- Crisp printed content lines -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M45,69.5 L63,69.5"
+        android:strokeWidth="2.8"
+        android:strokeColor="#FF0A66E0"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M45,75.8 L58,75.8"
+        android:strokeWidth="2.8"
+        android:strokeColor="#B30A66E0"
+        android:strokeLineCap="round" />
+</vector>

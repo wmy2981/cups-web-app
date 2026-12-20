@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="12%" y1="8%" x2="90%" y2="94%">
+      <stop offset="0%" stop-color="#0A84FF"/>
+      <stop offset="58%" stop-color="#0059D6"/>
+      <stop offset="100%" stop-color="#122C6F"/>
+    </linearGradient>
+  </defs>
+  <rect width="108" height="108" rx="24" fill="url(#bg)"/>
+  <circle cx="54" cy="54" r="40" fill="#FFFFFF" fill-opacity="0.10"/>
+  <path d="M41.5 31.5 C48.2 25.2 59.8 25.2 66.5 31.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.50" stroke-width="2.8" stroke-linecap="round"/>
+  <path d="M46.2 36.2 C50.5 32.2 57.5 32.2 61.8 36.2" fill="none" stroke="#FFFFFF" stroke-opacity="0.80" stroke-width="2.8" stroke-linecap="round"/>
+  <path d="M40 39 H68 A3 3 0 0 1 71 42 V47 H37 V42 A3 3 0 0 1 40 39 Z" fill="#FFFFFF" fill-opacity="0.90"/>
+  <rect x="28" y="45" width="52" height="26" rx="6" fill="#FFFFFF"/>
+  <circle cx="70" cy="53.6" r="2.6" fill="#0A84FF"/>
+  <path d="M36 60 H72 A1.5 1.5 0 0 1 73.5 61.5 V63.5 H34.5 V61.5 A1.5 1.5 0 0 1 36 60 Z" fill="#0A2463" fill-opacity="0.15"/>
+  <path d="M38 61 H70 V79 A4 4 0 0 1 66 83 H42 A4 4 0 0 1 38 79 Z" fill="#DCEEFF"/>
+  <line x1="45" y1="69.5" x2="63" y2="69.5" stroke="#0A66E0" stroke-width="2.8" stroke-linecap="round"/>
+  <line x1="45" y1="75.8" x2="58" y2="75.8" stroke="#0A66E0" stroke-opacity="0.70" stroke-width="2.8" stroke-linecap="round"/>
+</svg>

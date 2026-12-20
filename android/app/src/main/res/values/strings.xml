@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_pick_files">选择文件打印</string>
+    <string name="shortcut_camera">拍照添加打印</string>
+    <string name="shortcut_scan">远程扫描</string>
+</resources>
