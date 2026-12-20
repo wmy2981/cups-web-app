@@ -1,0 +1,1659 @@
+import 'dart:typed_data';
+
+class CupsApiException implements Exception {
+  const CupsApiException(
+    this.message, {
+    this.statusCode,
+    this.code,
+    this.jobId,
+  });
+
+  final String message;
+  final int? statusCode;
+  final String? code;
+  final String? jobId;
+
+  @override
+  String toString() => statusCode != null ? '[$statusCode] $message' : message;
+}
+
+class MissingFontsException extends CupsApiException {
+  const MissingFontsException(
+    super.message, {
+    required this.missingFonts,
+  }) : super(statusCode: 422, code: 'MISSING_FONTS');
+
+  final List<String> missingFonts;
+}
+
+class PublicSettings {
+  const PublicSettings({
+    this.customCss = '',
+    this.guestMode = false,
+    this.preprocessAvailable = false,
+  });
+
+  final String customCss;
+  final bool guestMode;
+  final bool preprocessAvailable;
+
+  factory PublicSettings.fromJson(Map<String, dynamic> json) => PublicSettings(
+    customCss: json['customCss'] as String? ?? '',
+    guestMode: json['guestMode'] as bool? ?? false,
+    preprocessAvailable: json['preprocessAvailable'] as bool? ?? false,
+  );
+}
+
+class UserProfile {
+  const UserProfile({
+    required this.id,
+    required this.username,
+    required this.role,
+  });
+
+  final int id;
+  final String username;
+  final String role;
+
+  bool get isAdmin => role == 'admin';
+
+  factory UserProfile.fromJson(Map<String, dynamic> json) => UserProfile(
+    id: (json['id'] as num?)?.toInt() ?? 0,
+    username: json['username'] as String? ?? '',
+    role: json['role'] as String? ?? 'user',
+  );
+}
+
+class ApiKeyEntry {
+  const ApiKeyEntry({
+    required this.id,
+    required this.name,
+    required this.prefix,
+    required this.createdAt,
+    this.lastUsedAt = '',
+    this.lastUsedIp = '',
+    this.expiresAt = '',
+  });
+
+  final int id;
+  final String name;
+  final String prefix;
+  final String createdAt;
+  final String lastUsedAt;
+  final String lastUsedIp;
+  final String expiresAt;
+
+  factory ApiKeyEntry.fromJson(Map<String, dynamic> json) => ApiKeyEntry(
+    id: (json['id'] as num?)?.toInt() ?? 0,
+    name: json['name'] as String? ?? '',
+    prefix: json['prefix'] as String? ?? '',
+    createdAt: json['createdAt'] as String? ?? '',
+    lastUsedAt: json['lastUsedAt'] as String? ?? '',
+    lastUsedIp: json['lastUsedIp'] as String? ?? '',
+    expiresAt: json['expiresAt'] as String? ?? '',
+  );
+}
+
+class Printer {
+  const Printer({
+    required this.name,
+    required this.uri,
+    this.info = '',
+    this.location = '',
+    this.makeAndModel = '',
+    this.shared,
+  });
+
+  final String name;
+  final String uri;
+  final String info;
+  final String location;
+  final String makeAndModel;
+  final bool? shared;
+
+  String get displayName => info.isNotEmpty ? '$name ($info)' : name;
+
+  factory Printer.fromJson(Map<String, dynamic> json) => Printer(
+    name: json['name'] as String? ?? '',
+    uri: json['uri'] as String? ?? '',
+    info: json['info'] as String? ?? '',
+    location: json['location'] as String? ?? '',
+    makeAndModel: json['makeAndModel'] as String? ?? '',
+    shared: json['shared'] as bool?,
+  );
+}
+
+class PrinterInfo {
+  const PrinterInfo({
+    required this.name,
+    required this.uri,
+    required this.state,
+    this.stateMessage = '',
+    this.stateReasons = const [],
+    this.queuedJobs = 0,
+    this.firmwareVersion = '',
+    this.uptimeSeconds = 0,
+    this.stateDurationSeconds = 0,
+    this.markerNames = const [],
+    this.markerTypes = const [],
+    this.markerLevels = const [],
+    this.markerColors = const [],
+    this.mediaReady = const [],
+    this.mediaSourceSupported = const [],
+    this.attributes = const {},
+  });
+
+  final String name;
+  final String uri;
+  final String state;
+  final String stateMessage;
+  final List<String> stateReasons;
+  final int queuedJobs;
+  final String firmwareVersion;
+  final int uptimeSeconds;
+  final int stateDurationSeconds;
+  final List<String> markerNames;
+  final List<String> markerTypes;
+  final List<int> markerLevels;
+  final List<String> markerColors;
+  final List<String> mediaReady;
+  final List<String> mediaSourceSupported;
+  final Map<String, String> attributes;
+
+  factory PrinterInfo.fromJson(Map<String, dynamic> json) => PrinterInfo(
+    name: json['name'] as String? ?? '',
+    uri: json['uri'] as String? ?? '',
+    state: json['state'] as String? ?? '',
+    stateMessage: json['stateMessage'] as String? ?? '',
+    stateReasons: _stringList(json['stateReasons']),
+    queuedJobs: (json['queuedJobs'] as num?)?.toInt() ?? 0,
+    firmwareVersion: json['firmwareVersion'] as String? ?? '',
+    uptimeSeconds: (json['uptimeSeconds'] as num?)?.toInt() ?? 0,
+    stateDurationSeconds: (json['stateDurationSeconds'] as num?)?.toInt() ?? 0,
+    markerNames: _stringList(json['markerNames']),
+    markerTypes: _stringList(json['markerTypes']),
+    markerLevels: (json['markerLevels'] as List<dynamic>? ?? const [])
+        .map((e) => (e as num?)?.toInt() ?? -1)
+        .toList(),
+    markerColors: _stringList(json['markerColors']),
+    mediaReady: _stringList(json['mediaReady']),
+    mediaSourceSupported: _stringList(json['mediaSourceSupported']),
+    attributes: (json['attributes'] as Map<String, dynamic>? ?? const {}).map(
+      (k, v) => MapEntry(k, v?.toString() ?? ''),
+    ),
+  );
+}
+
+class PrinterChoice {
+  const PrinterChoice({
+    required this.attribute,
+    required this.value,
+    required this.label,
+    this.widthMM,
+    this.heightMM,
+    this.borderless = false,
+    this.margins,
+  });
+
+  final String attribute;
+  final String value;
+  final String label;
+  final double? widthMM;
+  final double? heightMM;
+  final bool borderless;
+  final List<int>? margins;
+
+  Map<String, dynamic> toJson() => {
+    'attribute': attribute,
+    'value': value,
+    'label': label,
+    if (widthMM != null && widthMM! > 0) 'widthMM': widthMM,
+    if (heightMM != null && heightMM! > 0) 'heightMM': heightMM,
+    if (borderless) 'borderless': true,
+    if (margins != null && margins!.length == 4) 'margins': margins,
+  };
+
+  factory PrinterChoice.fromJson(Map<String, dynamic> json) => PrinterChoice(
+    attribute: json['attribute'] as String? ?? '',
+    value: json['value'] as String? ?? '',
+    label: json['label'] as String? ?? (json['value'] as String? ?? ''),
+    widthMM: (json['widthMM'] as num?)?.toDouble(),
+    heightMM: (json['heightMM'] as num?)?.toDouble(),
+    borderless: json['borderless'] as bool? ?? false,
+    margins: (json['margins'] as List<dynamic>?)
+        ?.map((e) => (e as num).toInt())
+        .toList(),
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is PrinterChoice &&
+      other.attribute == attribute &&
+      other.value == value;
+
+  @override
+  int get hashCode => Object.hash(attribute, value);
+}
+
+class DriverOptions {
+  const DriverOptions({this.pageSize, this.mediaType, this.quality});
+
+  final PrinterChoice? pageSize;
+  final PrinterChoice? mediaType;
+  final PrinterChoice? quality;
+
+  bool get isEmpty => pageSize == null && mediaType == null && quality == null;
+
+  DriverOptions copyWith({
+    PrinterChoice? pageSize,
+    bool clearPageSize = false,
+    PrinterChoice? mediaType,
+    bool clearMediaType = false,
+    PrinterChoice? quality,
+    bool clearQuality = false,
+  }) => DriverOptions(
+    pageSize: clearPageSize ? null : (pageSize ?? this.pageSize),
+    mediaType: clearMediaType ? null : (mediaType ?? this.mediaType),
+    quality: clearQuality ? null : (quality ?? this.quality),
+  );
+
+  Map<String, dynamic> toJson() => {
+    if (pageSize != null) 'pageSize': pageSize!.toJson(),
+    if (mediaType != null) 'mediaType': mediaType!.toJson(),
+    if (quality != null) 'quality': quality!.toJson(),
+  };
+
+  factory DriverOptions.fromJson(Map<String, dynamic>? json) {
+    if (json == null) return const DriverOptions();
+    return DriverOptions(
+      pageSize: json['pageSize'] is Map<String, dynamic>
+          ? PrinterChoice.fromJson(json['pageSize'] as Map<String, dynamic>)
+          : null,
+      mediaType: json['mediaType'] is Map<String, dynamic>
+          ? PrinterChoice.fromJson(json['mediaType'] as Map<String, dynamic>)
+          : null,
+      quality: json['quality'] is Map<String, dynamic>
+          ? PrinterChoice.fromJson(json['quality'] as Map<String, dynamic>)
+          : null,
+    );
+  }
+}
+
+class PrinterOptions {
+  const PrinterOptions({
+    this.paperSizes = const [],
+    this.mediaTypes = const [],
+    this.qualities = const [],
+    this.defaults = const DriverOptions(),
+    this.source = '',
+  });
+
+  final List<PrinterChoice> paperSizes;
+  final List<PrinterChoice> mediaTypes;
+  final List<PrinterChoice> qualities;
+  final DriverOptions defaults;
+  final String source;
+
+  factory PrinterOptions.fromJson(Map<String, dynamic> json) => PrinterOptions(
+    paperSizes: (json['paperSizes'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(PrinterChoice.fromJson)
+        .toList(),
+    mediaTypes: (json['mediaTypes'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(PrinterChoice.fromJson)
+        .toList(),
+    qualities: (json['qualities'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(PrinterChoice.fromJson)
+        .toList(),
+    defaults: DriverOptions.fromJson(json['defaults'] as Map<String, dynamic>?),
+    source: json['source'] as String? ?? '',
+  );
+}
+
+class PrintSettings {
+  const PrintSettings({
+    this.printerUri = '',
+    this.isColor = true,
+    this.sides = 'one-sided',
+    this.copies = 1,
+    this.orientation = 'auto',
+    this.paperSize = 'A4',
+    this.paperType = 'plain',
+    this.mediaSource = 'auto',
+    this.printScaling = 'auto',
+    this.scalePercent = 100,
+    this.pageRange = '',
+    this.pageSet = 'all',
+    this.mirror = false,
+    this.photoDateWatermark = false,
+    this.watermarkText = '',
+    this.numberUp = 1,
+    this.numberUpLayout = 'lrtb',
+    this.pageBorder = 'none',
+    this.invert = false,
+    this.compressImages = false,
+    this.imagesPerPage = 1,
+    this.allowFontFallback = false,
+    this.preprocess = false,
+    this.driverOptions = const DriverOptions(),
+    this.presetName = '',
+  });
+
+  final String printerUri;
+  final bool isColor;
+  final String sides;
+  final int copies;
+  final String orientation;
+  final String paperSize;
+  final String paperType;
+  final String mediaSource;
+  final String printScaling;
+  final int scalePercent;
+  final String pageRange;
+  final String pageSet;
+  final bool mirror;
+  final bool photoDateWatermark;
+  final String watermarkText;
+  final int numberUp;
+  final String numberUpLayout;
+  final String pageBorder;
+  final bool invert;
+  final bool compressImages;
+  final int imagesPerPage;
+  final bool allowFontFallback;
+  final bool preprocess;
+  final DriverOptions driverOptions;
+  final String presetName;
+
+  bool get isDuplex => sides != 'one-sided';
+
+  String get effectivePrintScaling =>
+      printScaling == 'custom' ? scalePercent.toString() : printScaling;
+
+  PrintSettings copyWith({
+    String? printerUri,
+    bool? isColor,
+    String? sides,
+    int? copies,
+    String? orientation,
+    String? paperSize,
+    String? paperType,
+    String? mediaSource,
+    String? printScaling,
+    int? scalePercent,
+    String? pageRange,
+    String? pageSet,
+    bool? mirror,
+    bool? photoDateWatermark,
+    String? watermarkText,
+    int? numberUp,
+    String? numberUpLayout,
+    String? pageBorder,
+    bool? invert,
+    bool? compressImages,
+    int? imagesPerPage,
+    bool? allowFontFallback,
+    bool? preprocess,
+    DriverOptions? driverOptions,
+    String? presetName,
+  }) => PrintSettings(
+    printerUri: printerUri ?? this.printerUri,
+    isColor: isColor ?? this.isColor,
+    sides: sides ?? this.sides,
+    copies: copies ?? this.copies,
+    orientation: orientation ?? this.orientation,
+    paperSize: paperSize ?? this.paperSize,
+    paperType: paperType ?? this.paperType,
+    mediaSource: mediaSource ?? this.mediaSource,
+    printScaling: printScaling ?? this.printScaling,
+    scalePercent: scalePercent ?? this.scalePercent,
+    pageRange: pageRange ?? this.pageRange,
+    pageSet: pageSet ?? this.pageSet,
+    mirror: mirror ?? this.mirror,
+    photoDateWatermark: photoDateWatermark ?? this.photoDateWatermark,
+    watermarkText: watermarkText ?? this.watermarkText,
+    numberUp: numberUp ?? this.numberUp,
+    numberUpLayout: numberUpLayout ?? this.numberUpLayout,
+    pageBorder: pageBorder ?? this.pageBorder,
+    invert: invert ?? this.invert,
+    compressImages: compressImages ?? this.compressImages,
+    imagesPerPage: imagesPerPage ?? this.imagesPerPage,
+    allowFontFallback: allowFontFallback ?? this.allowFontFallback,
+    preprocess: preprocess ?? this.preprocess,
+    driverOptions: driverOptions ?? this.driverOptions,
+    presetName: presetName ?? this.presetName,
+  );
+
+  /// Matches `cups-web` preset settings schema (`frontend/src/utils/print-settings.js`).
+  Map<String, dynamic> toPresetJson({bool includeWatermark = true}) => {
+    if (printerUri.isNotEmpty) 'printerUri': printerUri,
+    if (!driverOptions.isEmpty) 'driverOptions': driverOptions.toJson(),
+    'isColor': isColor,
+    'invert': invert,
+    'compressImages': compressImages,
+    'duplex': sides,
+    'orientation': orientation,
+    'copies': copies,
+    'paperSize': paperSize,
+    'paperType': paperType,
+    'mediaSource': mediaSource,
+    'printScaling': printScaling,
+    'scalePercent': scalePercent,
+    'pageSet': pageSet,
+    'mirror': mirror,
+    'photoDateWatermark': photoDateWatermark,
+    if (includeWatermark) 'watermarkText': watermarkText,
+    'numberUp': numberUp,
+    'numberUpLayout': numberUpLayout,
+    'pageBorder': pageBorder,
+    'allowFontFallback': allowFontFallback,
+  };
+
+  factory PrintSettings.fromPresetJson(
+    Map<String, dynamic> json, {
+    PrintSettings base = const PrintSettings(),
+  }) {
+    final rawScaling = json['printScaling'] as String? ?? base.printScaling;
+    var scaling = rawScaling;
+    var scalePct = (json['scalePercent'] as num?)?.toInt() ?? base.scalePercent;
+    final parsedInt = int.tryParse(rawScaling);
+    if (parsedInt != null && parsedInt >= 10 && parsedInt <= 400) {
+      scaling = 'custom';
+      scalePct = parsedInt;
+    }
+    return base.copyWith(
+      printerUri: (json['printerUri'] as String?)?.isNotEmpty == true
+          ? json['printerUri'] as String
+          : base.printerUri,
+      isColor: json['isColor'] as bool? ?? base.isColor,
+      sides:
+          (json['duplex'] as String?) ??
+          (json['sides'] as String?) ??
+          base.sides,
+      copies: (json['copies'] as num?)?.toInt() ?? base.copies,
+      orientation: json['orientation'] as String? ?? base.orientation,
+      paperSize: json['paperSize'] as String? ?? base.paperSize,
+      paperType: json['paperType'] as String? ?? base.paperType,
+      mediaSource: json['mediaSource'] as String? ?? base.mediaSource,
+      printScaling: scaling,
+      scalePercent: scalePct,
+      pageSet: json['pageSet'] as String? ?? base.pageSet,
+      mirror: json['mirror'] as bool? ?? base.mirror,
+      photoDateWatermark:
+          json['photoDateWatermark'] as bool? ?? base.photoDateWatermark,
+      watermarkText: json['watermarkText'] as String? ?? base.watermarkText,
+      numberUp: (json['numberUp'] as num?)?.toInt() ?? base.numberUp,
+      numberUpLayout: json['numberUpLayout'] as String? ?? base.numberUpLayout,
+      pageBorder: json['pageBorder'] as String? ?? base.pageBorder,
+      invert: json['invert'] as bool? ?? base.invert,
+      compressImages: json['compressImages'] as bool? ?? base.compressImages,
+      allowFontFallback:
+          json['allowFontFallback'] as bool? ?? base.allowFontFallback,
+      driverOptions: json['driverOptions'] is Map<String, dynamic>
+          ? DriverOptions.fromJson(
+              json['driverOptions'] as Map<String, dynamic>,
+            )
+          : base.driverOptions,
+    );
+  }
+}
+
+class PrintResult {
+  const PrintResult({
+    required this.ok,
+    this.jobId = '',
+    this.pages = 1,
+    this.sides = 'one-sided',
+    this.isDuplex = false,
+    this.isColor = false,
+    this.copies = 1,
+    this.preprocessStatus = '',
+  });
+
+  final bool ok;
+  final String jobId;
+  final int pages;
+  final String sides;
+  final bool isDuplex;
+  final bool isColor;
+  final int copies;
+  final String preprocessStatus;
+
+  factory PrintResult.fromJson(Map<String, dynamic> json) => PrintResult(
+    ok: json['ok'] as bool? ?? true,
+    jobId: json['jobId'] as String? ?? '',
+    pages: (json['pages'] as num?)?.toInt() ?? 1,
+    sides: json['sides'] as String? ?? 'one-sided',
+    isDuplex: json['isDuplex'] as bool? ?? false,
+    isColor: json['isColor'] as bool? ?? false,
+    copies: (json['copies'] as num?)?.toInt() ?? 1,
+    preprocessStatus: json['preprocessStatus'] as String? ?? '',
+  );
+}
+
+class EstimateResult {
+  const EstimateResult({required this.pages, required this.estimated});
+
+  final int pages;
+  final bool estimated;
+
+  factory EstimateResult.fromJson(Map<String, dynamic> json) => EstimateResult(
+    pages: (json['pages'] as num?)?.toInt() ?? 1,
+    estimated: json['estimated'] as bool? ?? false,
+  );
+}
+
+class PreviewPageResult {
+  const PreviewPageResult({
+    required this.pngBytes,
+    this.pageCount,
+    this.preprocessStatus = '',
+  });
+
+  final Uint8List pngBytes;
+  final int? pageCount;
+  final String preprocessStatus;
+}
+
+class PrintPreset {
+  const PrintPreset({
+    required this.id,
+    required this.name,
+    required this.settings,
+    this.createdAt = '',
+    this.updatedAt = '',
+  });
+
+  final int id;
+  final String name;
+  final Map<String, dynamic> settings;
+  final String createdAt;
+  final String updatedAt;
+
+  factory PrintPreset.fromJson(Map<String, dynamic> json) => PrintPreset(
+    id: (json['id'] as num?)?.toInt() ?? 0,
+    name: json['name'] as String? ?? '',
+    settings: json['settings'] is Map<String, dynamic>
+        ? Map<String, dynamic>.from(json['settings'] as Map<String, dynamic>)
+        : const {},
+    createdAt: json['createdAt'] as String? ?? '',
+    updatedAt: json['updatedAt'] as String? ?? '',
+  );
+}
+
+class PhotoSourceInfo {
+  const PhotoSourceInfo({required this.filename, this.rotation = 0});
+
+  final String filename;
+  final int rotation;
+
+  factory PhotoSourceInfo.fromJson(Map<String, dynamic> json) =>
+      PhotoSourceInfo(
+        filename: json['filename'] as String? ?? '',
+        rotation: (json['rotation'] as num?)?.toInt() ?? 0,
+      );
+}
+
+class PrintRecord {
+  const PrintRecord({
+    required this.id,
+    required this.userId,
+    required this.username,
+    required this.printerUri,
+    required this.filename,
+    required this.pages,
+    this.jobId = '',
+    required this.status,
+    this.sides = 'one-sided',
+    this.isDuplex = false,
+    this.isColor = false,
+    this.copies = 1,
+    this.orientation = 'auto',
+    this.paperSize = 'A4',
+    this.paperType = '',
+    this.mediaSource = '',
+    this.printScaling = '',
+    this.pageRange = '',
+    this.pageSet = '',
+    this.mirror = false,
+    this.photoDateWatermark = false,
+    this.watermarkText = '',
+    this.numberUp = 1,
+    this.numberUpLayout = '',
+    this.pageBorder = '',
+    this.createdAt = '',
+    this.photoSources = const [],
+    this.imagesPerPage = 1,
+    this.invert = false,
+    this.compressImages = false,
+    this.hasRenderedPdf = false,
+    this.driverOptions = const DriverOptions(),
+  });
+
+  final int id;
+  final int userId;
+  final String username;
+  final String printerUri;
+  final String filename;
+  final int pages;
+  final String jobId;
+  final String status;
+  final String sides;
+  final bool isDuplex;
+  final bool isColor;
+  final int copies;
+  final String orientation;
+  final String paperSize;
+  final String paperType;
+  final String mediaSource;
+  final String printScaling;
+  final String pageRange;
+  final String pageSet;
+  final bool mirror;
+  final bool photoDateWatermark;
+  final String watermarkText;
+  final int numberUp;
+  final String numberUpLayout;
+  final String pageBorder;
+  final String createdAt;
+  final List<PhotoSourceInfo> photoSources;
+  final int imagesPerPage;
+  final bool invert;
+  final bool compressImages;
+  final bool hasRenderedPdf;
+  final DriverOptions driverOptions;
+
+  factory PrintRecord.fromJson(Map<String, dynamic> json) => PrintRecord(
+    id: (json['id'] as num?)?.toInt() ?? 0,
+    userId: (json['userId'] as num?)?.toInt() ?? 0,
+    username: json['username'] as String? ?? '',
+    printerUri: json['printerUri'] as String? ?? '',
+    filename: json['filename'] as String? ?? '',
+    pages: (json['pages'] as num?)?.toInt() ?? 1,
+    jobId: json['jobId'] as String? ?? '',
+    status: json['status'] as String? ?? '',
+    sides: json['sides'] as String? ?? 'one-sided',
+    isDuplex: json['isDuplex'] as bool? ?? false,
+    isColor: json['isColor'] as bool? ?? false,
+    copies: (json['copies'] as num?)?.toInt() ?? 1,
+    orientation: json['orientation'] as String? ?? 'auto',
+    paperSize: json['paperSize'] as String? ?? 'A4',
+    paperType: json['paperType'] as String? ?? '',
+    mediaSource: json['mediaSource'] as String? ?? '',
+    printScaling: json['printScaling'] as String? ?? '',
+    pageRange: json['pageRange'] as String? ?? '',
+    pageSet: json['pageSet'] as String? ?? '',
+    mirror: json['mirror'] as bool? ?? false,
+    photoDateWatermark: json['photoDateWatermark'] as bool? ?? false,
+    watermarkText: json['watermarkText'] as String? ?? '',
+    numberUp: (json['numberUp'] as num?)?.toInt() ?? 1,
+    numberUpLayout: json['numberUpLayout'] as String? ?? '',
+    pageBorder: json['pageBorder'] as String? ?? '',
+    createdAt: json['createdAt'] as String? ?? '',
+    photoSources: (json['photoSources'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(PhotoSourceInfo.fromJson)
+        .toList(),
+    imagesPerPage: (json['imagesPerPage'] as num?)?.toInt() ?? 1,
+    invert: json['invert'] as bool? ?? false,
+    compressImages: json['compressImages'] as bool? ?? false,
+    hasRenderedPdf: json['hasRenderedPDF'] as bool? ?? false,
+    driverOptions: DriverOptions.fromJson(
+      json['driverOptions'] as Map<String, dynamic>?,
+    ),
+  );
+}
+
+class CupsJob {
+  const CupsJob({
+    required this.id,
+    required this.printerUri,
+    required this.printerName,
+    required this.name,
+    required this.user,
+    required this.state,
+    required this.stateText,
+    this.stateReasons = const [],
+    this.sizeKb = 0,
+    this.timeAtCreation = 0,
+    this.sheetsCompleted = 0,
+  });
+
+  final int id;
+  final String printerUri;
+  final String printerName;
+  final String name;
+  final String user;
+  final int state;
+  final String stateText;
+  final List<String> stateReasons;
+  final int sizeKb;
+  final int timeAtCreation;
+  final int sheetsCompleted;
+
+  factory CupsJob.fromJson(Map<String, dynamic> json) => CupsJob(
+    id: (json['id'] as num?)?.toInt() ?? 0,
+    printerUri: json['printerUri'] as String? ?? '',
+    printerName: json['printerName'] as String? ?? '',
+    name: json['name'] as String? ?? '',
+    user: json['user'] as String? ?? '',
+    state: (json['state'] as num?)?.toInt() ?? 0,
+    stateText: json['stateText'] as String? ?? '',
+    stateReasons: _stringList(json['stateReasons']),
+    sizeKb: (json['sizeKB'] as num?)?.toInt() ?? 0,
+    timeAtCreation: (json['timeAtCreation'] as num?)?.toInt() ?? 0,
+    sheetsCompleted: (json['sheetsCompleted'] as num?)?.toInt() ?? 0,
+  );
+}
+
+class ScheduledFile {
+  const ScheduledFile({required this.filename, required this.thumbnailUrl});
+
+  final String filename;
+  final String thumbnailUrl;
+
+  factory ScheduledFile.fromJson(Map<String, dynamic> json) => ScheduledFile(
+    filename: json['filename'] as String? ?? '',
+    thumbnailUrl: json['thumbnailUrl'] as String? ?? '',
+  );
+}
+
+class ScheduledPrint {
+  const ScheduledPrint({
+    required this.id,
+    required this.name,
+    required this.source,
+    required this.printerUri,
+    required this.filename,
+    this.username = '',
+    this.files = const [],
+    this.photosPerRun = 1,
+    this.nextFileIndex = 0,
+    this.submittedCount = 0,
+    this.loop = false,
+    this.startDate = '',
+    this.completed = false,
+    this.running = false,
+    this.sides = 'one-sided',
+    this.isDuplex = false,
+    this.isColor = true,
+    this.copies = 1,
+    this.orientation = 'auto',
+    this.paperSize = 'A4',
+    this.paperType = '',
+    this.mediaSource = '',
+    this.printScaling = '',
+    this.pageRange = '',
+    this.pageSet = '',
+    this.mirror = false,
+    this.photoDateWatermark = false,
+    this.watermarkText = '',
+    this.numberUp = 1,
+    this.numberUpLayout = '',
+    this.pageBorder = '',
+    this.scheduleType = 'daily',
+    this.scheduleTime = '08:00',
+    this.scheduleWeekday = 1,
+    this.scheduleDay = 1,
+    this.runAt = '',
+    this.nextRunAt = '',
+    this.lastRunAt = '',
+    this.lastStatus = '',
+    this.lastError = '',
+    this.enabled = true,
+    this.driverOptions = const DriverOptions(),
+  });
+
+  final int id;
+  final String name;
+  final String source;
+  final String printerUri;
+  final String filename;
+  final String username;
+  final List<ScheduledFile> files;
+  final int photosPerRun;
+  final int nextFileIndex;
+  final int submittedCount;
+  final bool loop;
+  final String startDate;
+  final bool completed;
+  final bool running;
+  final String sides;
+  final bool isDuplex;
+  final bool isColor;
+  final int copies;
+  final String orientation;
+  final String paperSize;
+  final String paperType;
+  final String mediaSource;
+  final String printScaling;
+  final String pageRange;
+  final String pageSet;
+  final bool mirror;
+  final bool photoDateWatermark;
+  final String watermarkText;
+  final int numberUp;
+  final String numberUpLayout;
+  final String pageBorder;
+  final String scheduleType;
+  final String scheduleTime;
+  final int scheduleWeekday;
+  final int scheduleDay;
+  final String runAt;
+  final String nextRunAt;
+  final String lastRunAt;
+  final String lastStatus;
+  final String lastError;
+  final bool enabled;
+  final DriverOptions driverOptions;
+
+  Map<String, dynamic> toUpdatePayload({bool? enabledOverride}) => {
+    'source': source,
+    'photosPerRun': photosPerRun,
+    'driverOptions': driverOptions.toJson(),
+    'loop': loop,
+    'startDate': startDate,
+    'name': name,
+    'printerUri': printerUri,
+    'enabled': enabledOverride ?? enabled,
+    'sides': sides,
+    'isDuplex': isDuplex,
+    'isColor': isColor,
+    'copies': copies,
+    'orientation': orientation,
+    'paperSize': paperSize,
+    'paperType': paperType,
+    'mediaSource': mediaSource,
+    'printScaling': printScaling,
+    'pageRange': pageRange,
+    'pageSet': pageSet,
+    'mirror': mirror,
+    'photoDateWatermark': photoDateWatermark,
+    'watermarkText': watermarkText,
+    'numberUp': numberUp,
+    'numberUpLayout': numberUpLayout,
+    'pageBorder': pageBorder,
+    'scheduleType': scheduleType,
+    'scheduleTime': scheduleTime,
+    'scheduleWeekday': scheduleWeekday,
+    'scheduleDay': scheduleDay,
+    'runAt': runAt,
+  };
+
+  factory ScheduledPrint.fromJson(Map<String, dynamic> json) => ScheduledPrint(
+    id: (json['id'] as num?)?.toInt() ?? 0,
+    name: json['name'] as String? ?? '',
+    source: json['source'] as String? ?? 'upload',
+    printerUri: json['printerUri'] as String? ?? '',
+    filename: json['filename'] as String? ?? '',
+    username: json['username'] as String? ?? '',
+    files: (json['files'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(ScheduledFile.fromJson)
+        .toList(),
+    photosPerRun: (json['photosPerRun'] as num?)?.toInt() ?? 1,
+    nextFileIndex: (json['nextFileIndex'] as num?)?.toInt() ?? 0,
+    submittedCount: (json['submittedCount'] as num?)?.toInt() ?? 0,
+    loop: json['loop'] as bool? ?? false,
+    startDate: json['startDate'] as String? ?? '',
+    completed: json['completed'] as bool? ?? false,
+    running: json['running'] as bool? ?? false,
+    sides: json['sides'] as String? ?? 'one-sided',
+    isDuplex: json['isDuplex'] as bool? ?? false,
+    isColor: json['isColor'] as bool? ?? true,
+    copies: (json['copies'] as num?)?.toInt() ?? 1,
+    orientation: json['orientation'] as String? ?? 'auto',
+    paperSize: json['paperSize'] as String? ?? 'A4',
+    paperType: json['paperType'] as String? ?? '',
+    mediaSource: json['mediaSource'] as String? ?? '',
+    printScaling: json['printScaling'] as String? ?? '',
+    pageRange: json['pageRange'] as String? ?? '',
+    pageSet: json['pageSet'] as String? ?? '',
+    mirror: json['mirror'] as bool? ?? false,
+    photoDateWatermark: json['photoDateWatermark'] as bool? ?? false,
+    watermarkText: json['watermarkText'] as String? ?? '',
+    numberUp: (json['numberUp'] as num?)?.toInt() ?? 1,
+    numberUpLayout: json['numberUpLayout'] as String? ?? '',
+    pageBorder: json['pageBorder'] as String? ?? '',
+    scheduleType: json['scheduleType'] as String? ?? 'daily',
+    scheduleTime: json['scheduleTime'] as String? ?? '08:00',
+    scheduleWeekday: (json['scheduleWeekday'] as num?)?.toInt() ?? 1,
+    scheduleDay: (json['scheduleDay'] as num?)?.toInt() ?? 1,
+    runAt: json['runAt'] as String? ?? '',
+    nextRunAt: json['nextRunAt'] as String? ?? '',
+    lastRunAt: json['lastRunAt'] as String? ?? '',
+    lastStatus: json['lastStatus'] as String? ?? '',
+    lastError: json['lastError'] as String? ?? '',
+    enabled: json['enabled'] as bool? ?? true,
+    driverOptions: DriverOptions.fromJson(
+      json['driverOptions'] as Map<String, dynamic>?,
+    ),
+  );
+}
+
+class BingWallpaper {
+  const BingWallpaper({
+    required this.title,
+    required this.date,
+    required this.copyright,
+    required this.imageUrl,
+  });
+
+  final String title;
+  final String date;
+  final String copyright;
+  final String imageUrl;
+
+  factory BingWallpaper.fromJson(Map<String, dynamic> json) => BingWallpaper(
+    title: json['title'] as String? ?? '',
+    date: json['date'] as String? ?? '',
+    copyright: json['copyright'] as String? ?? '',
+    imageUrl: json['imageUrl'] as String? ?? '',
+  );
+}
+
+class ScanDevice {
+  const ScanDevice({
+    required this.name,
+    this.vendor = '',
+    this.model = '',
+    this.kind = '',
+  });
+
+  final String name;
+  final String vendor;
+  final String model;
+  final String kind;
+
+  String get displayName {
+    final parts = [vendor, model].where((e) => e.isNotEmpty).join(' ');
+    return parts.isEmpty ? name : parts;
+  }
+
+  factory ScanDevice.fromJson(Map<String, dynamic> json) => ScanDevice(
+    name: json['name'] as String? ?? '',
+    vendor: json['vendor'] as String? ?? '',
+    model: json['model'] as String? ?? '',
+    kind: json['kind'] as String? ?? '',
+  );
+}
+
+class ScanOption {
+  const ScanOption({
+    required this.name,
+    required this.type,
+    this.title = '',
+    this.values = const [],
+    this.min = '',
+    this.max = '',
+    this.step = '',
+    this.unit = '',
+    this.defaultValue = '',
+  });
+
+  final String name;
+  final String type;
+  final String title;
+  final List<String> values;
+  final String min;
+  final String max;
+  final String step;
+  final String unit;
+  final String defaultValue;
+
+  factory ScanOption.fromJson(Map<String, dynamic> json) => ScanOption(
+    name: json['name'] as String? ?? '',
+    type: json['type'] as String? ?? '',
+    title: json['title'] as String? ?? '',
+    values: _stringList(json['values']),
+    min: json['min'] as String? ?? '',
+    max: json['max'] as String? ?? '',
+    step: json['step'] as String? ?? '',
+    unit: json['unit'] as String? ?? '',
+    defaultValue: json['default'] as String? ?? '',
+  );
+}
+
+class ScanProbeResult {
+  const ScanProbeResult({
+    required this.device,
+    required this.healthy,
+    this.detail = '',
+  });
+
+  final String device;
+  final bool healthy;
+  final String detail;
+
+  factory ScanProbeResult.fromJson(Map<String, dynamic> json) =>
+      ScanProbeResult(
+        device: json['device'] as String? ?? '',
+        healthy: json['healthy'] as bool? ?? false,
+        detail: json['detail'] as String? ?? '',
+      );
+}
+
+class ScanJobCreated {
+  const ScanJobCreated({
+    required this.jobId,
+    required this.recordId,
+    required this.filename,
+  });
+
+  final String jobId;
+  final int recordId;
+  final String filename;
+
+  factory ScanJobCreated.fromJson(Map<String, dynamic> json) => ScanJobCreated(
+    jobId: json['jobId'] as String? ?? '',
+    recordId: (json['recordId'] as num?)?.toInt() ?? 0,
+    filename: json['filename'] as String? ?? '',
+  );
+}
+
+class ScanJobStatus {
+  const ScanJobStatus({
+    required this.id,
+    required this.status,
+    this.recordId = 0,
+    this.device = '',
+    this.mode = '',
+    this.resolution = 150,
+    this.source = '',
+    this.format = 'png',
+    this.filename = '',
+    this.log = '',
+    this.error = '',
+    this.sizeBytes = 0,
+    this.startedAt = '',
+    this.finishedAt = '',
+  });
+
+  final String id;
+  final String status;
+  final int recordId;
+  final String device;
+  final String mode;
+  final int resolution;
+  final String source;
+  final String format;
+  final String filename;
+  final String log;
+  final String error;
+  final int sizeBytes;
+  final String startedAt;
+  final String finishedAt;
+
+  bool get isRunning => status == 'running';
+  bool get isSucceeded => status == 'succeeded';
+
+  factory ScanJobStatus.fromJson(Map<String, dynamic> json) => ScanJobStatus(
+    id: json['id'] as String? ?? '',
+    status: json['status'] as String? ?? '',
+    recordId: (json['recordId'] as num?)?.toInt() ?? 0,
+    device: json['device'] as String? ?? '',
+    mode: json['mode'] as String? ?? '',
+    resolution: (json['resolution'] as num?)?.toInt() ?? 150,
+    source: json['source'] as String? ?? '',
+    format: json['format'] as String? ?? 'png',
+    filename: json['filename'] as String? ?? '',
+    log: json['log'] as String? ?? '',
+    error: json['error'] as String? ?? '',
+    sizeBytes: (json['sizeBytes'] as num?)?.toInt() ?? 0,
+    startedAt: json['startedAt'] as String? ?? '',
+    finishedAt: json['finishedAt'] as String? ?? '',
+  );
+}
+
+class ScanRecord {
+  const ScanRecord({
+    required this.id,
+    required this.filename,
+    required this.status,
+    this.userId = 0,
+    this.username = '',
+    this.device = '',
+    this.mode = '',
+    this.resolution = 150,
+    this.source = '',
+    this.format = 'png',
+    this.sizeBytes = 0,
+    this.errMsg = '',
+    this.createdAt = '',
+    this.finishedAt = '',
+  });
+
+  final int id;
+  final String filename;
+  final String status;
+  final int userId;
+  final String username;
+  final String device;
+  final String mode;
+  final int resolution;
+  final String source;
+  final String format;
+  final int sizeBytes;
+  final String errMsg;
+  final String createdAt;
+  final String finishedAt;
+
+  factory ScanRecord.fromJson(Map<String, dynamic> json) => ScanRecord(
+    id: (json['id'] as num?)?.toInt() ?? 0,
+    filename: json['filename'] as String? ?? '',
+    status: json['status'] as String? ?? '',
+    userId: (json['userId'] as num?)?.toInt() ?? 0,
+    username: json['username'] as String? ?? '',
+    device: json['device'] as String? ?? '',
+    mode: json['mode'] as String? ?? '',
+    resolution: (json['resolution'] as num?)?.toInt() ?? 150,
+    source: json['source'] as String? ?? '',
+    format: json['format'] as String? ?? 'png',
+    sizeBytes: (json['sizeBytes'] as num?)?.toInt() ?? 0,
+    errMsg: json['errMsg'] as String? ?? '',
+    createdAt: json['createdAt'] as String? ?? '',
+    finishedAt: json['finishedAt'] as String? ?? '',
+  );
+}
+
+class AdminUser {
+  const AdminUser({
+    required this.id,
+    required this.username,
+    required this.role,
+    this.protected = false,
+    this.contactName = '',
+    this.phone = '',
+    this.email = '',
+    this.createdAt = '',
+    this.updatedAt = '',
+  });
+
+  final int id;
+  final String username;
+  final String role;
+  final bool protected;
+  final String contactName;
+  final String phone;
+  final String email;
+  final String createdAt;
+  final String updatedAt;
+
+  factory AdminUser.fromJson(Map<String, dynamic> json) => AdminUser(
+    id: (json['id'] as num?)?.toInt() ?? 0,
+    username: json['username'] as String? ?? '',
+    role: json['role'] as String? ?? 'user',
+    protected: json['protected'] as bool? ?? false,
+    contactName: json['contactName'] as String? ?? '',
+    phone: json['phone'] as String? ?? '',
+    email: json['email'] as String? ?? '',
+    createdAt: json['createdAt'] as String? ?? '',
+    updatedAt: json['updatedAt'] as String? ?? '',
+  );
+}
+
+class AdminSettings {
+  const AdminSettings({
+    this.retentionDays = 0,
+    this.saveHistory = true,
+    this.maxPagesPerJob = 0,
+    this.maxUploadBytes = 0,
+    this.customCss = '',
+    this.guestMode = false,
+    this.allowFontFallback = false,
+    this.uploadPreprocessCmd = '',
+    this.uploadPreprocessTimeoutSec = 60,
+  });
+
+  final int retentionDays;
+  final bool saveHistory;
+  final int maxPagesPerJob;
+  final int maxUploadBytes;
+  final String customCss;
+  final bool guestMode;
+  final bool allowFontFallback;
+  final String uploadPreprocessCmd;
+  final int uploadPreprocessTimeoutSec;
+
+  AdminSettings copyWith({
+    int? retentionDays,
+    bool? saveHistory,
+    int? maxPagesPerJob,
+    int? maxUploadBytes,
+    String? customCss,
+    bool? guestMode,
+    bool? allowFontFallback,
+    String? uploadPreprocessCmd,
+    int? uploadPreprocessTimeoutSec,
+  }) => AdminSettings(
+    retentionDays: retentionDays ?? this.retentionDays,
+    saveHistory: saveHistory ?? this.saveHistory,
+    maxPagesPerJob: maxPagesPerJob ?? this.maxPagesPerJob,
+    maxUploadBytes: maxUploadBytes ?? this.maxUploadBytes,
+    customCss: customCss ?? this.customCss,
+    guestMode: guestMode ?? this.guestMode,
+    allowFontFallback: allowFontFallback ?? this.allowFontFallback,
+    uploadPreprocessCmd: uploadPreprocessCmd ?? this.uploadPreprocessCmd,
+    uploadPreprocessTimeoutSec:
+        uploadPreprocessTimeoutSec ?? this.uploadPreprocessTimeoutSec,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'retentionDays': retentionDays,
+    'saveHistory': saveHistory,
+    'maxPagesPerJob': maxPagesPerJob,
+    'maxUploadBytes': maxUploadBytes,
+    'customCss': customCss,
+    'guestMode': guestMode,
+    'allowFontFallback': allowFontFallback,
+    'uploadPreprocessCmd': uploadPreprocessCmd,
+    'uploadPreprocessTimeoutSec': uploadPreprocessTimeoutSec,
+  };
+
+  factory AdminSettings.fromJson(Map<String, dynamic> json) => AdminSettings(
+    retentionDays: (json['retentionDays'] as num?)?.toInt() ?? 0,
+    saveHistory: json['saveHistory'] as bool? ?? true,
+    maxPagesPerJob: (json['maxPagesPerJob'] as num?)?.toInt() ?? 0,
+    maxUploadBytes: (json['maxUploadBytes'] as num?)?.toInt() ?? 0,
+    customCss: json['customCss'] as String? ?? '',
+    guestMode: json['guestMode'] as bool? ?? false,
+    allowFontFallback: json['allowFontFallback'] as bool? ?? false,
+    uploadPreprocessCmd: json['uploadPreprocessCmd'] as String? ?? '',
+    uploadPreprocessTimeoutSec:
+        (json['uploadPreprocessTimeoutSec'] as num?)?.toInt() ?? 60,
+  );
+}
+
+class VersionCheckResult {
+  const VersionCheckResult({
+    this.channel = '',
+    this.status = 'unknown',
+    this.targetVersion = '',
+    this.releaseUrl = '',
+  });
+
+  final String channel;
+  final String status;
+  final String targetVersion;
+  final String releaseUrl;
+
+  factory VersionCheckResult.fromJson(Map<String, dynamic> json) =>
+      VersionCheckResult(
+        channel: json['channel'] as String? ?? '',
+        status: json['status'] as String? ?? 'unknown',
+        targetVersion: json['targetVersion'] as String? ?? '',
+        releaseUrl: json['releaseUrl'] as String? ?? '',
+      );
+}
+
+class DriverStatus {
+  const DriverStatus({
+    required this.name,
+    required this.displayName,
+    this.description = '',
+    this.supported = false,
+    this.hasScript = false,
+    this.installed = false,
+    this.installedAt = '',
+    this.installedArch = '',
+  });
+
+  final String name;
+  final String displayName;
+  final String description;
+  final bool supported;
+  final bool hasScript;
+  final bool installed;
+  final String installedAt;
+  final String installedArch;
+
+  factory DriverStatus.fromJson(Map<String, dynamic> json) => DriverStatus(
+    name: json['name'] as String? ?? '',
+    displayName:
+        json['displayName'] as String? ?? (json['name'] as String? ?? ''),
+    description: json['description'] as String? ?? '',
+    supported: json['supported'] as bool? ?? false,
+    hasScript: json['hasScript'] as bool? ?? false,
+    installed: json['installed'] as bool? ?? false,
+    installedAt: json['installedAt'] as String? ?? '',
+    installedArch: json['installedArch'] as String? ?? '',
+  );
+}
+
+class HplipPluginStatus {
+  const HplipPluginStatus({
+    this.version = '',
+    this.supported = false,
+    this.installed = false,
+    this.saved = false,
+  });
+
+  final String version;
+  final bool supported;
+  final bool installed;
+  final bool saved;
+
+  factory HplipPluginStatus.fromJson(Map<String, dynamic> json) =>
+      HplipPluginStatus(
+        version: json['version'] as String? ?? '',
+        supported: json['supported'] as bool? ?? false,
+        installed: json['installed'] as bool? ?? false,
+        saved: json['saved'] as bool? ?? false,
+      );
+}
+
+class DriversOverview {
+  const DriversOverview({
+    this.currentArch = '',
+    this.bundledOnly = false,
+    this.drivers = const [],
+    this.hplipPlugin,
+    this.customDebNotice = '',
+  });
+
+  final String currentArch;
+  final bool bundledOnly;
+  final List<DriverStatus> drivers;
+  final HplipPluginStatus? hplipPlugin;
+  final String customDebNotice;
+
+  factory DriversOverview.fromJson(Map<String, dynamic> json) =>
+      DriversOverview(
+        currentArch: json['currentArch'] as String? ?? '',
+        bundledOnly: json['bundledOnly'] as bool? ?? false,
+        drivers: (json['drivers'] as List<dynamic>? ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(DriverStatus.fromJson)
+            .toList(),
+        hplipPlugin: json['hplipPlugin'] is Map<String, dynamic>
+            ? HplipPluginStatus.fromJson(
+                json['hplipPlugin'] as Map<String, dynamic>,
+              )
+            : null,
+        customDebNotice: json['customDebNotice'] as String? ?? '',
+      );
+}
+
+class PpdCandidate {
+  const PpdCandidate({
+    required this.ppd,
+    required this.makeAndModel,
+    this.source = '',
+    this.confidence = '',
+    this.score = 0,
+  });
+
+  final String ppd;
+  final String makeAndModel;
+  final String source;
+  final String confidence;
+  final int score;
+
+  factory PpdCandidate.fromJson(Map<String, dynamic> json) => PpdCandidate(
+    ppd: json['ppd'] as String? ?? '',
+    makeAndModel:
+        json['makeAndModel'] as String? ?? (json['ppd'] as String? ?? ''),
+    source: json['source'] as String? ?? '',
+    confidence: json['confidence'] as String? ?? '',
+    score: (json['score'] as num?)?.toInt() ?? 0,
+  );
+}
+
+class DetectedPrinter {
+  const DetectedPrinter({
+    required this.deviceUri,
+    this.manufacturer = '',
+    this.model = '',
+    this.deviceId = '',
+    this.scheme = '',
+    this.driverState = '',
+    this.existingQueue = '',
+    this.suggestedName = '',
+    this.topCandidate,
+    this.matchedDriverName = '',
+  });
+
+  final String deviceUri;
+  final String manufacturer;
+  final String model;
+  final String deviceId;
+  final String scheme;
+  final String driverState;
+  final String existingQueue;
+  final String suggestedName;
+  final PpdCandidate? topCandidate;
+  final String matchedDriverName;
+
+  String get displayName {
+    final name = [manufacturer, model].where((e) => e.isNotEmpty).join(' ');
+    return name.isEmpty ? deviceUri : name;
+  }
+
+  factory DetectedPrinter.fromJson(Map<String, dynamic> json) {
+    final match = json['driverMatch'];
+    return DetectedPrinter(
+      deviceUri: json['deviceUri'] as String? ?? '',
+      manufacturer: json['manufacturer'] as String? ?? '',
+      model: json['model'] as String? ?? '',
+      deviceId: json['deviceId'] as String? ?? '',
+      scheme: json['scheme'] as String? ?? '',
+      driverState: json['driverState'] as String? ?? '',
+      existingQueue: json['existingQueue'] as String? ?? '',
+      suggestedName: json['suggestedName'] as String? ?? '',
+      topCandidate: json['topCandidate'] is Map<String, dynamic>
+          ? PpdCandidate.fromJson(json['topCandidate'] as Map<String, dynamic>)
+          : null,
+      matchedDriverName: match is Map<String, dynamic>
+          ? (match['name'] as String? ?? '')
+          : '',
+    );
+  }
+}
+
+class DriverJobView {
+  const DriverJobView({
+    required this.id,
+    required this.kind,
+    required this.status,
+    this.name = '',
+    this.log = '',
+    this.error = '',
+    this.startedAt = '',
+    this.finishedAt = '',
+    this.result,
+  });
+
+  final String id;
+  final String kind;
+  final String status;
+  final String name;
+  final String log;
+  final String error;
+  final String startedAt;
+  final String finishedAt;
+  final Map<String, dynamic>? result;
+
+  bool get isRunning => status == 'running';
+  bool get isSucceeded => status == 'succeeded';
+
+  factory DriverJobView.fromJson(Map<String, dynamic> json) => DriverJobView(
+    id: json['id'] as String? ?? '',
+    kind: json['kind'] as String? ?? '',
+    status: json['status'] as String? ?? '',
+    name: json['name'] as String? ?? '',
+    log: json['log'] as String? ?? '',
+    error: json['error'] as String? ?? '',
+    startedAt: json['startedAt'] as String? ?? '',
+    finishedAt: json['finishedAt'] as String? ?? '',
+    result: json['result'] is Map<String, dynamic>
+        ? Map<String, dynamic>.from(json['result'] as Map<String, dynamic>)
+        : null,
+  );
+}
+
+class CustomFontItem {
+  const CustomFontItem({
+    required this.name,
+    required this.displayName,
+    this.family = '',
+    this.subfamily = '',
+    this.format = '',
+    this.sizeBytes = 0,
+    this.updatedAt = '',
+  });
+
+  final String name;
+  final String displayName;
+  final String family;
+  final String subfamily;
+  final String format;
+  final int sizeBytes;
+  final String updatedAt;
+
+  factory CustomFontItem.fromJson(Map<String, dynamic> json) => CustomFontItem(
+    name: json['name'] as String? ?? '',
+    displayName:
+        json['displayName'] as String? ?? (json['name'] as String? ?? ''),
+    family: json['family'] as String? ?? '',
+    subfamily: json['subfamily'] as String? ?? '',
+    format: json['format'] as String? ?? '',
+    sizeBytes: (json['sizeBytes'] as num?)?.toInt() ?? 0,
+    updatedAt: json['updatedAt'] as String? ?? '',
+  );
+}
+
+class FontListResponse {
+  const FontListResponse({
+    this.fontDir = '',
+    this.customFonts = const [],
+    this.totalSystemFamilies = 0,
+  });
+
+  final String fontDir;
+  final List<CustomFontItem> customFonts;
+  final int totalSystemFamilies;
+
+  factory FontListResponse.fromJson(Map<String, dynamic> json) =>
+      FontListResponse(
+        fontDir: json['fontDir'] as String? ?? '',
+        customFonts: (json['customFonts'] as List<dynamic>? ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(CustomFontItem.fromJson)
+            .toList(),
+        totalSystemFamilies:
+            (json['totalSystemFamilies'] as num?)?.toInt() ?? 0,
+      );
+}
+
+enum QueuedItemStatus { pending, printing, printed, failed }
+
+class QueuedFileItem {
+  const QueuedFileItem({
+    required this.id,
+    required this.path,
+    required this.filename,
+    this.mimeType = '',
+    this.sizeBytes = 0,
+    this.source = 'local',
+    required this.addedAt,
+    this.rotation = 0,
+    this.estimatedPages,
+    this.status = QueuedItemStatus.pending,
+    this.errorMessage = '',
+    this.jobId = '',
+  });
+
+  final String id;
+  final String path;
+  final String filename;
+  final String mimeType;
+  final int sizeBytes;
+  final String source;
+  final DateTime addedAt;
+  final int rotation;
+  final int? estimatedPages;
+  final QueuedItemStatus status;
+  final String errorMessage;
+  final String jobId;
+
+  String get extension {
+    final dot = filename.lastIndexOf('.');
+    return dot < 0 ? '' : filename.substring(dot + 1).toLowerCase();
+  }
+
+  bool get isImage =>
+      mimeType.startsWith('image/') ||
+      const {'jpg', 'jpeg', 'png', 'webp', 'bmp', 'gif', 'heic', 'heif'}
+          .contains(extension);
+
+  bool get isPdf => mimeType == 'application/pdf' || extension == 'pdf';
+
+  QueuedFileItem copyWith({
+    String? id,
+    String? path,
+    String? filename,
+    String? mimeType,
+    int? sizeBytes,
+    String? source,
+    DateTime? addedAt,
+    int? rotation,
+    int? estimatedPages,
+    QueuedItemStatus? status,
+    String? errorMessage,
+    String? jobId,
+  }) => QueuedFileItem(
+    id: id ?? this.id,
+    path: path ?? this.path,
+    filename: filename ?? this.filename,
+    mimeType: mimeType ?? this.mimeType,
+    sizeBytes: sizeBytes ?? this.sizeBytes,
+    source: source ?? this.source,
+    addedAt: addedAt ?? this.addedAt,
+    rotation: rotation ?? this.rotation,
+    estimatedPages: estimatedPages ?? this.estimatedPages,
+    status: status ?? this.status,
+    errorMessage: errorMessage ?? this.errorMessage,
+    jobId: jobId ?? this.jobId,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'path': path,
+    'filename': filename,
+    'mimeType': mimeType,
+    'sizeBytes': sizeBytes,
+    'source': source,
+    'addedAt': addedAt.toIso8601String(),
+    'rotation': rotation,
+    'estimatedPages': estimatedPages,
+    'status': status.name,
+    'errorMessage': errorMessage,
+    'jobId': jobId,
+  };
+
+  factory QueuedFileItem.fromJson(Map<String, dynamic> json) => QueuedFileItem(
+    id: json['id'] as String? ?? '',
+    path: json['path'] as String? ?? '',
+    filename: json['filename'] as String? ?? 'file',
+    mimeType: json['mimeType'] as String? ?? '',
+    sizeBytes: (json['sizeBytes'] as num?)?.toInt() ?? 0,
+    source: json['source'] as String? ?? 'local',
+    addedAt:
+        DateTime.tryParse(json['addedAt'] as String? ?? '') ?? DateTime.now(),
+    rotation: (json['rotation'] as num?)?.toInt() ?? 0,
+    estimatedPages: (json['estimatedPages'] as num?)?.toInt(),
+    status: QueuedItemStatus.values.firstWhere(
+      (e) => e.name == json['status'],
+      orElse: () => QueuedItemStatus.pending,
+    ),
+    errorMessage: json['errorMessage'] as String? ?? '',
+    jobId: json['jobId'] as String? ?? '',
+  );
+}
+
+List<String> _stringList(dynamic value) {
+  if (value is! List) return const [];
+  return value.map((e) => e?.toString() ?? '').where((e) => e.isNotEmpty).toList();
+}

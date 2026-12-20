@@ -72,14 +72,6 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
-  freezed_annotation:
-    dependency: transitive
-    description:
-      name: freezed_annotation
-      sha256: "7294967ff0a6d98638e7acb774aac3af2550777accd8149c90af5b014e6d44d8"
-      url: "https://pub.dev"
-    source: hosted
-    version: "3.1.0"
   http:
     dependency: "direct main"
     description:
@@ -104,14 +96,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.20.3"
-  json_annotation:
-    dependency: transitive
-    description:
-      name: json_annotation
-      sha256: "2a743920d81b7910627f68ee2c9ac1fc0bfee32b9fc3403587d7c6791ca12f80"
-      url: "https://pub.dev"
-    source: hosted
-    version: "4.12.0"
   leak_tracker:
     dependency: transitive
     description:
@@ -195,10 +179,11 @@ packages:
   prism_ui:
     dependency: "direct main"
     description:
-      name: prism_ui
-      sha256: "160540501b25d6c1d8e06d8f0e67d964f649fa5ee09ca55f31b6a988ee9a0b69"
-      url: "https://pub.dev"
-    source: hosted
+      path: "."
+      ref: HEAD
+      resolved-ref: "821e7a1edae81653379a2bf4d8b9660328db748b"
+      url: "https://github.com/chen08209/prism_ui.git"
+    source: git
     version: "0.1.3"
   sky_engine:
     dependency: transitive
