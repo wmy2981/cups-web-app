@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/icons/icons.dart';
 import 'package:prism_ui/prism_ui.dart';
@@ -21,6 +22,16 @@ String formatIsoShort(String iso) {
   if (dt == null) return iso;
   String pad(int n) => n.toString().padLeft(2, '0');
   return '${dt.year}-${pad(dt.month)}-${pad(dt.day)} ${pad(dt.hour)}:${pad(dt.minute)}';
+}
+
+/// Shows a floating Apple-style toast banner via PrismApp's root BannerHost.
+void showAppToast(
+  BuildContext context,
+  String message, {
+  BannerLevel level = BannerLevel.info,
+}) {
+  if (message.isEmpty) return;
+  BannerHost.maybeOf(context)?.show(message, level: level);
 }
 
 enum StatusTone { neutral, accent, success, warning, error }
@@ -56,7 +67,201 @@ class StatusPill extends StatelessWidget {
   }
 }
 
-class AppPageScaffold extends StatelessWidget {
+/// Bouncing scroll behavior without Android stretch glow so [PullRefresh] works
+/// smoothly on Android, iOS, and Windows alike.
+class AppScrollBehavior extends BaseScrollBehavior {
+  const AppScrollBehavior();
+
+  @override
+  Widget buildOverscrollIndicator(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) => child;
+}
+
+/// Consistent page/sheet scroll body that clears the floating app bar or sheet
+/// toolbar without title overlap, and enables bouncing pull-to-refresh when
+/// [onRefresh] is provided.
+class AppContentView extends StatelessWidget {
+  const AppContentView({
+    super.key,
+    required this.children,
+    this.bottom = 24,
+    this.refreshing = false,
+    this.onRefresh,
+    this.controller,
+  });
+
+  final List<Widget> children;
+  final double bottom;
+  final bool refreshing;
+  final VoidCallback? onRefresh;
+  final ScrollController? controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final compact = context.isInCompactSheet;
+    final top = context.contentTopPadding + (compact ? 6.0 : 12.0);
+    final padding = context.listInsets.page(
+      top: top,
+      bottom: bottom + context.bottomInset,
+    );
+    final list = ListView(
+      controller: controller,
+      physics: onRefresh != null
+          ? const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics())
+          : const BouncingScrollPhysics(),
+      padding: padding,
+      children: children,
+    );
+
+    if (onRefresh == null) {
+      return ScrollConfiguration(
+        behavior: const AppScrollBehavior(),
+        child: list,
+      );
+    }
+
+    return ScrollConfiguration(
+      behavior: const AppScrollBehavior(),
+      child: PullRefresh(
+        refreshing: refreshing,
+        onRefresh: onRefresh!,
+        semanticLabel: '刷新',
+        child: list,
+      ),
+    );
+  }
+}
+
+/// Seamless iOS-style inline input row designed for [generateSection], sharing
+/// exact grouped corners, surface color, and hairline dividers with adjacent
+/// [DecorationListItem] rows.
+class AppInputListItem extends StatefulWidget {
+  const AppInputListItem({
+    super.key,
+    required this.controller,
+    this.label,
+    this.hintText,
+    this.keyboardType,
+    this.obscureText = false,
+    this.maxLines = 1,
+    this.textAlign = TextAlign.start,
+    this.textInputAction,
+    this.onSubmitted,
+    this.inputFormatters,
+    this.autofocus = false,
+  });
+
+  final TextEditingController controller;
+  final String? label;
+  final String? hintText;
+  final TextInputType? keyboardType;
+  final bool obscureText;
+  final int maxLines;
+  final TextAlign textAlign;
+  final TextInputAction? textInputAction;
+  final ValueChanged<String>? onSubmitted;
+  final List<TextInputFormatter>? inputFormatters;
+  final bool autofocus;
+
+  @override
+  State<AppInputListItem> createState() => _AppInputListItemState();
+}
+
+class _AppInputListItemState extends State<AppInputListItem> {
+  final FocusNode _focusNode = FocusNode();
+  late bool _obscured = widget.obscureText;
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = context.colorScheme;
+    final multiline = widget.maxLines > 1 && !_obscured;
+    final field = TextField(
+      controller: widget.controller,
+      focusNode: _focusNode,
+      autofocus: widget.autofocus,
+      obscureText: _obscured,
+      keyboardType: widget.obscureText
+          ? TextInputType.visiblePassword
+          : widget.keyboardType,
+      autocorrect: !widget.obscureText &&
+          widget.keyboardType != TextInputType.url,
+      enableIMEPersonalizedLearning: !widget.obscureText,
+      maxLines: _obscured ? 1 : widget.maxLines,
+      minLines: 1,
+      textAlign: widget.textAlign,
+      textInputAction: widget.textInputAction,
+      onSubmitted: widget.onSubmitted,
+      inputFormatters: widget.inputFormatters,
+      style: context.listTitleStyle,
+      decoration: InputDecoration.collapsed(
+        hintText: widget.hintText,
+      ),
+    );
+
+    final Widget titleWidget;
+    if (widget.label == null) {
+      titleWidget = field;
+    } else if (multiline) {
+      titleWidget = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 8,
+        children: [
+          Text(widget.label!, style: context.listTitleStyle),
+          field,
+        ],
+      );
+    } else {
+      titleWidget = Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        spacing: 12,
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 72, maxWidth: 116),
+            child: Text(
+              widget.label!,
+              style: context.listTitleStyle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          Expanded(child: field),
+        ],
+      );
+    }
+
+    return DecorationListItem(
+      alignment: multiline ? ListRowAlignment.top : ListRowAlignment.center,
+      minVerticalPadding: multiline ? 14 : null,
+      onPressed: _focusNode.requestFocus,
+      title: titleWidget,
+      trailing: widget.obscureText
+          ? IconButton(
+              tooltip: _obscured ? '显示' : '隐藏',
+              icon: GlyphIcon(
+                _obscured ? Glyphs.eye : Glyphs.eyeOff,
+                size: 20,
+                color: cs.onSurfaceVariant,
+              ),
+              onPressed: () {
+                AppHaptics.selection();
+                setState(() => _obscured = !_obscured);
+              },
+            )
+          : null,
+    );
+  }
+}
+
+class AppPageScaffold extends StatefulWidget {
   const AppPageScaffold({
     super.key,
     required this.title,
@@ -78,31 +283,63 @@ class AppPageScaffold extends StatelessWidget {
   final double footInset;
   final Widget? Function(BuildContext context)? headerBuilder;
 
+  @override
+  State<AppPageScaffold> createState() => _AppPageScaffoldState();
+}
+
+class _AppPageScaffoldState extends State<AppPageScaffold> {
   static final _staticListenable = Listenable.merge(const []);
+  late final ValueNotifier<bool> _loadingNotifier = ValueNotifier<bool>(
+    widget.loading,
+  );
+
+  @override
+  void didUpdateWidget(covariant AppPageScaffold oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.loading != widget.loading) {
+      _loadingNotifier.value = widget.loading;
+    }
+  }
+
+  @override
+  void dispose() {
+    _loadingNotifier.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final compact = context.isInCompactSheet;
+    final titleStyle = compact
+        ? AppTextStyle.title3
+              .of(context, emphasized: true)
+              .copyWith(color: context.colorScheme.onSurface)
+        : AppTextStyle.pageTitle
+              .of(context, emphasized: true)
+              .copyWith(color: context.colorScheme.onSurface);
+    final spacedActions = widget.actions.isEmpty
+        ? const <Widget>[]
+        : genActions(widget.actions, edge: AppBarActionEdge.icon);
+
     return PrismScaffold(
       bar: ScaffoldBar(
         isCompact: compact,
         listenable: _staticListenable,
-        loading: ValueNotifier<bool>(loading),
+        loading: _loadingNotifier,
         builder: (context) => AppBar(
-          leading: leading,
-          title: Text(
-            title,
-            style: AppTextStyle.pageTitle
-                .of(context, emphasized: true)
-                .copyWith(color: context.colorScheme.onSurface),
-          ),
-          actions: actions,
+          toolbarHeight: compact ? sheetToolbarHeight : pageToolbarHeight,
+          titleSpacing: compact
+              ? appBarActionInset(context, true)
+              : ListInsets.of(context).margin,
+          leading: widget.leading,
+          title: Text(widget.title, style: titleStyle),
+          actions: spacedActions,
         ),
       ),
-      headerBuilder: headerBuilder,
-      foot: foot,
-      footInset: footInset,
-      body: body,
+      headerBuilder: widget.headerBuilder,
+      foot: widget.foot,
+      footInset: widget.footInset,
+      body: widget.body,
     );
   }
 }
@@ -210,7 +447,7 @@ Future<T?> showOptionPickerSheet<T>({
           tooltip: '关闭',
         ),
       ],
-      body: SectionsView(
+      body: AppContentView(
         children: [
           generateSection(
             atTop: true,
@@ -218,7 +455,9 @@ Future<T?> showOptionPickerSheet<T>({
               for (final opt in options)
                 DecorationListItem(
                   title: Text(opt.label),
-                  subtitle: opt.subtitle != null ? Text(opt.subtitle!) : null,
+                  subtitle: opt.subtitle != null && opt.subtitle!.isNotEmpty
+                      ? Text(opt.subtitle!)
+                      : null,
                   isSelected: opt.value == selected,
                   trailing: opt.value == selected
                       ? GlyphIcon(
@@ -248,7 +487,7 @@ Future<bool> showMissingFontsDialog({
   final result = await showFloatingDialog<bool>(
     context: context,
     child: AlertDialog(
-      title: '文档缺少系统字体',
+      title: '缺少字体',
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
@@ -259,15 +498,15 @@ Future<bool> showMissingFontsDialog({
             AppHaptics.medium();
             Navigator.of(context).pop(true);
           },
-          child: const Text('使用回退字体继续'),
+          child: const Text('继续打印'),
         ),
       ],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
-        spacing: 8,
+        spacing: 6,
         children: [
-          const Text('服务端未安装以下字体，直接打印可能导致排版差异：'),
+          const Text('以下字体未安装，将使用替代字体打印：'),
           for (final font in missingFonts)
             Text(
               '• $font',
@@ -282,8 +521,7 @@ Future<bool> showMissingFontsDialog({
   return result == true;
 }
 
-/// Previews either raw image bytes directly or PDF bytes page-by-page using
-/// the server's `POST /api/preview-page` endpoint, with native Save / Share / Open / Queue actions.
+/// Previews raw images directly or PDFs page-by-page with Save / Share / Open / Queue actions.
 Future<void> showFilePreviewSheet({
   required BuildContext context,
   required String filename,
@@ -385,7 +623,6 @@ class _FilePreviewSheetState extends State<_FilePreviewSheet> {
   @override
   Widget build(BuildContext context) {
     final cs = context.colorScheme;
-    final banner = BannerHost.maybeOf(context);
     return AppPageScaffold(
       title: widget.filename,
       loading: _loadingPage,
@@ -396,17 +633,17 @@ class _FilePreviewSheetState extends State<_FilePreviewSheet> {
           onPressed: () => Navigator.of(context).pop(),
         ),
       ],
-      body: SectionsView(
+      body: AppContentView(
         children: [
           Padding(
-            padding: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.only(bottom: 14),
             child: Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
                 TonalButton(
                   glyph: AppGlyphs.download,
-                  label: '保存到下载',
+                  label: '保存',
                   onPressed: () async {
                     AppHaptics.medium();
                     final saved = await NativeBridge.instance
@@ -415,8 +652,10 @@ class _FilePreviewSheetState extends State<_FilePreviewSheet> {
                           bytes: widget.bytes,
                           mimeType: widget.mimeType,
                         );
-                    banner?.show(
-                      saved != null ? '已保存：$saved' : '保存失败',
+                    if (!context.mounted) return;
+                    showAppToast(
+                      context,
+                      saved != null ? '已保存' : '保存失败',
                       level: saved != null
                           ? BannerLevel.success
                           : BannerLevel.error,
@@ -436,8 +675,8 @@ class _FilePreviewSheetState extends State<_FilePreviewSheet> {
                   },
                 ),
                 TonalButton(
-                  glyph: AppGlyphs.document,
-                  label: '外部打开',
+                  glyph: AppGlyphs.externalLink,
+                  label: '打开',
                   onPressed: () async {
                     AppHaptics.selection();
                     await NativeBridge.instance.openFile(
@@ -450,7 +689,7 @@ class _FilePreviewSheetState extends State<_FilePreviewSheet> {
                 if (widget.onAddToQueue != null)
                   FilledButton.icon(
                     icon: const GlyphIcon(AppGlyphs.printer, size: 18),
-                    label: const Text('加入打印队列'),
+                    label: const Text('加入队列'),
                     onPressed: () async {
                       await widget.onAddToQueue!();
                       if (context.mounted) Navigator.of(context).pop();
@@ -473,7 +712,7 @@ class _FilePreviewSheetState extends State<_FilePreviewSheet> {
                 isError: true,
                 inert: true,
                 padding: const EdgeInsets.all(16),
-                child: Text('PDF 渲染失败：$_error'),
+                child: Text('预览失败：$_error'),
               )
             else if (_renderedPage != null)
               ClipRSuperellipse(
@@ -488,7 +727,7 @@ class _FilePreviewSheetState extends State<_FilePreviewSheet> {
                 padding: EdgeInsets.all(32),
                 child: Center(child: ActivityIndicator()),
               ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               spacing: 12,
@@ -503,7 +742,7 @@ class _FilePreviewSheetState extends State<_FilePreviewSheet> {
                       : null,
                 ),
                 Text(
-                  _totalPages != null ? '第 $_page / $_totalPages 页' : '第 $_page 页',
+                  _totalPages != null ? '$_page / $_totalPages' : '第 $_page 页',
                   style: AppTextStyle.subheadline.of(context, emphasized: true),
                 ),
                 TonalButton(
@@ -525,19 +764,15 @@ class _FilePreviewSheetState extends State<_FilePreviewSheet> {
               padding: const EdgeInsets.all(20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 8,
+                spacing: 6,
                 children: [
                   Text(
                     widget.filename,
                     style: AppTextStyle.headline.of(context),
                   ),
                   Text(
-                    '大小：${formatBytes(widget.bytes.length)} · 类型：${widget.mimeType}',
+                    formatBytes(widget.bytes.length),
                     style: context.listSubtitleStyle,
-                  ),
-                  Text(
-                    '此格式不支持直接图片预览，可使用上方「外部打开」或「保存到下载」。',
-                    style: context.listCaptionStyle,
                   ),
                 ],
               ),

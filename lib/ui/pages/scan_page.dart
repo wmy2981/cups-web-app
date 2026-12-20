@@ -72,7 +72,9 @@ class _ScanPageState extends State<ScanPage> {
     if (client == null || device.isEmpty) return;
     try {
       final results = await Future.wait<dynamic>([
-        client.probeScanDevice(device).then<ScanProbeResult?>((v) => v, onError: (_) => null),
+        client
+            .probeScanDevice(device)
+            .then<ScanProbeResult?>((v) => v, onError: (_) => null),
         client.getScanOptions(device).catchError((_) => <String, ScanOption>{}),
       ]);
       if (!mounted) return;
@@ -81,7 +83,11 @@ class _ScanPageState extends State<ScanPage> {
         _options = results[1] as Map<String, ScanOption>;
         final modeOpt = _options['mode'];
         if (modeOpt != null && modeOpt.defaultValue.isNotEmpty) {
-          if (const {'Color', 'Gray', 'Lineart'}.contains(modeOpt.defaultValue)) {
+          if (const {
+            'Color',
+            'Gray',
+            'Lineart',
+          }.contains(modeOpt.defaultValue)) {
             _mode = modeOpt.defaultValue;
           }
         }
@@ -98,9 +104,8 @@ class _ScanPageState extends State<ScanPage> {
 
   Future<void> _startScan() async {
     final client = c.api;
-    final banner = BannerHost.maybeOf(context);
     if (client == null || _selectedDevice.isEmpty) {
-      banner?.show('请先选择扫描设备', level: BannerLevel.warning);
+      showAppToast(context, '请先选择扫描仪', level: BannerLevel.warning);
       return;
     }
     AppHaptics.medium();
@@ -131,7 +136,7 @@ class _ScanPageState extends State<ScanPage> {
     } catch (e) {
       AppHaptics.error();
       await NativeBridge.instance.setKeepScreenOn(false);
-      banner?.show('发起扫描失败：$e', level: BannerLevel.error);
+      if (mounted) showAppToast(context, '扫描失败：$e', level: BannerLevel.error);
     } finally {
       client.close();
       if (mounted) setState(() => _busy = false);
@@ -157,7 +162,8 @@ class _ScanPageState extends State<ScanPage> {
           if (status.isSucceeded) {
             AppHaptics.success();
             if (mounted) {
-              BannerHost.maybeOf(context)?.show(
+              showAppToast(
+                context,
                 '扫描完成：${status.filename}',
                 level: BannerLevel.success,
               );
@@ -169,8 +175,9 @@ class _ScanPageState extends State<ScanPage> {
           } else {
             AppHaptics.error();
             if (mounted) {
-              BannerHost.maybeOf(context)?.show(
-                '扫描结束（${status.status}）${status.error.isNotEmpty ? "：${status.error}" : ""}',
+              showAppToast(
+                context,
+                status.error.isNotEmpty ? status.error : '扫描已停止',
                 level: BannerLevel.warning,
               );
             }
@@ -193,9 +200,7 @@ class _ScanPageState extends State<ScanPage> {
       await client.cancelScanJob(job.id);
       AppHaptics.medium();
     } catch (e) {
-      if (mounted) {
-        BannerHost.maybeOf(context)?.show('取消失败：$e', level: BannerLevel.error);
-      }
+      if (mounted) showAppToast(context, '取消失败：$e', level: BannerLevel.error);
     } finally {
       client.close();
     }
@@ -203,7 +208,6 @@ class _ScanPageState extends State<ScanPage> {
 
   Future<void> _openScanRecord(ScanRecord rec) async {
     final client = c.api;
-    final banner = BannerHost.maybeOf(context);
     if (client == null) return;
     setState(() => _busy = true);
     try {
@@ -228,7 +232,7 @@ class _ScanPageState extends State<ScanPage> {
         },
       );
     } catch (e) {
-      banner?.show('获取扫描件失败：$e', level: BannerLevel.error);
+      if (mounted) showAppToast(context, '加载失败：$e', level: BannerLevel.error);
     } finally {
       client.close();
       if (mounted) setState(() => _busy = false);
@@ -238,7 +242,7 @@ class _ScanPageState extends State<ScanPage> {
   Future<void> _deleteScanRecord(ScanRecord rec) async {
     final ok = await showConfirmDialog(
       context: context,
-      title: '删除扫描记录',
+      title: '删除记录',
       message: '确定删除「${rec.filename}」吗？',
       confirmLabel: '删除',
       destructive: true,
@@ -251,13 +255,18 @@ class _ScanPageState extends State<ScanPage> {
       AppHaptics.success();
       await c.refreshScanRecords();
     } catch (e) {
-      if (mounted) {
-        BannerHost.maybeOf(context)?.show('删除失败：$e', level: BannerLevel.error);
-      }
+      if (mounted) showAppToast(context, '删除失败：$e', level: BannerLevel.error);
     } finally {
       client.close();
     }
   }
+
+  String _modeLabel(String mode) => switch (mode) {
+    'Color' => '彩色',
+    'Gray' => '灰度',
+    'Lineart' => '黑白',
+    _ => mode,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -280,7 +289,7 @@ class _ScanPageState extends State<ScanPage> {
           loading: _busy || (_activeJob?.isRunning ?? false),
           actions: [
             IconButton(
-              tooltip: '重新探测扫描仪',
+              tooltip: '刷新',
               icon: const GlyphIcon(AppGlyphs.refresh),
               onPressed: () {
                 AppHaptics.light();
@@ -288,242 +297,244 @@ class _ScanPageState extends State<ScanPage> {
               },
             ),
           ],
-          body: PullRefresh(
+          body: AppContentView(
             refreshing: _busy,
-            onRefresh: () => _loadAll(forceDevices: true),
-            child: SectionsView(
-              children: [
-                generateSection(
-                  atTop: true,
-                  title: '扫描仪设备',
-                  items: [
-                    DecorationListItem(
-                      leading: const GlyphBadge(
-                        glyph: AppGlyphs.scan,
-                        tone: GlyphTone.connection,
-                      ),
-                      title: Text(
-                        selectedDev?.displayName ??
-                            (c.scanDevices.isEmpty ? '未发现扫描仪' : '选择扫描仪'),
-                      ),
-                      subtitle: Text(
-                        _probe != null
-                            ? (_probe!.healthy
-                                  ? '设备健康就绪'
-                                  : '设备探测异常：${_probe!.detail}')
-                            : (selectedDev?.name ?? '下拉或点击右上角刷新 SANE 设备'),
-                      ),
-                      trailing: _probe != null
-                          ? StatusPill(
-                              label: _probe!.healthy ? '可用' : '异常',
-                              tone: _probe!.healthy
-                                  ? StatusTone.success
-                                  : StatusTone.error,
-                            )
-                          : const GlyphIcon(Glyphs.chevronForward),
-                      onPressed: c.scanDevices.isEmpty
-                          ? () => _loadAll(forceDevices: true)
-                          : () async {
-                              final picked = await showOptionPickerSheet<String>(
-                                context: context,
-                                title: '选择扫描仪',
-                                selected: _selectedDevice,
-                                options: [
-                                  for (final d in c.scanDevices)
-                                    (
-                                      value: d.name,
-                                      label: d.displayName,
-                                      subtitle: d.name,
-                                    ),
-                                ],
-                              );
-                              if (picked != null) {
-                                setState(() {
-                                  _selectedDevice = picked;
-                                  _probe = null;
-                                });
-                                await _loadDeviceCapabilities(picked);
-                              }
-                            },
+            onRefresh: () {
+              AppHaptics.light();
+              _loadAll(forceDevices: true);
+            },
+            children: [
+              generateSection(
+                atTop: true,
+                title: '设备',
+                items: [
+                  DecorationListItem(
+                    leading: const GlyphBadge(
+                      glyph: AppGlyphs.scan,
+                      tone: GlyphTone.connection,
                     ),
-                  ],
-                ),
-                generateSection(
-                  title: '扫描参数',
-                  items: [
-                    DecorationListItem(
-                      title: const Text('色彩模式'),
-                      trailing: Text(_mode, style: context.listValueStyle),
-                      onPressed: () async {
-                        final v = await showOptionPickerSheet<String>(
-                          context: context,
-                          title: '色彩模式',
-                          selected: _mode,
-                          options: const [
-                            (value: 'Color', label: '彩色 (Color)', subtitle: null),
-                            (value: 'Gray', label: '灰度 (Gray)', subtitle: null),
-                            (value: 'Lineart', label: '黑白文档 (Lineart)', subtitle: null),
-                          ],
-                        );
-                        if (v != null) setState(() => _mode = v);
-                      },
+                    title: Text(
+                      selectedDev?.displayName ??
+                          (c.scanDevices.isEmpty ? '未发现扫描仪' : '选择扫描仪'),
                     ),
-                    DecorationListItem(
-                      title: const Text('分辨率 (DPI)'),
-                      trailing: Text('$_resolution DPI', style: context.listValueStyle),
-                      onPressed: () async {
-                        final v = await showOptionPickerSheet<String>(
-                          context: context,
-                          title: '选择分辨率',
-                          selected: _resolution,
-                          options: [
-                            for (final r in resValues)
-                              (value: r, label: '$r DPI', subtitle: null),
-                          ],
-                        );
-                        if (v != null) setState(() => _resolution = v);
-                      },
+                    subtitle: _probe != null && !_probe!.healthy
+                        ? Text(_probe!.detail)
+                        : null,
+                    trailing: _probe != null
+                        ? StatusPill(
+                            label: _probe!.healthy ? '就绪' : '异常',
+                            tone: _probe!.healthy
+                                ? StatusTone.success
+                                : StatusTone.error,
+                          )
+                        : const GlyphIcon(Glyphs.chevronForward),
+                    onPressed: c.scanDevices.isEmpty
+                        ? () => _loadAll(forceDevices: true)
+                        : () async {
+                            final picked = await showOptionPickerSheet<String>(
+                              context: context,
+                              title: '选择扫描仪',
+                              selected: _selectedDevice,
+                              options: [
+                                for (final d in c.scanDevices)
+                                  (
+                                    value: d.name,
+                                    label: d.displayName,
+                                    subtitle: null,
+                                  ),
+                              ],
+                            );
+                            if (picked != null) {
+                              setState(() {
+                                _selectedDevice = picked;
+                                _probe = null;
+                              });
+                              await _loadDeviceCapabilities(picked);
+                            }
+                          },
+                  ),
+                ],
+              ),
+              generateSection(
+                title: '参数',
+                items: [
+                  DecorationListItem(
+                    title: const Text('色彩'),
+                    trailing: Text(
+                      _modeLabel(_mode),
+                      style: context.listValueStyle,
                     ),
-                    if (sourceValues.isNotEmpty)
-                      DecorationListItem(
-                        title: const Text('扫描来源'),
-                        trailing: Text(
-                          _source.isEmpty ? '默认' : _source,
-                          style: context.listValueStyle,
-                        ),
-                        onPressed: () async {
-                          final v = await showOptionPickerSheet<String>(
-                            context: context,
-                            title: '扫描来源',
-                            selected: _source,
-                            options: [
-                              (value: '', label: '默认', subtitle: null),
-                              for (final src in sourceValues)
-                                (value: src, label: src, subtitle: null),
-                            ],
-                          );
-                          if (v != null) setState(() => _source = v);
-                        },
-                      ),
+                    onPressed: () async {
+                      final v = await showOptionPickerSheet<String>(
+                        context: context,
+                        title: '色彩',
+                        selected: _mode,
+                        options: const [
+                          (value: 'Color', label: '彩色', subtitle: null),
+                          (value: 'Gray', label: '灰度', subtitle: null),
+                          (value: 'Lineart', label: '黑白', subtitle: null),
+                        ],
+                      );
+                      if (v != null) setState(() => _mode = v);
+                    },
+                  ),
+                  DecorationListItem(
+                    title: const Text('分辨率'),
+                    trailing: Text(
+                      '$_resolution DPI',
+                      style: context.listValueStyle,
+                    ),
+                    onPressed: () async {
+                      final v = await showOptionPickerSheet<String>(
+                        context: context,
+                        title: '分辨率',
+                        selected: _resolution,
+                        options: [
+                          for (final r in resValues)
+                            (value: r, label: '$r DPI', subtitle: null),
+                        ],
+                      );
+                      if (v != null) setState(() => _resolution = v);
+                    },
+                  ),
+                  if (sourceValues.isNotEmpty)
                     DecorationListItem(
-                      title: const Text('输出格式'),
+                      title: const Text('来源'),
                       trailing: Text(
-                        _format.toUpperCase(),
+                        _source.isEmpty ? '默认' : _source,
                         style: context.listValueStyle,
                       ),
                       onPressed: () async {
                         final v = await showOptionPickerSheet<String>(
                           context: context,
-                          title: '输出格式',
-                          selected: _format,
-                          options: const [
-                            (value: 'png', label: 'PNG 无损图片', subtitle: null),
-                            (value: 'jpeg', label: 'JPEG 图片', subtitle: null),
-                            (value: 'pdf', label: 'PDF 文档', subtitle: null),
+                          title: '来源',
+                          selected: _source,
+                          options: [
+                            (value: '', label: '默认', subtitle: null),
+                            for (final src in sourceValues)
+                              (value: src, label: src, subtitle: null),
                           ],
                         );
-                        if (v != null) setState(() => _format = v);
+                        if (v != null) setState(() => _source = v);
                       },
                     ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: FilledInputTheme(
-                        child: TextField(
-                          controller: _filenameCtrl,
-                          decoration: const InputDecoration(
-                            hintText: '文件名前缀（可选，留空默认 scan）',
-                          ),
+                  DecorationListItem(
+                    title: const Text('格式'),
+                    trailing: Text(
+                      _format.toUpperCase(),
+                      style: context.listValueStyle,
+                    ),
+                    onPressed: () async {
+                      final v = await showOptionPickerSheet<String>(
+                        context: context,
+                        title: '格式',
+                        selected: _format,
+                        options: const [
+                          (value: 'png', label: 'PNG', subtitle: null),
+                          (value: 'jpeg', label: 'JPEG', subtitle: null),
+                          (value: 'pdf', label: 'PDF', subtitle: null),
+                        ],
+                      );
+                      if (v != null) setState(() => _format = v);
+                    },
+                  ),
+                  AppInputListItem(
+                    label: '文件前缀',
+                    controller: _filenameCtrl,
+                    hintText: '默认 scan',
+                    textAlign: TextAlign.end,
+                  ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: 16, bottom: 4),
+                child: Row(
+                  spacing: 10,
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed:
+                            _selectedDevice.isNotEmpty &&
+                                !(_activeJob?.isRunning ?? false)
+                            ? _startScan
+                            : null,
+                        icon: const GlyphIcon(AppGlyphs.scan, size: 18),
+                        label: Text(
+                          (_activeJob?.isRunning ?? false) ? '扫描中…' : '开始扫描',
                         ),
+                      ),
+                    ),
+                    if (_activeJob?.isRunning ?? false)
+                      OutlinedButton(
+                        onPressed: _cancelActiveScan,
+                        child: const Text('取消'),
+                      ),
+                  ],
+                ),
+              ),
+              if (_activeJob != null)
+                generateSection(
+                  title: '进度',
+                  items: [
+                    DecorationListItem(
+                      title: Text(_activeJob!.filename),
+                      subtitle: _activeJob!.log.isNotEmpty
+                          ? Text(
+                              _activeJob!.log.trim(),
+                              maxLines: 4,
+                              overflow: TextOverflow.ellipsis,
+                            )
+                          : null,
+                      trailing: StatusPill(
+                        label: _activeJob!.isSucceeded
+                            ? '完成'
+                            : (_activeJob!.isRunning ? '扫描中' : '失败'),
+                        tone: _activeJob!.isSucceeded
+                            ? StatusTone.success
+                            : (_activeJob!.isRunning
+                                  ? StatusTone.accent
+                                  : StatusTone.error),
                       ),
                     ),
                   ],
                 ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 12, bottom: 8),
-                  child: Row(
-                    spacing: 10,
-                    children: [
-                      Expanded(
-                        child: FilledButton.icon(
-                          onPressed:
-                              _selectedDevice.isNotEmpty &&
-                                  !(_activeJob?.isRunning ?? false)
-                              ? _startScan
-                              : null,
-                          icon: const GlyphIcon(AppGlyphs.scan, size: 18),
-                          label: Text(
-                            (_activeJob?.isRunning ?? false) ? '扫描进行中…' : '开始扫描',
-                          ),
-                        ),
-                      ),
-                      if (_activeJob?.isRunning ?? false)
-                        OutlinedButton(
-                          onPressed: _cancelActiveScan,
-                          child: const Text('取消'),
-                        ),
-                    ],
-                  ),
-                ),
-                if (_activeJob != null)
-                  generateSection(
-                    title: '当前扫描任务',
-                    items: [
+              generateSection(
+                title: c.scanRecords.isEmpty
+                    ? '历史'
+                    : '历史 (${c.scanRecords.length})',
+                last: true,
+                items: [
+                  if (c.scanRecords.isEmpty)
+                    const DecorationListItem(title: Text('暂无记录'))
+                  else
+                    for (final rec in c.scanRecords)
                       DecorationListItem(
-                        title: Text(_activeJob!.filename),
+                        leading: GlyphBadge(
+                          glyph: rec.format == 'pdf'
+                              ? AppGlyphs.document
+                              : AppGlyphs.image,
+                          tone: GlyphTone.data,
+                        ),
+                        title: Text(rec.filename),
                         subtitle: Text(
-                          _activeJob!.log.isNotEmpty
-                              ? _activeJob!.log.trim()
-                              : _activeJob!.status,
-                          maxLines: 5,
-                          overflow: TextOverflow.ellipsis,
+                          [
+                            '${_modeLabel(rec.mode)} ${rec.resolution} DPI',
+                            formatBytes(rec.sizeBytes),
+                            formatIsoShort(rec.createdAt),
+                          ].join(' · '),
                         ),
-                        trailing: StatusPill(
-                          label: _activeJob!.status,
-                          tone: _activeJob!.isSucceeded
-                              ? StatusTone.success
-                              : (_activeJob!.isRunning
-                                    ? StatusTone.accent
-                                    : StatusTone.error),
+                        trailing: IconButton(
+                          tooltip: '删除',
+                          icon: const GlyphIcon(AppGlyphs.trash, size: 18),
+                          onPressed: () => _deleteScanRecord(rec),
                         ),
+                        onPressed: rec.status == 'succeeded'
+                            ? () => _openScanRecord(rec)
+                            : null,
                       ),
-                    ],
-                  ),
-                generateSection(
-                  title: '扫描历史 (${c.scanRecords.length})',
-                  footer: '点击任意扫描件可预览、保存、分享或一键发送到打印候选队列实现复印。',
-                  items: [
-                    if (c.scanRecords.isEmpty)
-                      const DecorationListItem(title: Text('暂无扫描记录'))
-                    else
-                      for (final rec in c.scanRecords)
-                        DecorationListItem(
-                          leading: GlyphBadge(
-                            glyph: rec.format == 'pdf'
-                                ? AppGlyphs.document
-                                : AppGlyphs.image,
-                            tone: GlyphTone.data,
-                          ),
-                          title: Text(rec.filename),
-                          subtitle: Text(
-                            [
-                              '${rec.mode} ${rec.resolution}DPI',
-                              formatBytes(rec.sizeBytes),
-                              formatIsoShort(rec.createdAt),
-                            ].join(' · '),
-                          ),
-                          trailing: IconButton(
-                            tooltip: '删除',
-                            icon: const GlyphIcon(AppGlyphs.trash, size: 18),
-                            onPressed: () => _deleteScanRecord(rec),
-                          ),
-                          onPressed: rec.status == 'succeeded'
-                              ? () => _openScanRecord(rec)
-                              : null,
-                        ),
-                  ],
-                ),
-              ],
-            ),
+                ],
+              ),
+            ],
           ),
         );
       },

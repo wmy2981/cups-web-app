@@ -44,9 +44,9 @@ class _AdminPageState extends State<AdminPage> {
   Future<void> _runCleanup() async {
     final ok = await showConfirmDialog(
       context: context,
-      title: '清理历史打印文件',
-      message: '将清理服务端已保存的历史打印记录与上传文件，确定执行吗？',
-      confirmLabel: '立即清理',
+      title: '清理历史数据',
+      message: '将清理已保存的打印历史与缓存文件，确定继续吗？',
+      confirmLabel: '清理',
       destructive: true,
     );
     if (!ok || !mounted) return;
@@ -57,16 +57,11 @@ class _AdminPageState extends State<AdminPage> {
       final deleted = await client.adminCleanup();
       AppHaptics.success();
       if (mounted) {
-        BannerHost.maybeOf(context)?.show(
-          '清理完成，删除 $deleted 条记录',
-          level: BannerLevel.success,
-        );
+        showAppToast(context, '已清理 $deleted 条记录', level: BannerLevel.success);
       }
     } catch (e) {
       AppHaptics.error();
-      if (mounted) {
-        BannerHost.maybeOf(context)?.show('清理失败：$e', level: BannerLevel.error);
-      }
+      if (mounted) showAppToast(context, '清理失败：$e', level: BannerLevel.error);
     } finally {
       client.close();
       if (mounted) setState(() => _busy = false);
@@ -128,179 +123,166 @@ class _AdminPageState extends State<AdminPage> {
               },
             ),
           ],
-          body: PullRefresh(
+          body: AppContentView(
             refreshing: _busy,
-            onRefresh: _refresh,
-            child: SectionsView(
-              children: [
-                if (c.activeServer == null)
-                  generateSection(
-                    atTop: true,
-                    items: const [
-                      DecorationListItem(
-                        title: Text('尚未连接服务器'),
-                        subtitle: Text('请先在设置页添加并连接 cups-web 服务器'),
+            onRefresh: () {
+              AppHaptics.light();
+              _refresh();
+            },
+            children: [
+              if (c.activeServer == null)
+                generateSection(
+                  atTop: true,
+                  items: const [DecorationListItem(title: Text('未连接服务器'))],
+                )
+              else ...[
+                generateSection(
+                  atTop: true,
+                  title: '账户',
+                  items: [
+                    DecorationListItem(
+                      leading: const GlyphBadge(
+                        glyph: AppGlyphs.users,
+                        tone: GlyphTone.connection,
                       ),
-                    ],
-                  )
-                else ...[
+                      title: Text(c.currentUser?.username ?? '未登录'),
+                      subtitle: c.serverVersion.isNotEmpty
+                          ? Text(c.serverVersion)
+                          : null,
+                      trailing: StatusPill(
+                        label: c.isAdmin ? '管理员' : '成员',
+                        tone: c.isAdmin
+                            ? StatusTone.accent
+                            : StatusTone.neutral,
+                      ),
+                    ),
+                    for (final key in c.apiKeys)
+                      DecorationListItem(
+                        leading: const GlyphIcon(AppGlyphs.key, size: 20),
+                        title: Text(key.name),
+                        subtitle: Text(
+                          [
+                            key.prefix,
+                            if (key.lastUsedAt.isNotEmpty)
+                              formatIsoShort(key.lastUsedAt),
+                          ].join(' · '),
+                        ),
+                      ),
+                    DecorationListItem(
+                      leading: const GlyphIcon(
+                        AppGlyphs.externalLink,
+                        size: 20,
+                      ),
+                      title: const Text('打开网页管理'),
+                      trailing: const GlyphIcon(Glyphs.chevronForward),
+                      onPressed: () {
+                        AppHaptics.selection();
+                        NativeBridge.instance.openUrl(
+                          c.activeServer!.normalizedBaseUrl,
+                        );
+                      },
+                    ),
+                  ],
+                ),
+                if (c.isAdmin) ...[
                   generateSection(
-                    atTop: true,
-                    title: '账户与 API 密钥',
-                    footer: 'cups-web 安全策略限制 API 密钥通道不能签发/删除密钥，可在浏览器打开服务端网页进行管理。',
+                    title: '服务管理',
                     items: [
                       DecorationListItem(
                         leading: const GlyphBadge(
                           glyph: AppGlyphs.users,
+                          tone: GlyphTone.data,
+                        ),
+                        title: const Text('用户'),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 6,
+                          children: [
+                            if (c.adminUsers.isNotEmpty)
+                              Text(
+                                '${c.adminUsers.length}',
+                                style: context.listValueStyle,
+                              ),
+                            const GlyphIcon(Glyphs.chevronForward),
+                          ],
+                        ),
+                        onPressed: _openUsersSheet,
+                      ),
+                      DecorationListItem(
+                        leading: const GlyphBadge(
+                          glyph: AppGlyphs.sliders,
+                          tone: GlyphTone.settings,
+                        ),
+                        title: const Text('系统配置'),
+                        trailing: const GlyphIcon(Glyphs.chevronForward),
+                        onPressed: _openSystemSettingsSheet,
+                      ),
+                      DecorationListItem(
+                        leading: const GlyphBadge(
+                          glyph: AppGlyphs.printer,
                           tone: GlyphTone.connection,
                         ),
-                        title: Text(c.currentUser?.username ?? '未验证'),
-                        subtitle: Text(
-                          '角色：${c.isAdmin ? "管理员" : "普通用户"} · 服务端 ${c.serverVersion}',
-                        ),
-                        trailing: StatusPill(
-                          label: c.isAdmin ? 'Admin' : 'User',
-                          tone: c.isAdmin
-                              ? StatusTone.accent
-                              : StatusTone.neutral,
-                        ),
-                      ),
-                      for (final key in c.apiKeys)
-                        DecorationListItem(
-                          leading: const GlyphIcon(AppGlyphs.key, size: 20),
-                          title: Text(key.name),
-                          subtitle: Text(
-                            [
-                              key.prefix,
-                              if (key.lastUsedAt.isNotEmpty)
-                                '最近：${formatIsoShort(key.lastUsedAt)}',
-                              if (key.expiresAt.isNotEmpty)
-                                '到期：${formatIsoShort(key.expiresAt)}',
-                            ].join(' · '),
-                          ),
-                        ),
-                      DecorationListItem(
-                        leading: const GlyphIcon(AppGlyphs.server, size: 20),
-                        title: const Text('在浏览器中打开 cups-web 管理页'),
-                        subtitle: Text(c.activeServer!.normalizedBaseUrl),
+                        title: const Text('驱动与打印机'),
                         trailing: const GlyphIcon(Glyphs.chevronForward),
-                        onPressed: () {
-                          AppHaptics.selection();
-                          NativeBridge.instance.openUrl(
-                            c.activeServer!.normalizedBaseUrl,
-                          );
-                        },
+                        onPressed: _openDriversSheet,
+                      ),
+                      DecorationListItem(
+                        leading: const GlyphBadge(
+                          glyph: AppGlyphs.font,
+                          tone: GlyphTone.system,
+                        ),
+                        title: const Text('字体'),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 6,
+                          children: [
+                            if (c.fontList != null)
+                              Text(
+                                '${c.fontList!.customFonts.length}',
+                                style: context.listValueStyle,
+                              ),
+                            const GlyphIcon(Glyphs.chevronForward),
+                          ],
+                        ),
+                        onPressed: _openFontsSheet,
+                      ),
+                      DecorationListItem(
+                        leading: const GlyphBadge(
+                          glyph: AppGlyphs.trash,
+                          tone: GlyphTone.system,
+                        ),
+                        title: const Text('清理历史数据'),
+                        trailing: const GlyphIcon(Glyphs.chevronForward),
+                        onPressed: _runCleanup,
                       ),
                     ],
                   ),
-                  if (c.isAdmin) ...[
+                  if (vc != null)
                     generateSection(
-                      title: '服务端管理',
+                      title: '服务版本',
+                      last: true,
                       items: [
                         DecorationListItem(
-                          leading: const GlyphBadge(
-                            glyph: AppGlyphs.users,
-                            tone: GlyphTone.data,
+                          title: Text(c.serverVersion),
+                          subtitle: vc.status == 'available'
+                              ? Text('新版本 ${vc.targetVersion}')
+                              : null,
+                          trailing: StatusPill(
+                            label: vc.status == 'available' ? '可更新' : '最新',
+                            tone: vc.status == 'available'
+                                ? StatusTone.warning
+                                : StatusTone.success,
                           ),
-                          title: const Text('用户管理'),
-                          subtitle: Text('共 ${c.adminUsers.length} 个用户'),
-                          trailing: const GlyphIcon(Glyphs.chevronForward),
-                          onPressed: _openUsersSheet,
-                        ),
-                        DecorationListItem(
-                          leading: const GlyphBadge(
-                            glyph: AppGlyphs.sliders,
-                            tone: GlyphTone.settings,
-                          ),
-                          title: const Text('系统参数与限制'),
-                          subtitle: Text(
-                            c.adminSettings != null
-                                ? '历史保留 ${c.adminSettings!.retentionDays} 天 · 访客模式 ${c.adminSettings!.guestMode ? "开" : "关"}'
-                                : '配置保留期、单次页数/上传上限、自定义 CSS、预处理命令',
-                          ),
-                          trailing: const GlyphIcon(Glyphs.chevronForward),
-                          onPressed: _openSystemSettingsSheet,
-                        ),
-                        DecorationListItem(
-                          leading: const GlyphBadge(
-                            glyph: AppGlyphs.printer,
-                            tone: GlyphTone.connection,
-                          ),
-                          title: const Text('驱动与打印机配置'),
-                          subtitle: Text(
-                            c.driversOverview != null
-                                ? '架构 ${c.driversOverview!.currentArch} · 可用驱动 ${c.driversOverview!.drivers.length} 个'
-                                : '检测 USB/网络打印机、安装驱动、上传 PPD/DEB、共享队列',
-                          ),
-                          trailing: const GlyphIcon(Glyphs.chevronForward),
-                          onPressed: _openDriversSheet,
-                        ),
-                        DecorationListItem(
-                          leading: const GlyphBadge(
-                            glyph: AppGlyphs.font,
-                            tone: GlyphTone.system,
-                          ),
-                          title: const Text('自定义字体管理'),
-                          subtitle: Text(
-                            c.fontList != null
-                                ? '自定义 ${c.fontList!.customFonts.length} 个 · 系统字体族 ${c.fontList!.totalSystemFamilies}'
-                                : '上传 TTF/TTC/OTF 字体解决中文打印排版问题',
-                          ),
-                          trailing: const GlyphIcon(Glyphs.chevronForward),
-                          onPressed: _openFontsSheet,
-                        ),
-                        DecorationListItem(
-                          leading: const GlyphBadge(
-                            glyph: AppGlyphs.trash,
-                            tone: GlyphTone.system,
-                          ),
-                          title: const Text('立即清理历史打印数据'),
-                          subtitle: const Text('调用 POST /api/admin/cleanup'),
-                          trailing: const GlyphIcon(Glyphs.chevronForward),
-                          onPressed: _runCleanup,
-                        ),
-                      ],
-                    ),
-                    if (vc != null)
-                      generateSection(
-                        title: '版本更新检查',
-                        items: [
-                          DecorationListItem(
-                            title: Text('当前版本：${c.serverVersion}'),
-                            subtitle: Text(
-                              vc.status == 'available'
-                                  ? '发现新版本：${vc.targetVersion}'
-                                  : '通道：${vc.channel} · 状态：${vc.status}',
-                            ),
-                            trailing: StatusPill(
-                              label: vc.status == 'available'
-                                  ? '可更新'
-                                  : (vc.status == 'current' ? '最新' : vc.status),
-                              tone: vc.status == 'available'
-                                  ? StatusTone.warning
-                                  : StatusTone.success,
-                            ),
-                            onPressed: vc.releaseUrl.isNotEmpty
-                                ? () => NativeBridge.instance.openUrl(
-                                    vc.releaseUrl,
-                                  )
-                                : null,
-                          ),
-                        ],
-                      ),
-                  ] else
-                    generateSection(
-                      title: '管理员权限',
-                      items: const [
-                        DecorationListItem(
-                          title: Text('当前 API Token 非管理员角色'),
-                          subtitle: Text('使用管理员账号签发的 API Token 即可解锁全部服务端管理能力'),
+                          onPressed: vc.releaseUrl.isNotEmpty
+                              ? () =>
+                                    NativeBridge.instance.openUrl(vc.releaseUrl)
+                              : null,
                         ),
                       ],
                     ),
                 ],
               ],
-            ),
+            ],
           ),
         );
       },
@@ -354,7 +336,7 @@ class _AdminUsersSheetState extends State<_AdminUsersSheet> {
               ),
               SegmentedControl<String>(
                 value: role,
-                segments: const [('user', '普通用户'), ('admin', '管理员')],
+                segments: const [('user', '成员'), ('admin', '管理员')],
                 onChanged: (v) => setDlgState(() => role = v),
               ),
             ],
@@ -379,9 +361,7 @@ class _AdminUsersSheetState extends State<_AdminUsersSheet> {
       await c.refreshAdminData();
       AppHaptics.success();
     } catch (e) {
-      if (mounted) {
-        BannerHost.maybeOf(context)?.show('创建失败：$e', level: BannerLevel.error);
-      }
+      if (mounted) showAppToast(context, '创建失败：$e', level: BannerLevel.error);
     } finally {
       client.close();
       if (mounted) setState(() => _busy = false);
@@ -392,7 +372,7 @@ class _AdminUsersSheetState extends State<_AdminUsersSheet> {
     final ok = await showConfirmDialog(
       context: context,
       title: '删除用户',
-      message: '确定删除用户「${user.username}」吗？',
+      message: '确定删除「${user.username}」吗？',
       confirmLabel: '删除',
       destructive: true,
     );
@@ -405,9 +385,7 @@ class _AdminUsersSheetState extends State<_AdminUsersSheet> {
       await c.refreshAdminData();
       AppHaptics.success();
     } catch (e) {
-      if (mounted) {
-        BannerHost.maybeOf(context)?.show('删除失败：$e', level: BannerLevel.error);
-      }
+      if (mounted) showAppToast(context, '删除失败：$e', level: BannerLevel.error);
     } finally {
       client.close();
       if (mounted) setState(() => _busy = false);
@@ -419,11 +397,11 @@ class _AdminUsersSheetState extends State<_AdminUsersSheet> {
     return ListenableBuilder(
       listenable: c,
       builder: (context, _) => AppPageScaffold(
-        title: '用户管理',
+        title: '用户',
         loading: _busy,
         actions: [
           IconButton(
-            tooltip: '新建用户',
+            tooltip: '新建',
             icon: const GlyphIcon(AppGlyphs.add),
             onPressed: _createUser,
           ),
@@ -433,7 +411,7 @@ class _AdminUsersSheetState extends State<_AdminUsersSheet> {
             onPressed: () => Navigator.of(context).pop(),
           ),
         ],
-        body: SectionsView(
+        body: AppContentView(
           children: [
             generateSection(
               atTop: true,
@@ -443,15 +421,14 @@ class _AdminUsersSheetState extends State<_AdminUsersSheet> {
                     title: Text(user.username),
                     subtitle: Text(
                       [
-                        user.role,
+                        user.role == 'admin' ? '管理员' : '成员',
                         if (user.email.isNotEmpty) user.email,
-                        if (user.protected) '受保护账号',
                       ].join(' · '),
                     ),
                     trailing: user.protected
                         ? const StatusPill(label: '系统')
                         : IconButton(
-                            tooltip: '删除用户',
+                            tooltip: '删除',
                             icon: const GlyphIcon(AppGlyphs.trash, size: 18),
                             onPressed: () => _deleteUser(user),
                           ),
@@ -530,14 +507,12 @@ class _AdminSettingsSheetState extends State<_AdminSettingsSheet> {
       await c.refreshAdminData();
       AppHaptics.success();
       if (mounted) {
-        BannerHost.maybeOf(context)?.show('系统设置已保存', level: BannerLevel.success);
+        showAppToast(context, '已保存', level: BannerLevel.success);
         Navigator.of(context).pop();
       }
     } catch (e) {
       AppHaptics.error();
-      if (mounted) {
-        BannerHost.maybeOf(context)?.show('保存失败：$e', level: BannerLevel.error);
-      }
+      if (mounted) showAppToast(context, '保存失败：$e', level: BannerLevel.error);
     } finally {
       client.close();
       if (mounted) setState(() => _saving = false);
@@ -547,7 +522,7 @@ class _AdminSettingsSheetState extends State<_AdminSettingsSheet> {
   @override
   Widget build(BuildContext context) {
     return AppPageScaffold(
-      title: '系统参数设置',
+      title: '系统配置',
       loading: _saving,
       actions: [
         IconButton(
@@ -561,11 +536,11 @@ class _AdminSettingsSheetState extends State<_AdminSettingsSheet> {
           onPressed: () => Navigator.of(context).pop(),
         ),
       ],
-      body: SectionsView(
+      body: AppContentView(
         children: [
           generateSection(
             atTop: true,
-            title: '开关项',
+            title: '常规',
             items: [
               DecorationListItem(
                 title: const Text('保存打印历史'),
@@ -576,7 +551,7 @@ class _AdminSettingsSheetState extends State<_AdminSettingsSheet> {
                 ),
               ),
               DecorationListItem(
-                title: const Text('访客免登录模式'),
+                title: const Text('访客模式'),
                 trailing: Switch(
                   value: _draft.guestMode,
                   onChanged: (v) =>
@@ -584,7 +559,7 @@ class _AdminSettingsSheetState extends State<_AdminSettingsSheet> {
                 ),
               ),
               DecorationListItem(
-                title: const Text('全局允许字体缺失回退'),
+                title: const Text('允许字体回退'),
                 trailing: Switch(
                   value: _draft.allowFontFallback,
                   onChanged: (v) => setState(
@@ -595,51 +570,46 @@ class _AdminSettingsSheetState extends State<_AdminSettingsSheet> {
             ],
           ),
           generateSection(
-            title: '配额与扩展',
+            title: '配额',
             items: [
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: FilledInputTheme(
-                  child: Column(
-                    spacing: 10,
-                    children: [
-                      TextField(
-                        controller: _retentionCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          hintText: '记录保留天数（0 = 不限）',
-                        ),
-                      ),
-                      TextField(
-                        controller: _maxPagesCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          hintText: '单任务最大页数（0 = 不限）',
-                        ),
-                      ),
-                      TextField(
-                        controller: _maxMbCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          hintText: '最大上传大小 MB（0 = 不限）',
-                        ),
-                      ),
-                      TextField(
-                        controller: _preprocessCmdCtrl,
-                        decoration: const InputDecoration(
-                          hintText: '上传预处理可执行文件绝对路径',
-                        ),
-                      ),
-                      TextField(
-                        controller: _cssCtrl,
-                        maxLines: 3,
-                        decoration: const InputDecoration(
-                          hintText: 'Web 端自定义 CSS',
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+              AppInputListItem(
+                label: '保留天数',
+                controller: _retentionCtrl,
+                hintText: '0 表示不限',
+                keyboardType: TextInputType.number,
+                textAlign: TextAlign.end,
+              ),
+              AppInputListItem(
+                label: '单次页数上限',
+                controller: _maxPagesCtrl,
+                hintText: '0 表示不限',
+                keyboardType: TextInputType.number,
+                textAlign: TextAlign.end,
+              ),
+              AppInputListItem(
+                label: '上传上限 (MB)',
+                controller: _maxMbCtrl,
+                hintText: '0 表示不限',
+                keyboardType: TextInputType.number,
+                textAlign: TextAlign.end,
+              ),
+            ],
+          ),
+          generateSection(
+            title: '高级',
+            last: true,
+            items: [
+              AppInputListItem(
+                label: '预处理命令',
+                controller: _preprocessCmdCtrl,
+                hintText: '可选路径',
+                textAlign: TextAlign.end,
+              ),
+              AppInputListItem(
+                label: '自定义样式',
+                controller: _cssCtrl,
+                hintText: 'CSS',
+                maxLines: 3,
               ),
             ],
           ),
@@ -710,9 +680,7 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
       if (mounted) setState(() => _detected = list);
       AppHaptics.success();
     } catch (e) {
-      if (mounted) {
-        BannerHost.maybeOf(context)?.show('检测失败：$e', level: BannerLevel.error);
-      }
+      if (mounted) showAppToast(context, '探测失败：$e', level: BannerLevel.error);
     } finally {
       client.close();
       if (mounted) setState(() => _busy = false);
@@ -733,16 +701,15 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
       await c.refreshAdminData();
       AppHaptics.success();
       if (mounted) {
-        BannerHost.maybeOf(context)?.show(
-          '驱动上传成功：${res['filename'] ?? files.first.filename}',
+        showAppToast(
+          context,
+          '已上传 ${res['filename'] ?? files.first.filename}',
           level: BannerLevel.success,
         );
       }
     } catch (e) {
       AppHaptics.error();
-      if (mounted) {
-        BannerHost.maybeOf(context)?.show('上传失败：$e', level: BannerLevel.error);
-      }
+      if (mounted) showAppToast(context, '上传失败：$e', level: BannerLevel.error);
     } finally {
       client.close();
       if (mounted) setState(() => _busy = false);
@@ -761,9 +728,7 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
         _pollJob(jobId);
       }
     } catch (e) {
-      if (mounted) {
-        BannerHost.maybeOf(context)?.show('提交失败：$e', level: BannerLevel.error);
-      }
+      if (mounted) showAppToast(context, '操作失败：$e', level: BannerLevel.error);
     } finally {
       client.close();
       if (mounted) setState(() => _busy = false);
@@ -786,13 +751,11 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
       if (jobId.isNotEmpty) {
         _pollJob(jobId);
         if (mounted) {
-          BannerHost.maybeOf(context)?.show('已提交一键配置任务', level: BannerLevel.info);
+          showAppToast(context, '已开始配置', level: BannerLevel.info);
         }
       }
     } catch (e) {
-      if (mounted) {
-        BannerHost.maybeOf(context)?.show('配置失败：$e', level: BannerLevel.error);
-      }
+      if (mounted) showAppToast(context, '配置失败：$e', level: BannerLevel.error);
     } finally {
       client.close();
       if (mounted) setState(() => _busy = false);
@@ -806,7 +769,7 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
       builder: (context, _) {
         final ov = c.driversOverview;
         return AppPageScaffold(
-          title: '驱动与打印机配置',
+          title: '驱动与打印机',
           loading: _busy || (_activeJob?.isRunning ?? false),
           actions: [
             IconButton(
@@ -815,23 +778,21 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
               onPressed: () => Navigator.of(context).pop(),
             ),
           ],
-          body: SectionsView(
+          body: AppContentView(
             children: [
               generateSection(
                 atTop: true,
-                title: '快捷操作',
+                title: '操作',
                 items: [
                   DecorationListItem(
                     leading: const GlyphBadge(
                       glyph: AppGlyphs.printer,
                       tone: GlyphTone.connection,
                     ),
-                    title: const Text('扫描已连接的 USB / 网络打印机'),
-                    subtitle: Text(
-                      _detected.isEmpty
-                          ? '调用 lpinfo 探测设备并推荐 PPD 驱动'
-                          : '已发现 ${_detected.length} 台设备',
-                    ),
+                    title: const Text('探测打印机'),
+                    subtitle: _detected.isNotEmpty
+                        ? Text('已发现 ${_detected.length} 台')
+                        : null,
                     trailing: const GlyphIcon(Glyphs.chevronForward),
                     onPressed: _detectPrinters,
                   ),
@@ -840,7 +801,7 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
                       glyph: AppGlyphs.folder,
                       tone: GlyphTone.data,
                     ),
-                    title: const Text('上传自定义 .ppd / .deb 驱动包'),
+                    title: const Text('上传驱动包'),
                     trailing: const GlyphIcon(Glyphs.chevronForward),
                     onPressed: _uploadDriverFile,
                   ),
@@ -848,7 +809,7 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
               ),
               if (_activeJob != null)
                 generateSection(
-                  title: '驱动任务日志 (${_activeJob!.status})',
+                  title: '任务进度',
                   items: [
                     DecorationListItem(
                       title: Text('${_activeJob!.kind} · ${_activeJob!.name}'),
@@ -856,7 +817,7 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
                         _activeJob!.log.isNotEmpty
                             ? _activeJob!.log
                             : _activeJob!.error,
-                        maxLines: 10,
+                        maxLines: 8,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -864,16 +825,14 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
                 ),
               if (_detected.isNotEmpty)
                 generateSection(
-                  title: '已检测到的打印机 (${_detected.length})',
+                  title: '已发现设备 (${_detected.length})',
                   items: [
                     for (final p in _detected)
                       DecorationListItem(
                         title: Text(p.displayName),
                         subtitle: Text(
                           [
-                            p.driverState,
-                            if (p.existingQueue.isNotEmpty)
-                              '已有队列：${p.existingQueue}',
+                            if (p.existingQueue.isNotEmpty) p.existingQueue,
                             if (p.topCandidate != null)
                               p.topCandidate!.makeAndModel,
                           ].join(' · '),
@@ -884,7 +843,7 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
                                 tone: StatusTone.success,
                               )
                             : TonalButton(
-                                label: '一键配置',
+                                label: '配置',
                                 onPressed: () => _setupDetected(p),
                               ),
                       ),
@@ -892,14 +851,15 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
                 ),
               if (ov != null && ov.drivers.isNotEmpty)
                 generateSection(
-                  title: '内置驱动库 (${ov.currentArch})',
+                  title: '驱动库 (${ov.currentArch})',
+                  last: true,
                   items: [
                     for (final d in ov.drivers)
                       DecorationListItem(
                         title: Text(d.displayName),
-                        subtitle: Text(
-                          d.description.isNotEmpty ? d.description : d.name,
-                        ),
+                        subtitle: d.description.isNotEmpty
+                            ? Text(d.description)
+                            : null,
                         trailing: TonalButton(
                           label: d.installed ? '卸载' : '安装',
                           onPressed: d.supported
@@ -942,13 +902,11 @@ class _AdminFontsSheetState extends State<_AdminFontsSheet> {
       await c.refreshAdminData();
       AppHaptics.success();
       if (mounted) {
-        BannerHost.maybeOf(context)?.show('字体已上传并刷新缓存', level: BannerLevel.success);
+        showAppToast(context, '字体已上传', level: BannerLevel.success);
       }
     } catch (e) {
       AppHaptics.error();
-      if (mounted) {
-        BannerHost.maybeOf(context)?.show('上传失败：$e', level: BannerLevel.error);
-      }
+      if (mounted) showAppToast(context, '上传失败：$e', level: BannerLevel.error);
     } finally {
       client.close();
       if (mounted) setState(() => _busy = false);
@@ -964,15 +922,10 @@ class _AdminFontsSheetState extends State<_AdminFontsSheet> {
       await c.refreshAdminData();
       AppHaptics.success();
       if (mounted) {
-        BannerHost.maybeOf(context)?.show(
-          '字体缓存已刷新，共 $total 个字体族',
-          level: BannerLevel.success,
-        );
+        showAppToast(context, '已刷新 $total 个字体族', level: BannerLevel.success);
       }
     } catch (e) {
-      if (mounted) {
-        BannerHost.maybeOf(context)?.show('刷新失败：$e', level: BannerLevel.error);
-      }
+      if (mounted) showAppToast(context, '刷新失败：$e', level: BannerLevel.error);
     } finally {
       client.close();
       if (mounted) setState(() => _busy = false);
@@ -996,9 +949,7 @@ class _AdminFontsSheetState extends State<_AdminFontsSheet> {
       await c.refreshAdminData();
       AppHaptics.success();
     } catch (e) {
-      if (mounted) {
-        BannerHost.maybeOf(context)?.show('删除失败：$e', level: BannerLevel.error);
-      }
+      if (mounted) showAppToast(context, '删除失败：$e', level: BannerLevel.error);
     } finally {
       client.close();
       if (mounted) setState(() => _busy = false);
@@ -1012,16 +963,16 @@ class _AdminFontsSheetState extends State<_AdminFontsSheet> {
       builder: (context, _) {
         final fonts = c.fontList?.customFonts ?? const <CustomFontItem>[];
         return AppPageScaffold(
-          title: '字体管理',
+          title: '字体',
           loading: _busy,
           actions: [
             IconButton(
-              tooltip: '上传字体 (.ttf/.ttc/.otf)',
+              tooltip: '上传',
               icon: const GlyphIcon(AppGlyphs.add),
               onPressed: _uploadFonts,
             ),
             IconButton(
-              tooltip: '刷新字体缓存',
+              tooltip: '刷新缓存',
               icon: const GlyphIcon(AppGlyphs.refresh),
               onPressed: _refreshCache,
             ),
@@ -1031,27 +982,23 @@ class _AdminFontsSheetState extends State<_AdminFontsSheet> {
               onPressed: () => Navigator.of(context).pop(),
             ),
           ],
-          body: SectionsView(
+          body: AppContentView(
             children: [
               generateSection(
                 atTop: true,
-                title:
-                    '自定义字体 (${fonts.length}) · 系统字体族 ${c.fontList?.totalSystemFamilies ?? 0}',
+                title: '自定义字体 (${fonts.length})',
                 items: [
                   if (fonts.isEmpty)
-                    const DecorationListItem(
-                      title: Text('暂无自定义字体'),
-                      subtitle: Text('点击右上角 + 上传 TTF / TTC / OTF 字体'),
-                    )
+                    const DecorationListItem(title: Text('暂无自定义字体'))
                   else
                     for (final f in fonts)
                       DecorationListItem(
                         title: Text(f.displayName),
                         subtitle: Text(
-                          '${f.name} · ${f.format} · ${formatBytes(f.sizeBytes)}',
+                          '${f.format} · ${formatBytes(f.sizeBytes)}',
                         ),
                         trailing: IconButton(
-                          tooltip: '删除字体',
+                          tooltip: '删除',
                           icon: const GlyphIcon(AppGlyphs.trash, size: 18),
                           onPressed: () => _deleteFont(f),
                         ),

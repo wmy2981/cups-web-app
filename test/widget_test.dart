@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -237,9 +238,33 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
-      expect(find.text('主题与外观 (prism_ui)'), findsOneWidget);
-      expect(find.text('液态玻璃效果'), findsOneWidget);
+      expect(find.text('外观'), findsOneWidget);
+      expect(find.text('液态玻璃'), findsOneWidget);
       expect(find.text('动态取色'), findsOneWidget);
+
+      await tester.drag(find.byType(ListView).first, const Offset(0, -600));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('App 仓库'), findsOneWidget);
+      expect(find.text('上游项目'), findsOneWidget);
+
+      await tester.drag(find.byType(ListView).first, const Offset(0, 600));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      await tester.tap(find.text('添加服务器').first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.text('家用打印机'), findsNothing);
+      final editors = tester.widgetList<EditableText>(
+        find.byType(EditableText),
+      );
+      expect(editors, hasLength(3));
+      for (final editor in editors) {
+        expect(editor.controller.text, isEmpty);
+      }
+      expect(find.text('测试连接'), findsOneWidget);
     });
   });
 }

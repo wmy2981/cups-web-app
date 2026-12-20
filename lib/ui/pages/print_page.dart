@@ -46,10 +46,11 @@ class _PrintPageState extends State<PrintPage> {
 
   Future<void> _handlePrintSingle(QueuedFileItem item) async {
     AppHaptics.medium();
-    final banner = BannerHost.maybeOf(context);
     try {
       final res = await c.printSingleItem(item);
-      banner?.show(
+      if (!mounted) return;
+      showAppToast(
+        context,
         '已提交 ${item.filename}（${res.pages} 页 × ${res.copies} 份）',
         level: BannerLevel.success,
       );
@@ -65,24 +66,29 @@ class _PrintPageState extends State<PrintPage> {
             item,
             allowFontFallbackOverride: true,
           );
-          banner?.show(
-            '已使用回退字体提交 ${item.filename}（${res.pages} 页）',
+          if (!mounted) return;
+          showAppToast(
+            context,
+            '已提交 ${item.filename}（${res.pages} 页）',
             level: BannerLevel.success,
           );
         } catch (e) {
-          banner?.show('打印失败：$e', level: BannerLevel.error);
+          if (mounted) {
+            showAppToast(context, '打印失败：$e', level: BannerLevel.error);
+          }
         }
       }
     } catch (e) {
-      banner?.show('打印失败：$e', level: BannerLevel.error);
+      if (mounted) {
+        showAppToast(context, '打印失败：$e', level: BannerLevel.error);
+      }
     }
   }
 
   Future<void> _previewQueuedItem(QueuedFileItem item) async {
-    final banner = BannerHost.maybeOf(context);
     final file = File(item.path);
     if (!await file.exists()) {
-      banner?.show('本地文件已不存在', level: BannerLevel.error);
+      if (mounted) showAppToast(context, '文件已不存在', level: BannerLevel.error);
       return;
     }
     if (item.isImage) {
@@ -98,7 +104,7 @@ class _PrintPageState extends State<PrintPage> {
     }
     final client = c.api;
     if (client == null) {
-      banner?.show('请先连接服务器以预览文档', level: BannerLevel.warning);
+      if (mounted) showAppToast(context, '请先连接服务器', level: BannerLevel.warning);
       return;
     }
     setState(() => _busyAction = true);
@@ -126,7 +132,7 @@ class _PrintPageState extends State<PrintPage> {
         apiClient: client,
       );
     } catch (e) {
-      banner?.show('预览失败：$e', level: BannerLevel.error);
+      if (mounted) showAppToast(context, '预览失败：$e', level: BannerLevel.error);
     } finally {
       client.close();
       if (mounted) setState(() => _busyAction = false);
@@ -138,9 +144,8 @@ class _PrintPageState extends State<PrintPage> {
     bool normalize = false,
   }) async {
     final client = c.api;
-    final banner = BannerHost.maybeOf(context);
     if (client == null) {
-      banner?.show('请先配置服务器', level: BannerLevel.warning);
+      showAppToast(context, '请先连接服务器', level: BannerLevel.warning);
       return;
     }
     setState(() => _busyAction = true);
@@ -172,13 +177,13 @@ class _PrintPageState extends State<PrintPage> {
             res.bytes,
             res.filename,
             mimeType: 'application/pdf',
-            source: normalize ? 'GS规范化' : 'PDF转换',
+            source: normalize ? '优化' : '转换',
           );
         },
       );
     } catch (e) {
       AppHaptics.error();
-      banner?.show('转换失败：$e', level: BannerLevel.error);
+      if (mounted) showAppToast(context, '转换失败：$e', level: BannerLevel.error);
     } finally {
       client.close();
       if (mounted) setState(() => _busyAction = false);
@@ -187,14 +192,13 @@ class _PrintPageState extends State<PrintPage> {
 
   Future<void> _runCompose(String mode) async {
     final client = c.api;
-    final banner = BannerHost.maybeOf(context);
     if (client == null) {
-      banner?.show('请先配置服务器', level: BannerLevel.warning);
+      showAppToast(context, '请先连接服务器', level: BannerLevel.warning);
       return;
     }
     final pending = c.queue.toList();
     if (pending.isEmpty) {
-      banner?.show('请先添加文件到候选队列', level: BannerLevel.warning);
+      showAppToast(context, '请先添加文件', level: BannerLevel.warning);
       return;
     }
     setState(() => _busyAction = true);
@@ -222,13 +226,13 @@ class _PrintPageState extends State<PrintPage> {
             res.bytes,
             res.filename,
             mimeType: 'application/pdf',
-            source: mode == 'invoice' ? '发票拼版' : '证件排版',
+            source: mode == 'invoice' ? '发票拼版' : '证件拼版',
           );
         },
       );
     } catch (e) {
       AppHaptics.error();
-      banner?.show('拼版失败：$e', level: BannerLevel.error);
+      if (mounted) showAppToast(context, '拼版失败：$e', level: BannerLevel.error);
     } finally {
       client.close();
       if (mounted) setState(() => _busyAction = false);
@@ -241,21 +245,20 @@ class _PrintPageState extends State<PrintPage> {
       title: item.filename,
       selected: null,
       options: [
-        (value: 'print', label: '立即打印此文件', subtitle: '按当前打印参数提交'),
-        (value: 'preview', label: '预览与导出', subtitle: '图片直览 / PDF 服务端渲染预览'),
-        (value: 'estimate', label: '预估页数', subtitle: '调用 /api/estimate 统计页数'),
+        (value: 'print', label: '立即打印', subtitle: null),
+        (value: 'preview', label: '预览与导出', subtitle: null),
+        (value: 'estimate', label: '估算页数', subtitle: null),
         if (item.isImage)
-          (value: 'rotate', label: '顺时针旋转 90°', subtitle: '当前 ${item.rotation}°'),
-        (value: 'convert', label: '转换为 PDF', subtitle: '通过服务端转换为标准 PDF'),
-        if (item.isPdf)
           (
-            value: 'normalize',
-            label: 'Ghostscript 规范化 PDF',
-            subtitle: '修复 CJK 字体缺失/乱码问题',
+            value: 'rotate',
+            label: '旋转 90°',
+            subtitle: item.rotation > 0 ? '当前 ${item.rotation}°' : null,
           ),
+        (value: 'convert', label: '转为 PDF', subtitle: null),
+        if (item.isPdf) (value: 'normalize', label: '优化兼容 PDF', subtitle: null),
         if (item.status != QueuedItemStatus.pending)
-          (value: 'reset', label: '重置为待打印', subtitle: '允许再次批量打印'),
-        (value: 'remove', label: '移出候选队列', subtitle: null),
+          (value: 'reset', label: '重置为待打印', subtitle: null),
+        (value: 'remove', label: '移出队列', subtitle: null),
       ],
     );
     if (choice == null || !mounted) return;
@@ -270,8 +273,9 @@ class _PrintPageState extends State<PrintPage> {
         if (mounted) {
           setState(() => _busyAction = false);
           if (est != null) {
-            BannerHost.maybeOf(context)?.show(
-              '预估 ${est.pages} 页${est.estimated ? '（估算）' : ''}',
+            showAppToast(
+              context,
+              '共 ${est.pages} 页${est.estimated ? '（估算）' : ''}',
               level: BannerLevel.info,
             );
           }
@@ -337,14 +341,14 @@ class _PrintPageState extends State<PrintPage> {
             onPressed: () => Navigator.of(ctx).pop(),
           ),
         ],
-        body: SectionsView(
+        body: AppContentView(
           children: [
             generateSection(
               atTop: true,
-              title: '运行状态',
+              title: '状态',
               items: [
                 DecorationListItem(
-                  title: const Text('当前状态'),
+                  title: const Text('运行状态'),
                   trailing: StatusPill(
                     label: _printerStateLabel(info.state),
                     tone: switch (info.state) {
@@ -357,21 +361,24 @@ class _PrintPageState extends State<PrintPage> {
                 ),
                 DecorationListItem(
                   title: const Text('排队任务'),
-                  trailing: Text('${info.queuedJobs}', style: ctx.listValueStyle),
+                  trailing: Text(
+                    '${info.queuedJobs}',
+                    style: ctx.listValueStyle,
+                  ),
                 ),
                 if (info.stateMessage.isNotEmpty)
                   DecorationListItem(
-                    title: const Text('状态说明'),
+                    title: const Text('状态信息'),
                     subtitle: Text(info.stateMessage),
                   ),
                 if (info.stateReasons.isNotEmpty)
                   DecorationListItem(
-                    title: const Text('状态原因'),
+                    title: const Text('提示'),
                     subtitle: Text(info.stateReasons.join(', ')),
                   ),
                 if (info.firmwareVersion.isNotEmpty)
                   DecorationListItem(
-                    title: const Text('固件版本'),
+                    title: const Text('固件'),
                     trailing: Text(
                       info.firmwareVersion,
                       style: ctx.listValueStyle,
@@ -381,7 +388,7 @@ class _PrintPageState extends State<PrintPage> {
             ),
             if (info.markerNames.isNotEmpty)
               generateSection(
-                title: '耗材 / 墨量',
+                title: '耗材',
                 items: [
                   for (var i = 0; i < info.markerNames.length; i++)
                     DecorationListItem(
@@ -390,12 +397,14 @@ class _PrintPageState extends State<PrintPage> {
                           ? Padding(
                               padding: const EdgeInsets.only(top: 6),
                               child: LinearProgressIndicator(
-                                value: (info.markerLevels[i].clamp(0, 100)) / 100,
+                                value:
+                                    (info.markerLevels[i].clamp(0, 100)) / 100,
                               ),
                             )
                           : null,
                       trailing: Text(
-                        i < info.markerLevels.length && info.markerLevels[i] >= 0
+                        i < info.markerLevels.length &&
+                                info.markerLevels[i] >= 0
                             ? '${info.markerLevels[i]}%'
                             : '未知',
                         style: ctx.listValueStyle,
@@ -406,7 +415,7 @@ class _PrintPageState extends State<PrintPage> {
             if (info.mediaSourceSupported.isNotEmpty ||
                 info.mediaReady.isNotEmpty)
               generateSection(
-                title: '纸盒与介质',
+                title: '纸盒',
                 items: [
                   if (info.mediaSourceSupported.isNotEmpty)
                     DecorationListItem(
@@ -450,9 +459,9 @@ class _PrintPageState extends State<PrintPage> {
       listenable: c,
       builder: (context, _) {
         final cs = context.colorScheme;
-        final activePrinter = c.printers.where(
-          (p) => p.uri == c.printSettings.printerUri,
-        ).firstOrNull;
+        final activePrinter = c.printers
+            .where((p) => p.uri == c.printSettings.printerUri)
+            .firstOrNull;
         final pending = c.queue
             .where((e) => e.status != QueuedItemStatus.printed)
             .toList();
@@ -464,12 +473,12 @@ class _PrintPageState extends State<PrintPage> {
           loading: c.loading || _busyAction || c.isPrintingQueue,
           actions: [
             IconButton(
-              tooltip: '选择文件',
+              tooltip: '添加文件',
               icon: const GlyphIcon(AppGlyphs.add),
               onPressed: c.pickFilesToQueue,
             ),
             IconButton(
-              tooltip: '刷新服务器',
+              tooltip: '刷新',
               icon: const GlyphIcon(AppGlyphs.refresh),
               onPressed: () {
                 AppHaptics.light();
@@ -477,250 +486,238 @@ class _PrintPageState extends State<PrintPage> {
               },
             ),
           ],
-          body: PullRefresh(
+          body: AppContentView(
             refreshing: c.loading,
-            onRefresh: () => c.refreshServerOverview(),
-            child: SectionsView(
-              children: [
-                if (c.activeServer == null)
-                  generateSection(
-                    atTop: true,
-                    title: '开始使用',
-                    items: [
-                      DecorationListItem(
-                        leading: const GlyphBadge(
-                          glyph: AppGlyphs.server,
-                          tone: GlyphTone.connection,
-                        ),
-                        title: const Text('连接 cups-web 服务器'),
-                        subtitle: const Text(
-                          '支持 HTTP / HTTPS 与 API Token（cw_...）',
-                        ),
-                        trailing: const GlyphIcon(Glyphs.chevronForward),
-                        onPressed: widget.onOpenSettings,
-                      ),
-                    ],
-                  )
-                else ...[
-                  // Printer & Live Status section
-                  generateSection(
-                    atTop: true,
-                    title: '目标打印机',
-                    actions: [
-                      if (c.selectedPrinterInfo != null)
-                        IconButtonData(
-                          glyph: AppGlyphs.info,
-                          tooltip: '打印机状态与墨量',
-                          onPressed: _showPrinterInfoSheet,
-                        ),
-                    ],
-                    items: [
-                      DecorationListItem(
-                        leading: const GlyphBadge(
-                          glyph: AppGlyphs.printer,
-                          tone: GlyphTone.connection,
-                        ),
-                        title: Text(
-                          activePrinter?.displayName ??
-                              (c.printers.isEmpty ? '暂无可用打印机' : '选择打印机'),
-                        ),
-                        subtitle: Text(
-                          c.selectedPrinterInfo != null
-                              ? '${_printerStateLabel(c.selectedPrinterInfo!.state)} · 排队 ${c.selectedPrinterInfo!.queuedJobs} 个'
-                              : (c.connectionError ??
-                                    '${c.activeServer!.name} · ${c.currentUser?.username ?? "未验证"}'),
-                        ),
-                        trailing: const GlyphIcon(Glyphs.chevronForward),
-                        onPressed: _showPrinterPicker,
-                      ),
-                      DecorationListItem(
-                        leading: const GlyphBadge(
-                          glyph: AppGlyphs.sliders,
-                          tone: GlyphTone.settings,
-                        ),
-                        title: const Text('打印参数'),
-                        subtitle: Text(_settingsSummary(c.printSettings)),
-                        trailing: const GlyphIcon(Glyphs.chevronForward),
-                        onPressed: _showPrintOptionsSheet,
-                      ),
-                      DecorationListItem(
-                        leading: const GlyphBadge(
-                          glyph: AppGlyphs.bookmark,
-                          tone: GlyphTone.data,
-                        ),
-                        title: const Text('打印预置'),
-                        subtitle: Text(
-                          c.presets.isEmpty
-                              ? '管理跨设备同步的参数方案'
-                              : '已保存 ${c.presets.length} 组预置${c.defaultPreset != null ? " · 默认：${c.defaultPreset!.name}" : ""}',
-                        ),
-                        trailing: const GlyphIcon(Glyphs.chevronForward),
-                        onPressed: _showPresetsSheet,
-                      ),
-                    ],
-                  ),
-                ],
-
-                // Quick Add & Native Bridges Bar
+            onRefresh: () {
+              AppHaptics.light();
+              c.refreshServerOverview();
+            },
+            children: [
+              if (c.activeServer == null)
                 generateSection(
-                  title: '快速添加与拼版',
+                  atTop: true,
+                  title: '服务器',
                   items: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
+                    DecorationListItem(
+                      leading: const GlyphBadge(
+                        glyph: AppGlyphs.server,
+                        tone: GlyphTone.connection,
+                      ),
+                      title: const Text('连接服务器'),
+                      trailing: const GlyphIcon(Glyphs.chevronForward),
+                      onPressed: widget.onOpenSettings,
+                    ),
+                  ],
+                )
+              else
+                generateSection(
+                  atTop: true,
+                  title: '打印机',
+                  actions: [
+                    if (c.selectedPrinterInfo != null)
+                      IconButtonData(
+                        glyph: AppGlyphs.info,
+                        tooltip: '详情',
+                        onPressed: _showPrinterInfoSheet,
+                      ),
+                  ],
+                  items: [
+                    DecorationListItem(
+                      leading: const GlyphBadge(
+                        glyph: AppGlyphs.printer,
+                        tone: GlyphTone.connection,
+                      ),
+                      title: Text(
+                        activePrinter?.displayName ??
+                            (c.printers.isEmpty ? '暂无打印机' : '选择打印机'),
+                      ),
+                      subtitle: Text(
+                        c.selectedPrinterInfo != null
+                            ? '${_printerStateLabel(c.selectedPrinterInfo!.state)} · 排队 ${c.selectedPrinterInfo!.queuedJobs}'
+                            : (c.connectionError ?? c.activeServer!.name),
+                      ),
+                      trailing: const GlyphIcon(Glyphs.chevronForward),
+                      onPressed: _showPrinterPicker,
+                    ),
+                    DecorationListItem(
+                      leading: const GlyphBadge(
+                        glyph: AppGlyphs.sliders,
+                        tone: GlyphTone.settings,
+                      ),
+                      title: const Text('打印选项'),
+                      subtitle: Text(_settingsSummary(c.printSettings)),
+                      trailing: const GlyphIcon(Glyphs.chevronForward),
+                      onPressed: _showPrintOptionsSheet,
+                    ),
+                    DecorationListItem(
+                      leading: const GlyphBadge(
+                        glyph: AppGlyphs.bookmark,
+                        tone: GlyphTone.data,
+                      ),
+                      title: const Text('预置方案'),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 6,
                         children: [
-                          TonalButton(
-                            glyph: AppGlyphs.folder,
-                            label: '选择文件',
-                            onPressed: c.pickFilesToQueue,
-                          ),
-                          TonalButton(
-                            glyph: AppGlyphs.camera,
-                            label: '拍照添加',
-                            onPressed: c.capturePhotoToQueue,
-                          ),
-                          TonalButton(
-                            glyph: AppGlyphs.compose,
-                            label: '发票二合一',
-                            onPressed: c.queue.isNotEmpty && !_busyAction
-                                ? () => _runCompose('invoice')
-                                : null,
-                          ),
-                          TonalButton(
-                            glyph: AppGlyphs.image,
-                            label: '证件照拼版',
-                            onPressed: c.queue.isNotEmpty && !_busyAction
-                                ? () => _runCompose('id_card')
-                                : null,
-                          ),
+                          if (c.presets.isNotEmpty)
+                            Text(
+                              '${c.presets.length}',
+                              style: context.listValueStyle,
+                            ),
+                          const GlyphIcon(Glyphs.chevronForward),
                         ],
                       ),
+                      onPressed: _showPresetsSheet,
                     ),
                   ],
-                  footer: '也支持从系统相册、微信、文件管理器直接「分享」一个或多个文件到本 App 自动加入候选队列。',
                 ),
 
-                // Print Candidate Queue
-                generateSection(
-                  title: '打印候选队列 (${c.queue.length})',
-                  actions: [
-                    if (c.queue.isNotEmpty)
-                      IconButtonData(
-                        glyph: AppGlyphs.trash,
-                        tooltip: '清空队列',
-                        onPressed: () async {
-                          final ok = await showConfirmDialog(
-                            context: context,
-                            title: '清空候选队列',
-                            message: '确定要移除所有 ${c.queue.length} 个候选文件吗？',
-                            confirmLabel: '清空',
-                            destructive: true,
-                          );
-                          if (ok) c.clearQueue();
-                        },
+              // Quick Actions
+              const ListHeader(title: '快捷操作'),
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    TonalButton(
+                      glyph: AppGlyphs.folder,
+                      label: '文件',
+                      onPressed: c.pickFilesToQueue,
+                    ),
+                    if (!Platform.isWindows)
+                      TonalButton(
+                        glyph: AppGlyphs.camera,
+                        label: '拍照',
+                        onPressed: c.capturePhotoToQueue,
+                      ),
+                    TonalButton(
+                      glyph: AppGlyphs.compose,
+                      label: '发票拼版',
+                      onPressed: c.queue.isNotEmpty && !_busyAction
+                          ? () => _runCompose('invoice')
+                          : null,
+                    ),
+                    TonalButton(
+                      glyph: AppGlyphs.image,
+                      label: '证件拼版',
+                      onPressed: c.queue.isNotEmpty && !_busyAction
+                          ? () => _runCompose('id_card')
+                          : null,
+                    ),
+                  ],
+                ),
+              ),
+
+              // Print Candidate Queue
+              generateSection(
+                title: c.queue.isEmpty ? '待打印' : '待打印 (${c.queue.length})',
+                actions: [
+                  if (c.queue.isNotEmpty)
+                    IconButtonData(
+                      glyph: AppGlyphs.trash,
+                      tooltip: '清空',
+                      onPressed: () async {
+                        final ok = await showConfirmDialog(
+                          context: context,
+                          title: '清空队列',
+                          message: '确定移除全部 ${c.queue.length} 个文件吗？',
+                          confirmLabel: '清空',
+                          destructive: true,
+                        );
+                        if (ok) c.clearQueue();
+                      },
+                    ),
+                ],
+                items: [
+                  if (c.queue.isEmpty)
+                    DecorationListItem(
+                      leading: GlyphIcon(
+                        AppGlyphs.queue,
+                        color: cs.onSurfaceVariant,
+                      ),
+                      title: const Text('暂无文件'),
+                    )
+                  else ...[
+                    if (canMergePhotos)
+                      DecorationListItem(
+                        leading: const GlyphIcon(AppGlyphs.image),
+                        title: const Text('合并照片排版'),
+                        trailing: Switch(
+                          value: c.mergeQueuePhotos,
+                          onChanged: c.setMergeQueuePhotos,
+                        ),
+                      ),
+                    for (final item in c.queue)
+                      DecorationListItem(
+                        leading: GlyphBadge(
+                          glyph: item.isImage
+                              ? AppGlyphs.image
+                              : AppGlyphs.document,
+                          tone: item.isImage
+                              ? GlyphTone.data
+                              : GlyphTone.system,
+                        ),
+                        title: Text(
+                          item.filename,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text(
+                          [
+                            _sourceLabel(item.source),
+                            if (item.sizeBytes > 0) formatBytes(item.sizeBytes),
+                            if (item.estimatedPages != null)
+                              '${item.estimatedPages} 页',
+                            if (item.isImage && item.rotation != 0)
+                              '${item.rotation}°',
+                            if (item.errorMessage.isNotEmpty) item.errorMessage,
+                          ].join(' · '),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        invalid: item.status == QueuedItemStatus.failed,
+                        trailing: _queueStatusPill(item.status),
+                        onPressed: () => _showItemActions(item),
                       ),
                   ],
-                  items: [
-                    if (c.queue.isEmpty)
-                      DecorationListItem(
-                        leading: GlyphIcon(
-                          AppGlyphs.queue,
-                          color: cs.onSurfaceVariant,
+                ],
+              ),
+
+              if (c.queue.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 16, bottom: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 10,
+                    children: [
+                      FilledButton.icon(
+                        onPressed:
+                            pending.isNotEmpty &&
+                                !c.isPrintingQueue &&
+                                c.activeServer != null
+                            ? _handlePrintAll
+                            : null,
+                        icon: const GlyphIcon(AppGlyphs.printer, size: 20),
+                        label: Text(
+                          c.isPrintingQueue
+                              ? '正在打印…'
+                              : (canMergePhotos && c.mergeQueuePhotos
+                                    ? '合并打印 ${pending.length} 张照片'
+                                    : '开始打印 (${pending.length})'),
                         ),
-                        title: const Text('候选队列为空'),
-                        subtitle: const Text(
-                          '点击上方选择/拍照，或在任意应用中分享文件到 CUPS Web',
-                        ),
-                      )
-                    else ...[
-                      if (canMergePhotos)
-                        DecorationListItem(
-                          leading: const GlyphIcon(AppGlyphs.image),
-                          title: const Text('合并多张照片为单次排版任务'),
-                          subtitle: Text(
-                            '每页 ${c.printSettings.imagesPerPage} 张 · 保留逐图旋转角度',
-                          ),
-                          trailing: Switch(
-                            value: c.mergeQueuePhotos,
-                            onChanged: c.setMergeQueuePhotos,
-                          ),
-                        ),
-                      for (final item in c.queue)
-                        DecorationListItem(
-                          leading: GlyphBadge(
-                            glyph: item.isImage
-                                ? AppGlyphs.image
-                                : AppGlyphs.document,
-                            tone: item.isImage
-                                ? GlyphTone.data
-                                : GlyphTone.system,
-                          ),
-                          title: Text(
-                            item.filename,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          subtitle: Text(
-                            [
-                              _sourceLabel(item.source),
-                              if (item.sizeBytes > 0)
-                                formatBytes(item.sizeBytes),
-                              if (item.estimatedPages != null)
-                                '${item.estimatedPages} 页',
-                              if (item.isImage && item.rotation != 0)
-                                '旋转 ${item.rotation}°',
-                              if (item.errorMessage.isNotEmpty)
-                                item.errorMessage,
-                            ].join(' · '),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          invalid: item.status == QueuedItemStatus.failed,
-                          trailing: _queueStatusPill(item.status),
-                          onPressed: () => _showItemActions(item),
+                      ),
+                      if (c.queue.any(
+                        (e) => e.status == QueuedItemStatus.printed,
+                      ))
+                        OutlinedButton(
+                          onPressed: () => c.clearQueue(onlyCompleted: true),
+                          child: const Text('清除已完成'),
                         ),
                     ],
-                  ],
-                ),
-
-                if (c.queue.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 16, bottom: 24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: 10,
-                      children: [
-                        FilledButton.icon(
-                          onPressed:
-                              pending.isNotEmpty &&
-                                  !c.isPrintingQueue &&
-                                  c.activeServer != null
-                              ? _handlePrintAll
-                              : null,
-                          icon: const GlyphIcon(AppGlyphs.printer, size: 20),
-                          label: Text(
-                            c.isPrintingQueue
-                                ? '正在提交打印…'
-                                : (canMergePhotos && c.mergeQueuePhotos
-                                      ? '合并打印 ${pending.length} 张照片'
-                                      : '打印待处理文件 (${pending.length})'),
-                          ),
-                        ),
-                        if (c.queue.any(
-                          (e) => e.status == QueuedItemStatus.printed,
-                        ))
-                          OutlinedButton(
-                            onPressed: () =>
-                                c.clearQueue(onlyCompleted: true),
-                            child: const Text('清除已提交条目'),
-                          ),
-                      ],
-                    ),
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
         );
       },
@@ -747,18 +744,18 @@ class _PrintPageState extends State<PrintPage> {
   };
 
   String _sourceLabel(String source) => switch (source) {
-    'share' => '系统分享',
-    'view' => '外部打开',
-    'camera' => '相机拍摄',
-    'picker' => '文件选择',
-    'scan' => '扫描件',
+    'share' => '分享',
+    'view' => '打开',
+    'camera' => '拍照',
+    'picker' => '本地',
+    'scan' => '扫描',
     _ => source,
   };
 
   String _printerStateLabel(String state) => switch (state) {
-    'idle' => '空闲就绪',
+    'idle' => '就绪',
     'processing' => '打印中',
-    'stopped' => '已暂停/异常',
+    'stopped' => '异常',
     _ => state.isEmpty ? '未知' : state,
   };
 
@@ -771,10 +768,10 @@ class _PrintPageState extends State<PrintPage> {
     final parts = [
       s.isColor ? '彩色' : '黑白',
       sidesText,
-      '${s.copies}份',
+      '${s.copies} 份',
       s.driverOptions.pageSize?.label ?? s.paperSize,
-      if (s.numberUp > 1) '${s.numberUp}合1',
-      if (s.pageRange.isNotEmpty) '页:${s.pageRange}',
+      if (s.numberUp > 1) '${s.numberUp} 合 1',
+      if (s.pageRange.isNotEmpty) '页 ${s.pageRange}',
       if (s.watermarkText.isNotEmpty) '水印',
     ];
     return parts.join(' · ');
@@ -814,6 +811,24 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
     c.updatePrintSettings(next);
   }
 
+  String _scalingLabel(PrintSettings s) => switch (s.printScaling) {
+    'auto' => '自动',
+    'auto-fit' => '自动适应',
+    'fit' => '适应页面',
+    'fill' => '铺满裁剪',
+    'none' => '原始尺寸',
+    'custom' => '${s.scalePercent}%',
+    _ => s.printScaling,
+  };
+
+  String _layoutLabel(String layout) => switch (layout) {
+    'lrtb' => '从左到右',
+    'rltb' => '从右到左',
+    'tblr' => '从上到下',
+    'tbrl' => '从上到下（右起）',
+    _ => layout,
+  };
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -824,10 +839,10 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
         final trays = c.selectedPrinterInfo?.mediaSourceSupported ?? const [];
 
         return AppPageScaffold(
-          title: '打印参数设置',
+          title: '打印选项',
           actions: [
             IconButton(
-              tooltip: '重置默认',
+              tooltip: '重置',
               icon: const GlyphIcon(AppGlyphs.refresh),
               onPressed: () {
                 AppHaptics.medium();
@@ -852,15 +867,14 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
               },
             ),
           ],
-          body: SectionsView(
+          body: AppContentView(
             children: [
               generateSection(
                 atTop: true,
-                title: '基础设置',
+                title: '基础',
                 items: [
                   DecorationListItem(
                     title: const Text('彩色打印'),
-                    subtitle: Text(s.isColor ? '彩色模式' : '黑白/灰度模式'),
                     trailing: Switch(
                       value: s.isColor,
                       onChanged: (v) {
@@ -870,11 +884,11 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
                     ),
                   ),
                   DecorationListItem(
-                    title: const Text('双面模式'),
+                    title: const Text('双面打印'),
                     trailing: Text(
                       switch (s.sides) {
-                        'two-sided-long-edge' => '双面长边',
-                        'two-sided-short-edge' => '双面短边',
+                        'two-sided-long-edge' => '长边翻转',
+                        'two-sided-short-edge' => '短边翻转',
                         _ => '单面',
                       },
                       style: context.listValueStyle,
@@ -882,23 +896,19 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
                     onPressed: () async {
                       final v = await showOptionPickerSheet<String>(
                         context: context,
-                        title: '双面模式',
+                        title: '双面打印',
                         selected: s.sides,
                         options: const [
-                          (
-                            value: 'one-sided',
-                            label: '单面打印',
-                            subtitle: 'one-sided',
-                          ),
+                          (value: 'one-sided', label: '单面', subtitle: null),
                           (
                             value: 'two-sided-long-edge',
-                            label: '双面（长边翻转）',
-                            subtitle: '适合纵向装订',
+                            label: '长边翻转',
+                            subtitle: null,
                           ),
                           (
                             value: 'two-sided-short-edge',
-                            label: '双面（短边翻转）',
-                            subtitle: '适合日历/横向翻页',
+                            label: '短边翻转',
+                            subtitle: null,
                           ),
                         ],
                       );
@@ -906,7 +916,7 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
                     },
                   ),
                   DecorationListItem(
-                    title: const Text('打印份数'),
+                    title: const Text('份数'),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       spacing: 8,
@@ -937,7 +947,7 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
                     ),
                   ),
                   DecorationListItem(
-                    title: const Text('页面方向'),
+                    title: const Text('方向'),
                     trailing: Text(
                       switch (s.orientation) {
                         'portrait' => '纵向',
@@ -949,7 +959,7 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
                     onPressed: () async {
                       final v = await showOptionPickerSheet<String>(
                         context: context,
-                        title: '页面方向',
+                        title: '方向',
                         selected: s.orientation,
                         options: const [
                           (value: 'auto', label: '自动', subtitle: null),
@@ -963,10 +973,10 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
                 ],
               ),
               generateSection(
-                title: '纸张与驱动选项',
+                title: '纸张',
                 items: [
                   DecorationListItem(
-                    title: const Text('纸张尺寸'),
+                    title: const Text('尺寸'),
                     trailing: Text(
                       s.driverOptions.pageSize?.label ?? s.paperSize,
                       style: context.listValueStyle,
@@ -976,15 +986,15 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
                         final picked =
                             await showOptionPickerSheet<PrinterChoice?>(
                               context: context,
-                              title: '纸张尺寸（驱动支持）',
+                              title: '纸张尺寸',
                               selected: s.driverOptions.pageSize,
                               options: [
-                                (value: null, label: '标准 A4', subtitle: '默认'),
+                                (value: null, label: 'A4', subtitle: null),
                                 for (final ps in opts.paperSizes)
                                   (
                                     value: ps,
                                     label: ps.label,
-                                    subtitle: ps.borderless ? '无边距' : ps.value,
+                                    subtitle: ps.borderless ? '无边距' : null,
                                   ),
                               ],
                             );
@@ -1017,14 +1027,14 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
                           title: '纸张尺寸',
                           selected: s.paperSize,
                           options: const [
-                            (value: 'A4', label: 'A4', subtitle: '210×297mm'),
-                            (value: 'A5', label: 'A5', subtitle: '148×210mm'),
-                            (value: 'A3', label: 'A3', subtitle: '297×420mm'),
+                            (value: 'A4', label: 'A4', subtitle: null),
+                            (value: 'A5', label: 'A5', subtitle: null),
+                            (value: 'A3', label: 'A3', subtitle: null),
                             (value: 'Letter', label: 'Letter', subtitle: null),
                             (value: 'Legal', label: 'Legal', subtitle: null),
-                            (value: '6inch', label: '6寸照片', subtitle: '4×6"'),
-                            (value: '5inch', label: '5寸照片', subtitle: '5×7"'),
-                            (value: '7inch', label: '7寸照片', subtitle: null),
+                            (value: '6inch', label: '6 寸照片', subtitle: null),
+                            (value: '5inch', label: '5 寸照片', subtitle: null),
+                            (value: '7inch', label: '7 寸照片', subtitle: null),
                           ],
                         );
                         if (v != null) _update(s.copyWith(paperSize: v));
@@ -1032,9 +1042,10 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
                     },
                   ),
                   DecorationListItem(
-                    title: const Text('纸张类型'),
+                    title: const Text('介质'),
                     trailing: Text(
-                      s.driverOptions.mediaType?.label ?? s.paperType,
+                      s.driverOptions.mediaType?.label ??
+                          _paperTypeLabel(s.paperType),
                       style: context.listValueStyle,
                     ),
                     onPressed: () async {
@@ -1042,12 +1053,12 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
                         final picked =
                             await showOptionPickerSheet<PrinterChoice?>(
                               context: context,
-                              title: '介质类型（驱动支持）',
+                              title: '纸张介质',
                               selected: s.driverOptions.mediaType,
                               options: [
-                                (value: null, label: '自动/普通纸', subtitle: null),
+                                (value: null, label: '普通纸', subtitle: null),
                                 for (final m in opts.mediaTypes)
-                                  (value: m, label: m.label, subtitle: m.value),
+                                  (value: m, label: m.label, subtitle: null),
                               ],
                             );
                         _update(
@@ -1060,7 +1071,7 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
                       } else {
                         final v = await showOptionPickerSheet<String>(
                           context: context,
-                          title: '纸张类型',
+                          title: '纸张介质',
                           selected: s.paperType,
                           options: const [
                             (value: 'plain', label: '普通纸', subtitle: null),
@@ -1091,9 +1102,9 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
                               title: '打印质量',
                               selected: s.driverOptions.quality,
                               options: [
-                                (value: null, label: '驱动默认', subtitle: null),
+                                (value: null, label: '默认', subtitle: null),
                                 for (final q in opts.qualities)
-                                  (value: q, label: q.label, subtitle: q.value),
+                                  (value: q, label: q.label, subtitle: null),
                               ],
                             );
                         _update(
@@ -1115,10 +1126,10 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
                       onPressed: () async {
                         final v = await showOptionPickerSheet<String>(
                           context: context,
-                          title: '选择进纸盒',
+                          title: '进纸盒',
                           selected: s.mediaSource,
                           options: [
-                            (value: 'auto', label: '自动选择', subtitle: null),
+                            (value: 'auto', label: '自动', subtitle: null),
                             for (final t in trays)
                               (value: t, label: t, subtitle: null),
                           ],
@@ -1127,33 +1138,23 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
                       },
                     ),
                   DecorationListItem(
-                    title: const Text('缩放方式'),
+                    title: const Text('缩放'),
                     trailing: Text(
-                      s.printScaling == 'custom'
-                          ? '自定义 ${s.scalePercent}%'
-                          : s.printScaling,
+                      _scalingLabel(s),
                       style: context.listValueStyle,
                     ),
                     onPressed: () async {
                       final v = await showOptionPickerSheet<String>(
                         context: context,
-                        title: '缩放方式',
+                        title: '缩放',
                         selected: s.printScaling,
                         options: const [
-                          (value: 'auto', label: '自动 (auto)', subtitle: null),
-                          (
-                            value: 'auto-fit',
-                            label: '自动适应 (auto-fit)',
-                            subtitle: null,
-                          ),
-                          (value: 'fit', label: '适应页面 (fit)', subtitle: null),
-                          (value: 'fill', label: '铺满裁剪 (fill)', subtitle: null),
-                          (value: 'none', label: '原始尺寸 (none)', subtitle: null),
-                          (
-                            value: 'custom',
-                            label: '自定义比例 (10–400%)',
-                            subtitle: null,
-                          ),
+                          (value: 'auto', label: '自动', subtitle: null),
+                          (value: 'auto-fit', label: '自动适应', subtitle: null),
+                          (value: 'fit', label: '适应页面', subtitle: null),
+                          (value: 'fill', label: '铺满裁剪', subtitle: null),
+                          (value: 'none', label: '原始尺寸', subtitle: null),
+                          (value: 'custom', label: '自定义比例', subtitle: null),
                         ],
                       );
                       if (v != null) _update(s.copyWith(printScaling: v));
@@ -1161,7 +1162,7 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
                   ),
                   if (s.printScaling == 'custom')
                     DecorationListItem(
-                      title: Text('缩放比例：${s.scalePercent}%'),
+                      title: Text('缩放比例 · ${s.scalePercent}%'),
                       subtitle: Slider(
                         value: s.scalePercent.toDouble().clamp(10, 400),
                         min: 10,
@@ -1175,43 +1176,38 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
                 ],
               ),
               generateSection(
-                title: '页码、多页合一与手动双面',
+                title: '布局',
                 items: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: FilledInputTheme(
-                      child: TextField(
-                        controller: _pageRangeCtrl,
-                        decoration: const InputDecoration(
-                          hintText: '页码范围（例如 1-5 8 10-12，留空为全部）',
-                        ),
-                      ),
-                    ),
+                  AppInputListItem(
+                    label: '页码范围',
+                    controller: _pageRangeCtrl,
+                    hintText: '全部，如 1-5, 8',
+                    textAlign: TextAlign.end,
                   ),
                   DecorationListItem(
-                    title: const Text('奇偶页筛选（手动双面）'),
+                    title: const Text('奇偶页'),
                     trailing: Text(
                       switch (s.pageSet) {
                         'odd' => '仅奇数页',
                         'even' => '仅偶数页',
                         'even-reverse' => '偶数页倒序',
-                        _ => '全部页面',
+                        _ => '全部',
                       },
                       style: context.listValueStyle,
                     ),
                     onPressed: () async {
                       final v = await showOptionPickerSheet<String>(
                         context: context,
-                        title: '奇偶页筛选',
+                        title: '奇偶页',
                         selected: s.pageSet,
                         options: const [
-                          (value: 'all', label: '全部页面', subtitle: null),
-                          (value: 'odd', label: '仅奇数页', subtitle: '手动双面第一步'),
+                          (value: 'all', label: '全部', subtitle: null),
+                          (value: 'odd', label: '仅奇数页', subtitle: null),
                           (value: 'even', label: '仅偶数页', subtitle: null),
                           (
                             value: 'even-reverse',
-                            label: '偶数页倒序（补空白页）',
-                            subtitle: '翻面后直接放入纸盒',
+                            label: '偶数页倒序',
+                            subtitle: null,
                           ),
                         ],
                       );
@@ -1219,18 +1215,18 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
                     },
                   ),
                   DecorationListItem(
-                    title: const Text('多页合一 (N-up)'),
+                    title: const Text('每张页数'),
                     trailing: Text(
-                      s.numberUp == 1 ? '关闭 (1页/张)' : '${s.numberUp} 页/张',
+                      s.numberUp == 1 ? '1 页' : '${s.numberUp} 合 1',
                       style: context.listValueStyle,
                     ),
                     onPressed: () async {
                       final v = await showOptionPickerSheet<int>(
                         context: context,
-                        title: '每张纸版数',
+                        title: '每张页数',
                         selected: s.numberUp,
                         options: const [
-                          (value: 1, label: '关闭（1页/张）', subtitle: null),
+                          (value: 1, label: '1 页', subtitle: null),
                           (value: 2, label: '2 合 1', subtitle: null),
                           (value: 4, label: '4 合 1', subtitle: null),
                           (value: 6, label: '6 合 1', subtitle: null),
@@ -1243,18 +1239,21 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
                   ),
                   if (s.numberUp > 1) ...[
                     DecorationListItem(
-                      title: const Text('多页排列方向'),
-                      trailing: Text(s.numberUpLayout, style: context.listValueStyle),
+                      title: const Text('排列顺序'),
+                      trailing: Text(
+                        _layoutLabel(s.numberUpLayout),
+                        style: context.listValueStyle,
+                      ),
                       onPressed: () async {
                         final v = await showOptionPickerSheet<String>(
                           context: context,
-                          title: '排列方向',
+                          title: '排列顺序',
                           selected: s.numberUpLayout,
                           options: const [
-                            (value: 'lrtb', label: '从左到右、从上到下 (lrtb)', subtitle: null),
-                            (value: 'rltb', label: '从右到左、从上到下 (rltb)', subtitle: null),
-                            (value: 'tblr', label: '从上到下、从左到右 (tblr)', subtitle: null),
-                            (value: 'tbrl', label: '从上到下、从右到左 (tbrl)', subtitle: null),
+                            (value: 'lrtb', label: '从左到右', subtitle: null),
+                            (value: 'rltb', label: '从右到左', subtitle: null),
+                            (value: 'tblr', label: '从上到下', subtitle: null),
+                            (value: 'tbrl', label: '从上到下（右起）', subtitle: null),
                           ],
                         );
                         if (v != null) _update(s.copyWith(numberUpLayout: v));
@@ -1276,21 +1275,17 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
                 ],
               ),
               generateSection(
-                title: '水印、照片与高级选项',
+                title: '高级',
+                last: true,
                 items: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: FilledInputTheme(
-                      child: TextField(
-                        controller: _watermarkCtrl,
-                        decoration: const InputDecoration(
-                          hintText: '文字水印（留空不添加）',
-                        ),
-                      ),
-                    ),
+                  AppInputListItem(
+                    label: '文字水印',
+                    controller: _watermarkCtrl,
+                    hintText: '无',
+                    textAlign: TextAlign.end,
                   ),
                   DecorationListItem(
-                    title: const Text('多图每页拼图数'),
+                    title: const Text('照片拼图'),
                     trailing: Text(
                       '${s.imagesPerPage} 张/页',
                       style: context.listValueStyle,
@@ -1298,7 +1293,7 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
                     onPressed: () async {
                       final v = await showOptionPickerSheet<int>(
                         context: context,
-                        title: '多张照片每页拼图数',
+                        title: '照片拼图',
                         selected: s.imagesPerPage,
                         options: const [
                           (value: 1, label: '1 张/页', subtitle: null),
@@ -1312,7 +1307,7 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
                     },
                   ),
                   DecorationListItem(
-                    title: const Text('照片日期水印'),
+                    title: const Text('日期水印'),
                     trailing: Switch(
                       value: s.photoDateWatermark,
                       onChanged: (v) {
@@ -1322,7 +1317,7 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
                     ),
                   ),
                   DecorationListItem(
-                    title: const Text('图片反色（省墨/黑底白字反转）'),
+                    title: const Text('反色打印'),
                     trailing: Switch(
                       value: s.invert,
                       onChanged: (v) {
@@ -1332,7 +1327,7 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
                     ),
                   ),
                   DecorationListItem(
-                    title: const Text('压缩大图'),
+                    title: const Text('压缩图片'),
                     trailing: Switch(
                       value: s.compressImages,
                       onChanged: (v) {
@@ -1352,7 +1347,7 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
                     ),
                   ),
                   DecorationListItem(
-                    title: const Text('允许缺失字体自动回退'),
+                    title: const Text('缺失字体回退'),
                     trailing: Switch(
                       value: s.allowFontFallback,
                       onChanged: (v) {
@@ -1363,7 +1358,7 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
                   ),
                   if (c.publicSettings.preprocessAvailable)
                     DecorationListItem(
-                      title: const Text('启用服务端上传预处理'),
+                      title: const Text('上传预处理'),
                       trailing: Switch(
                         value: s.preprocess,
                         onChanged: (v) {
@@ -1380,6 +1375,18 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
       },
     );
   }
+
+  String _paperTypeLabel(String type) => switch (type) {
+    'plain' => '普通纸',
+    'photo' => '相纸',
+    'glossy' => '高光相纸',
+    'matte' => '哑光相纸',
+    'cardstock' => '卡纸',
+    'envelope' => '信封',
+    'labels' => '标签纸',
+    'auto' => '自动',
+    _ => type,
+  };
 }
 
 class _PrintPresetsSheet extends StatefulWidget {
@@ -1398,8 +1405,8 @@ class _PrintPresetsSheetState extends State<_PrintPresetsSheet> {
   Future<void> _saveCurrentAsPreset() async {
     final name = await showTextInputDialog(
       context: context,
-      title: '保存当前参数为预置',
-      hintText: '例如：双面黑白草稿',
+      title: '保存预置',
+      hintText: '预置名称',
       confirmLabel: '保存',
     );
     if (name == null || name.isEmpty || !mounted) return;
@@ -1414,12 +1421,12 @@ class _PrintPresetsSheetState extends State<_PrintPresetsSheet> {
       await c.refreshPresets();
       AppHaptics.success();
       if (mounted) {
-        BannerHost.maybeOf(context)?.show('已保存预置「$name」', level: BannerLevel.success);
+        showAppToast(context, '已保存「$name」', level: BannerLevel.success);
       }
     } catch (e) {
       AppHaptics.error();
       if (mounted) {
-        BannerHost.maybeOf(context)?.show('保存失败：$e', level: BannerLevel.error);
+        showAppToast(context, '保存失败：$e', level: BannerLevel.error);
       }
     } finally {
       client.close();
@@ -1445,7 +1452,7 @@ class _PrintPresetsSheetState extends State<_PrintPresetsSheet> {
       AppHaptics.success();
     } catch (e) {
       if (mounted) {
-        BannerHost.maybeOf(context)?.show('删除失败：$e', level: BannerLevel.error);
+        showAppToast(context, '删除失败：$e', level: BannerLevel.error);
       }
     } finally {
       client.close();
@@ -1462,11 +1469,11 @@ class _PrintPresetsSheetState extends State<_PrintPresetsSheet> {
       await c.refreshPresets();
       AppHaptics.success();
       if (mounted) {
-        BannerHost.maybeOf(context)?.show('已更新全局默认预置', level: BannerLevel.success);
+        showAppToast(context, '已更新默认预置', level: BannerLevel.success);
       }
     } catch (e) {
       if (mounted) {
-        BannerHost.maybeOf(context)?.show('更新失败：$e', level: BannerLevel.error);
+        showAppToast(context, '更新失败：$e', level: BannerLevel.error);
       }
     } finally {
       client.close();
@@ -1479,11 +1486,11 @@ class _PrintPresetsSheetState extends State<_PrintPresetsSheet> {
     return ListenableBuilder(
       listenable: c,
       builder: (context, _) => AppPageScaffold(
-        title: '打印预置',
+        title: '预置方案',
         loading: _busy,
         actions: [
           IconButton(
-            tooltip: '保存当前设置',
+            tooltip: '保存当前',
             icon: const GlyphIcon(AppGlyphs.add),
             onPressed: _saveCurrentAsPreset,
           ),
@@ -1493,34 +1500,28 @@ class _PrintPresetsSheetState extends State<_PrintPresetsSheet> {
             onPressed: () => Navigator.of(context).pop(),
           ),
         ],
-        body: SectionsView(
+        body: AppContentView(
           children: [
             generateSection(
               atTop: true,
-              title: '我的预置（点击套用）',
               items: [
                 if (c.presets.isEmpty)
-                  const DecorationListItem(
-                    title: Text('暂无打印预置'),
-                    subtitle: Text('点击右上角 + 保存当前打印参数'),
-                  )
+                  const DecorationListItem(title: Text('暂无预置'))
                 else
                   for (final preset in c.presets)
                     DecorationListItem(
                       title: Text(preset.name),
-                      subtitle: Text(
-                        c.defaultPreset?.id == preset.id
-                            ? '当前服务器全局默认预置'
-                            : formatIsoShort(preset.updatedAt),
-                      ),
+                      subtitle: c.defaultPreset?.id == preset.id
+                          ? const Text('默认')
+                          : null,
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           if (c.isAdmin)
                             IconButton(
                               tooltip: c.defaultPreset?.id == preset.id
-                                  ? '取消全局默认'
-                                  : '设为全局默认',
+                                  ? '取消默认'
+                                  : '设为默认',
                               icon: GlyphIcon(
                                 AppGlyphs.sparkles,
                                 size: 20,
@@ -1529,7 +1530,9 @@ class _PrintPresetsSheetState extends State<_PrintPresetsSheet> {
                                     : context.colorScheme.onSurfaceVariant,
                               ),
                               onPressed: () => _setServerDefault(
-                                c.defaultPreset?.id == preset.id ? 0 : preset.id,
+                                c.defaultPreset?.id == preset.id
+                                    ? 0
+                                    : preset.id,
                               ),
                             ),
                           IconButton(
@@ -1548,8 +1551,9 @@ class _PrintPresetsSheetState extends State<_PrintPresetsSheet> {
                           ),
                         );
                         Navigator.of(context).pop();
-                        BannerHost.maybeOf(context)?.show(
-                          '已套用预置「${preset.name}」',
+                        showAppToast(
+                          context,
+                          '已应用「${preset.name}」',
                           level: BannerLevel.success,
                         );
                       },

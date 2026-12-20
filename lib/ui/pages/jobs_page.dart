@@ -54,7 +54,6 @@ class _JobsPageState extends State<JobsPage> {
 
   Future<void> _openRecordFile(PrintRecord rec, {bool rendered = false}) async {
     final client = c.api;
-    final banner = BannerHost.maybeOf(context);
     if (client == null) return;
     setState(() => _busy = true);
     try {
@@ -75,12 +74,12 @@ class _JobsPageState extends State<JobsPage> {
             dl.bytes,
             dl.filename,
             mimeType: dl.contentType,
-            source: '历史记录',
+            source: '历史',
           );
         },
       );
     } catch (e) {
-      banner?.show('下载失败：$e', level: BannerLevel.error);
+      if (mounted) showAppToast(context, '下载失败：$e', level: BannerLevel.error);
     } finally {
       client.close();
       if (mounted) setState(() => _busy = false);
@@ -91,13 +90,11 @@ class _JobsPageState extends State<JobsPage> {
     final ok = await showConfirmDialog(
       context: context,
       title: '重新打印',
-      message:
-          '确定将「${rec.filename}」按原参数（${rec.isColor ? "彩色" : "黑白"} · ${rec.copies} 份）重新提交打印吗？',
-      confirmLabel: '立即重打',
+      message: '确定重新打印「${rec.filename}」吗？',
+      confirmLabel: '打印',
     );
     if (!ok || !mounted) return;
     final client = c.api;
-    final banner = BannerHost.maybeOf(context);
     if (client == null) return;
     setState(() => _busy = true);
     try {
@@ -131,11 +128,13 @@ class _JobsPageState extends State<JobsPage> {
         ),
       );
       AppHaptics.success();
-      banner?.show('重打已提交（${res.pages} 页）', level: BannerLevel.success);
+      if (mounted) {
+        showAppToast(context, '已提交（${res.pages} 页）', level: BannerLevel.success);
+      }
       await c.refreshPrintRecords(adminAll: c.isAdmin && _adminAllRecords);
     } catch (e) {
       AppHaptics.error();
-      banner?.show('重打失败：$e', level: BannerLevel.error);
+      if (mounted) showAppToast(context, '打印失败：$e', level: BannerLevel.error);
     } finally {
       client.close();
       if (mounted) setState(() => _busy = false);
@@ -148,10 +147,10 @@ class _JobsPageState extends State<JobsPage> {
       title: rec.filename,
       selected: null,
       options: [
-        (value: 'reprint', label: '一键重新打印', subtitle: '保留原打印参数'),
-        (value: 'preview', label: '预览 / 保存原文件', subtitle: '可分享或重新加入队列'),
+        (value: 'reprint', label: '重新打印', subtitle: null),
+        (value: 'preview', label: '预览原文件', subtitle: null),
         if (rec.hasRenderedPdf)
-          (value: 'rendered', label: '预览渲染后的 PDF', subtitle: '包含排版与水印'),
+          (value: 'rendered', label: '预览排版 PDF', subtitle: null),
       ],
     );
     if (action == null || !mounted) return;
@@ -167,7 +166,6 @@ class _JobsPageState extends State<JobsPage> {
 
   Future<void> _previewBingWallpaper() async {
     final client = c.api;
-    final banner = BannerHost.maybeOf(context);
     if (client == null) return;
     setState(() => _busy = true);
     try {
@@ -185,12 +183,12 @@ class _JobsPageState extends State<JobsPage> {
             bytes,
             'Bing_${wp.date}.jpg',
             mimeType: 'image/jpeg',
-            source: 'Bing壁纸',
+            source: '壁纸',
           );
         },
       );
     } catch (e) {
-      banner?.show('获取 Bing 壁纸失败：$e', level: BannerLevel.error);
+      if (mounted) showAppToast(context, '加载失败：$e', level: BannerLevel.error);
     } finally {
       client.close();
       if (mounted) setState(() => _busy = false);
@@ -221,9 +219,7 @@ class _JobsPageState extends State<JobsPage> {
       AppHaptics.selection();
       await c.refreshScheduledPrints();
     } catch (e) {
-      if (mounted) {
-        BannerHost.maybeOf(context)?.show('更新失败：$e', level: BannerLevel.error);
-      }
+      if (mounted) showAppToast(context, '更新失败：$e', level: BannerLevel.error);
     } finally {
       client.close();
       if (mounted) setState(() => _busy = false);
@@ -238,17 +234,12 @@ class _JobsPageState extends State<JobsPage> {
       await client.runScheduledPrintNow(task.id);
       AppHaptics.success();
       if (mounted) {
-        BannerHost.maybeOf(context)?.show(
-          '已触发定时任务「${task.name}」',
-          level: BannerLevel.success,
-        );
+        showAppToast(context, '已执行「${task.name}」', level: BannerLevel.success);
       }
       await c.refreshScheduledPrints();
     } catch (e) {
       AppHaptics.error();
-      if (mounted) {
-        BannerHost.maybeOf(context)?.show('执行失败：$e', level: BannerLevel.error);
-      }
+      if (mounted) showAppToast(context, '执行失败：$e', level: BannerLevel.error);
     } finally {
       client.close();
       if (mounted) setState(() => _busy = false);
@@ -258,7 +249,7 @@ class _JobsPageState extends State<JobsPage> {
   Future<void> _deleteScheduled(ScheduledPrint task) async {
     final ok = await showConfirmDialog(
       context: context,
-      title: '删除定时打印',
+      title: '删除定时任务',
       message: '确定删除「${task.name}」吗？',
       confirmLabel: '删除',
       destructive: true,
@@ -272,14 +263,20 @@ class _JobsPageState extends State<JobsPage> {
       AppHaptics.success();
       await c.refreshScheduledPrints();
     } catch (e) {
-      if (mounted) {
-        BannerHost.maybeOf(context)?.show('删除失败：$e', level: BannerLevel.error);
-      }
+      if (mounted) showAppToast(context, '删除失败：$e', level: BannerLevel.error);
     } finally {
       client.close();
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  String _scheduleTypeLabel(String type) => switch (type) {
+    'daily' => '每天',
+    'weekly' => '每周',
+    'monthly' => '每月',
+    'once' => '单次',
+    _ => type,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -304,34 +301,51 @@ class _JobsPageState extends State<JobsPage> {
             },
           ),
         ],
-        body: PullRefresh(
+        body: AppContentView(
           refreshing: _busy,
-          onRefresh: _refreshCurrentTab,
-          child: SectionsView(
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  vertical: segmentedControlOverhangY,
-                ),
-                child: SegmentedControl<_JobsTab>(
-                  value: _tab,
-                  segments: const [
-                    (_JobsTab.active, '活动队列'),
-                    (_JobsTab.records, '打印记录'),
-                    (_JobsTab.scheduled, '定时打印'),
-                  ],
-                  onChanged: (next) {
-                    AppHaptics.selection();
-                    setState(() => _tab = next);
-                    _refreshCurrentTab();
-                  },
-                ),
+          onRefresh: () {
+            AppHaptics.light();
+            _refreshCurrentTab();
+          },
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                vertical: segmentedControlOverhangY,
               ),
-              if (_tab == _JobsTab.active) _buildActiveJobs(),
-              if (_tab == _JobsTab.records) _buildPrintRecords(),
-              if (_tab == _JobsTab.scheduled) _buildScheduledPrints(),
-            ],
-          ),
+              child: SegmentedControl<_JobsTab>(
+                value: _tab,
+                segments: const [
+                  (_JobsTab.active, '进行中'),
+                  (_JobsTab.records, '历史'),
+                  (_JobsTab.scheduled, '定时'),
+                ],
+                onChanged: (next) {
+                  AppHaptics.selection();
+                  setState(() => _tab = next);
+                  _refreshCurrentTab();
+                },
+              ),
+            ),
+            PageTransitionSwitcher(
+              duration: context.motionDuration(
+                const Duration(milliseconds: 220),
+              ),
+              transitionBuilder: (child, primary, secondary) =>
+                  FadeThroughTransition(
+                    animation: primary,
+                    secondaryAnimation: secondary,
+                    child: child,
+                  ),
+              child: KeyedSubtree(
+                key: ValueKey(_tab),
+                child: switch (_tab) {
+                  _JobsTab.active => _buildActiveJobs(),
+                  _JobsTab.records => _buildPrintRecords(),
+                  _JobsTab.scheduled => _buildScheduledPrints(),
+                },
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -339,13 +353,11 @@ class _JobsPageState extends State<JobsPage> {
 
   Widget _buildActiveJobs() {
     return generateSection(
-      title: 'CUPS 活动任务 (${c.cupsJobs.length})',
+      atTop: true,
+      title: c.cupsJobs.isEmpty ? null : '进行中 (${c.cupsJobs.length})',
       items: [
         if (c.cupsJobs.isEmpty)
-          const DecorationListItem(
-            title: Text('当前没有活动打印任务'),
-            subtitle: Text('下拉可刷新 CUPS 实时队列'),
-          )
+          const DecorationListItem(title: Text('暂无进行中的任务'))
         else
           for (final job in c.cupsJobs)
             DecorationListItem(
@@ -359,7 +371,7 @@ class _JobsPageState extends State<JobsPage> {
                   job.printerName,
                   job.user,
                   '${job.sizeKb} KB',
-                  if (job.sheetsCompleted > 0) '已完成 ${job.sheetsCompleted} 页',
+                  if (job.sheetsCompleted > 0) '${job.sheetsCompleted} 页',
                   if (job.stateReasons.isNotEmpty) job.stateReasons.join(', '),
                 ].join(' · '),
               ),
@@ -374,12 +386,12 @@ class _JobsPageState extends State<JobsPage> {
                         : StatusTone.accent,
                   ),
                   IconButton(
-                    tooltip: '取消任务',
+                    tooltip: '取消',
                     icon: const GlyphIcon(Glyphs.close, size: 18),
                     onPressed: () async {
                       final ok = await showConfirmDialog(
                         context: context,
-                        title: '取消 CUPS 任务 #${job.id}',
+                        title: '取消任务 #${job.id}',
                         message: '确定取消「${job.name}」吗？',
                         confirmLabel: '取消任务',
                         destructive: true,
@@ -395,13 +407,15 @@ class _JobsPageState extends State<JobsPage> {
   }
 
   Widget _buildPrintRecords() {
-    return SectionColumn(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (c.isAdmin)
+        if (c.isAdmin) ...[
           generateSection(
+            atTop: true,
             items: [
               DecorationListItem(
-                title: const Text('查看全部用户记录（管理员）'),
+                title: const Text('全部用户记录'),
                 trailing: Switch(
                   value: _adminAllRecords,
                   onChanged: (v) {
@@ -413,14 +427,15 @@ class _JobsPageState extends State<JobsPage> {
               ),
             ],
           ),
+        ],
         generateSection(
-          title: '历史记录 (${c.printRecords.length})',
+          atTop: !c.isAdmin,
+          title: c.printRecords.isEmpty
+              ? null
+              : '打印记录 (${c.printRecords.length})',
           items: [
             if (c.printRecords.isEmpty)
-              const DecorationListItem(
-                title: Text('暂无打印历史记录'),
-                subtitle: Text('提交打印后记录将显示在此处，支持下载原件与一键重打'),
-              )
+              const DecorationListItem(title: Text('暂无打印记录'))
             else
               for (final rec in c.printRecords)
                 DecorationListItem(
@@ -437,13 +452,13 @@ class _JobsPageState extends State<JobsPage> {
                     [
                       if (_adminAllRecords && rec.username.isNotEmpty)
                         rec.username,
-                      '${rec.pages}页 × ${rec.copies}份',
+                      '${rec.pages} 页 × ${rec.copies} 份',
                       rec.isColor ? '彩色' : '黑白',
                       formatIsoShort(rec.createdAt),
                     ].join(' · '),
                   ),
                   trailing: StatusPill(
-                    label: rec.status == 'printed' ? '已打印' : rec.status,
+                    label: rec.status == 'printed' ? '已完成' : rec.status,
                     tone: rec.status == 'printed'
                         ? StatusTone.success
                         : StatusTone.neutral,
@@ -457,17 +472,18 @@ class _JobsPageState extends State<JobsPage> {
   }
 
   Widget _buildScheduledPrints() {
-    return SectionColumn(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         generateSection(
+          atTop: true,
           items: [
             DecorationListItem(
               leading: const GlyphBadge(
                 glyph: AppGlyphs.image,
                 tone: GlyphTone.data,
               ),
-              title: const Text('今日 Bing 每日壁纸'),
-              subtitle: const Text('预览今日壁纸或添加到打印候选队列'),
+              title: const Text('每日壁纸'),
               trailing: const GlyphIcon(Glyphs.chevronForward),
               onPressed: _previewBingWallpaper,
             ),
@@ -476,20 +492,19 @@ class _JobsPageState extends State<JobsPage> {
                 glyph: AppGlyphs.calendar,
                 tone: GlyphTone.connection,
               ),
-              title: const Text('新建定时打印任务'),
-              subtitle: const Text('支持单文件、多图照片队列或 Bing 每日壁纸'),
+              title: const Text('新建定时任务'),
               trailing: const GlyphIcon(Glyphs.chevronForward),
               onPressed: _createScheduledTaskSheet,
             ),
           ],
         ),
         generateSection(
-          title: '已配置的定时任务 (${c.scheduledPrints.length})',
+          title: c.scheduledPrints.isEmpty
+              ? '定时任务'
+              : '定时任务 (${c.scheduledPrints.length})',
           items: [
             if (c.scheduledPrints.isEmpty)
-              const DecorationListItem(
-                title: Text('暂无定时打印任务'),
-              )
+              const DecorationListItem(title: Text('暂无定时任务'))
             else
               for (final task in c.scheduledPrints)
                 DecorationListItem(
@@ -497,14 +512,14 @@ class _JobsPageState extends State<JobsPage> {
                   subtitle: Text(
                     [
                       task.source == 'bing'
-                          ? 'Bing 每日壁纸'
+                          ? '每日壁纸'
                           : (task.files.isNotEmpty
                                 ? '照片队列 (${task.submittedCount}/${task.files.length})'
                                 : task.filename),
-                      '${task.scheduleType} ${task.scheduleTime}',
+                      '${_scheduleTypeLabel(task.scheduleType)} ${task.scheduleTime}',
                       if (task.nextRunAt.isNotEmpty)
-                        '下次：${formatIsoShort(task.nextRunAt)}',
-                      if (task.lastError.isNotEmpty) '错误：${task.lastError}',
+                        '下次 ${formatIsoShort(task.nextRunAt)}',
+                      if (task.lastError.isNotEmpty) task.lastError,
                     ].join(' · '),
                   ),
                   trailing: Switch(
@@ -517,8 +532,8 @@ class _JobsPageState extends State<JobsPage> {
                       title: task.name.isNotEmpty ? task.name : '定时任务',
                       selected: null,
                       options: const [
-                        (value: 'run', label: '立即执行一次', subtitle: '异步触发打印'),
-                        (value: 'delete', label: '删除任务', subtitle: null),
+                        (value: 'run', label: '立即执行', subtitle: null),
+                        (value: 'delete', label: '删除', subtitle: null),
                       ],
                     );
                     if (op == 'run') await _runScheduledNow(task);
@@ -561,23 +576,30 @@ class _CreateScheduledSheetState extends State<_CreateScheduledSheet> {
     super.dispose();
   }
 
+  String _scheduleTypeLabel(String type) => switch (type) {
+    'daily' => '每天',
+    'weekly' => '每周',
+    'monthly' => '每月',
+    'once' => '单次',
+    _ => type,
+  };
+
   Future<void> _submit() async {
     final client = c.api;
-    final banner = BannerHost.maybeOf(context);
     if (client == null) return;
     if (c.printSettings.printerUri.isEmpty) {
-      banner?.show('请先在打印页选择打印机', level: BannerLevel.warning);
+      showAppToast(context, '请先选择打印机', level: BannerLevel.warning);
       return;
     }
     if (_source != 'bing' && _pickedFiles.isEmpty) {
-      banner?.show('请选择至少一个文件', level: BannerLevel.warning);
+      showAppToast(context, '请选择文件', level: BannerLevel.warning);
       return;
     }
     setState(() => _submitting = true);
     try {
       await client.createScheduledPrint(
         name: _nameCtrl.text.trim().isEmpty
-            ? (_source == 'bing' ? 'Bing 每日壁纸' : _pickedFiles.first.filename)
+            ? (_source == 'bing' ? '每日壁纸' : _pickedFiles.first.filename)
             : _nameCtrl.text.trim(),
         printSettings: c.printSettings,
         scheduleType: _scheduleType,
@@ -595,7 +617,7 @@ class _CreateScheduledSheetState extends State<_CreateScheduledSheet> {
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
       AppHaptics.error();
-      banner?.show('创建失败：$e', level: BannerLevel.error);
+      if (mounted) showAppToast(context, '创建失败：$e', level: BannerLevel.error);
     } finally {
       client.close();
       if (mounted) setState(() => _submitting = false);
@@ -605,7 +627,7 @@ class _CreateScheduledSheetState extends State<_CreateScheduledSheet> {
   @override
   Widget build(BuildContext context) {
     return AppPageScaffold(
-      title: '新建定时打印',
+      title: '新建定时任务',
       loading: _submitting,
       actions: [
         IconButton(
@@ -614,46 +636,53 @@ class _CreateScheduledSheetState extends State<_CreateScheduledSheet> {
           onPressed: () => Navigator.of(context).pop(false),
         ),
       ],
-      body: SectionsView(
+      body: AppContentView(
         children: [
+          Padding(
+            padding: const EdgeInsets.only(
+              bottom: segmentedControlOverhangY + 4,
+            ),
+            child: SegmentedControl<String>(
+              value: _source,
+              segments: const [('upload', '上传文件'), ('bing', '每日壁纸')],
+              onChanged: (v) {
+                AppHaptics.selection();
+                setState(() => _source = v);
+              },
+            ),
+          ),
           generateSection(
             atTop: true,
-            title: '任务来源',
             items: [
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: SegmentedControl<String>(
-                  value: _source,
-                  segments: const [
-                    ('upload', '上传文件'),
-                    ('bing', 'Bing 每日壁纸'),
-                  ],
-                  onChanged: (v) {
-                    AppHaptics.selection();
-                    setState(() => _source = v);
-                  },
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: FilledInputTheme(
-                  child: TextField(
-                    controller: _nameCtrl,
-                    decoration: const InputDecoration(hintText: '任务名称'),
-                  ),
-                ),
+              AppInputListItem(
+                label: '名称',
+                controller: _nameCtrl,
+                hintText: '可选',
+                textAlign: TextAlign.end,
               ),
               if (_source == 'upload')
                 DecorationListItem(
-                  title: Text(
-                    _pickedFiles.isEmpty
-                        ? '选择文件（单文件或多张照片队列）'
-                        : '已选 ${_pickedFiles.length} 个文件',
-                  ),
+                  title: const Text('文件'),
                   subtitle: _pickedFiles.isNotEmpty
-                      ? Text(_pickedFiles.map((e) => e.filename).join(', '))
+                      ? Text(
+                          _pickedFiles.map((e) => e.filename).join(', '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        )
                       : null,
-                  trailing: const GlyphIcon(Glyphs.chevronForward),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 6,
+                    children: [
+                      Text(
+                        _pickedFiles.isEmpty
+                            ? '选择'
+                            : '${_pickedFiles.length} 个',
+                        style: context.listValueStyle,
+                      ),
+                      const GlyphIcon(Glyphs.chevronForward),
+                    ],
+                  ),
                   onPressed: () async {
                     final files = await NativeBridge.instance.pickFiles(
                       allowMultiple: true,
@@ -665,7 +694,7 @@ class _CreateScheduledSheetState extends State<_CreateScheduledSheet> {
                 ),
               if (_source == 'upload' && _pickedFiles.length > 1)
                 DecorationListItem(
-                  title: const Text('照片队列循环打印'),
+                  title: const Text('循环打印'),
                   trailing: Switch(
                     value: _loop,
                     onChanged: (v) => setState(() => _loop = v),
@@ -674,21 +703,24 @@ class _CreateScheduledSheetState extends State<_CreateScheduledSheet> {
             ],
           ),
           generateSection(
-            title: '执行计划',
+            title: '计划',
             items: [
               DecorationListItem(
-                title: const Text('周期类型'),
-                trailing: Text(_scheduleType, style: context.listValueStyle),
+                title: const Text('频率'),
+                trailing: Text(
+                  _scheduleTypeLabel(_scheduleType),
+                  style: context.listValueStyle,
+                ),
                 onPressed: () async {
                   final v = await showOptionPickerSheet<String>(
                     context: context,
-                    title: '周期类型',
+                    title: '频率',
                     selected: _scheduleType,
                     options: const [
-                      (value: 'daily', label: '每天 (daily)', subtitle: null),
-                      (value: 'weekly', label: '每周 (weekly)', subtitle: null),
-                      (value: 'monthly', label: '每月 (monthly)', subtitle: null),
-                      (value: 'once', label: '单次 (once)', subtitle: null),
+                      (value: 'daily', label: '每天', subtitle: null),
+                      (value: 'weekly', label: '每周', subtitle: null),
+                      (value: 'monthly', label: '每月', subtitle: null),
+                      (value: 'once', label: '单次', subtitle: null),
                     ],
                   );
                   if (v != null) setState(() => _scheduleType = v);
@@ -696,12 +728,15 @@ class _CreateScheduledSheetState extends State<_CreateScheduledSheet> {
               ),
               if (_scheduleType == 'weekly')
                 DecorationListItem(
-                  title: const Text('每周几执行'),
-                  trailing: Text('周 $_weekday', style: context.listValueStyle),
+                  title: const Text('星期'),
+                  trailing: Text(
+                    _weekday == 0 ? '周日' : '周 $_weekday',
+                    style: context.listValueStyle,
+                  ),
                   onPressed: () async {
                     final v = await showOptionPickerSheet<int>(
                       context: context,
-                      title: '选择星期',
+                      title: '星期',
                       selected: _weekday,
                       options: const [
                         (value: 1, label: '周一', subtitle: null),
@@ -718,39 +753,34 @@ class _CreateScheduledSheetState extends State<_CreateScheduledSheet> {
                 ),
               if (_scheduleType == 'monthly')
                 DecorationListItem(
-                  title: const Text('每月几号执行'),
+                  title: const Text('日期'),
                   trailing: Text('$_day 日', style: context.listValueStyle),
                   onPressed: () async {
                     final v = await showOptionPickerSheet<int>(
                       context: context,
-                      title: '选择日期',
+                      title: '日期',
                       selected: _day,
                       options: [
                         for (var d = 1; d <= 28; d++)
-                          (value: d, label: '每月 $d 日', subtitle: null),
+                          (value: d, label: '$d 日', subtitle: null),
                       ],
                     );
                     if (v != null) setState(() => _day = v);
                   },
                 ),
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: FilledInputTheme(
-                  child: TextField(
-                    controller: _timeCtrl,
-                    decoration: const InputDecoration(
-                      hintText: '执行时间（HH:MM，如 08:30）',
-                    ),
-                  ),
-                ),
+              AppInputListItem(
+                label: '时间',
+                controller: _timeCtrl,
+                hintText: '08:00',
+                textAlign: TextAlign.end,
               ),
             ],
           ),
           Padding(
-            padding: const EdgeInsets.only(top: 16),
+            padding: const EdgeInsets.only(top: 20),
             child: FilledButton(
               onPressed: _submitting ? null : _submit,
-              child: const Text('创建定时任务'),
+              child: const Text('创建'),
             ),
           ),
         ],

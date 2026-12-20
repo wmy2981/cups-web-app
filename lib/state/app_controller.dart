@@ -403,8 +403,8 @@ class AppController extends ChangeNotifier {
     if (notifyBanner) {
       AppHaptics.success();
       final msg = added.length == 1
-          ? '已加入打印候选队列：${added.first.filename}'
-          : '已加入 ${added.length} 个文件到打印候选队列';
+          ? '已加入队列：${added.first.filename}'
+          : '已加入 ${added.length} 个文件';
       _banner(msg, BannerLevel.success);
     }
   }
@@ -429,7 +429,7 @@ class AppController extends ChangeNotifier {
     notifyListeners();
     await _persist();
     AppHaptics.success();
-    _banner('已添加到打印候选队列：$filename', BannerLevel.success);
+    _banner('已加入队列：$filename', BannerLevel.success);
     return item;
   }
 
@@ -715,7 +715,7 @@ class AppController extends ChangeNotifier {
       } else if (okCount > 0 && failCount > 0) {
         _banner('成功 $okCount 个，失败 $failCount 个', BannerLevel.warning);
       } else if (failCount > 0) {
-        _banner('打印提交失败，请检查打印机和队列详情', BannerLevel.error);
+        _banner('打印失败，请检查打印机状态', BannerLevel.error);
       }
       return (
         succeeded: okCount,
