@@ -6,6 +6,12 @@
 
 ## [未发布]
 
+## [0.4.1] - 2026-12-20
+
+### 优化与变更
+
+- **管理页 API 密钥**：将密钥列表从「账户」区移入「服务管理 → API 密钥」子抽屉，子抽屉内展示密钥详情、说明、刷新与浏览器管理入口。
+
 ## [0.4.0] - 2026-12-20
 
 ### 新增
@@ -39,6 +45,7 @@
 - **关于页**：移除「关于」分组的项目图标，文本与列表对齐统一。
 - **部署感知**：当服务端 `localDevices=false` 时隐藏扫描入口并禁用驱动管理，仅管理员显示管理页签。
 - **默认预置**：首次连接且本地无打印设置时自动套用服务端默认预置，恢复默认时优先还原服务端默认预置；预处理状态统一以提示展示。
+
 ### 修复
 
 - **单文件定时任务因 `orientation=auto` 被服务端拒绝**：单文件定时任务默认纵向，客户端与服务端约束保持一致。
@@ -113,7 +120,8 @@
 - **主题与图标**：基于 `prism_ui` 构建，支持可配置主题样式（默认关闭液态玻璃、开启动态取色、深浅色跟随系统、开启触觉反馈），并配备自定义原生矢量图标与 Android 自适应图标。
 - **自动化工程流程**：配置 GitHub Actions CI 检查与基于语义化版本标签的多架构 Android APK 自动发行工作流。
 
-[未发布]: https://github.com/wmy2981/cups-web-app/compare/v0.4.0...HEAD
+[未发布]: https://github.com/wmy2981/cups-web-app/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/wmy2981/cups-web-app/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/wmy2981/cups-web-app/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/wmy2981/cups-web-app/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/wmy2981/cups-web-app/compare/v0.2.0...v0.3.0

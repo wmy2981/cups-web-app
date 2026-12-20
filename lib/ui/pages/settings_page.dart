@@ -12,7 +12,7 @@ import '../widgets/common_widgets.dart';
 
 const String _appRepoUrl = 'https://github.com/wmy2981/cups-web-app';
 const String _upstreamRepoUrl = 'https://github.com/hanxi/cups-web';
-const String _appVersion = 'v0.4.0';
+const String _appVersion = 'v0.4.1';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key, required this.controller});
