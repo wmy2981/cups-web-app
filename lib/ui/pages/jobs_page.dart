@@ -1090,6 +1090,7 @@ class _JobsPageState extends State<JobsPage> {
         ],
         generateSection(
           atTop: !c.isAdmin,
+          last: true,
           title: '筛选',
           footer: c.isAdmin && !_adminAllRecords
               ? '开启「全部用户记录」后可按用户名筛选；日期格式 YYYY-MM-DD，留空表示不限'

@@ -755,6 +755,37 @@ void main() {
       expect(find.text('GET /api/version'), findsOneWidget);
     });
 
+    testWidgets('jobs record filter hint stays clear of action buttons', (
+      tester,
+    ) async {
+      final tmpDir = Directory.systemTemp.createTempSync('cups_web_jobs_');
+      addTearDown(() => tmpDir.deleteSync(recursive: true));
+
+      final ctrl = AppController(
+        storage: LocalStorageService(overrideDirectory: tmpDir.path),
+      );
+      await tester.pumpWidget(CupsWebApp(controller: ctrl));
+      await tester.pump();
+      await tester.tap(find.text('任务').first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.tap(find.text('历史').first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+
+      final hint = tester.getRect(
+        find.textContaining('日期格式 YYYY-MM-DD'),
+      );
+      final action = tester.getRect(
+        find.widgetWithText(TonalButton, '应用筛选'),
+      );
+      expect(
+        hint.bottom,
+        lessThanOrEqualTo(action.top + 0.5),
+        reason: 'filter hint must not sit under the action buttons',
+      );
+    });
+
     testWidgets('image preview rotates and reports the new angle', (
       tester,
     ) async {
