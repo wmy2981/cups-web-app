@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -126,16 +128,21 @@ class _AppContentViewState extends State<AppContentView> {
       top: top,
       bottom: widget.bottom + context.bottomInset,
     );
+    final isDesktop =
+        !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
+    final enablePullRefresh = widget.onRefresh != null && !isDesktop;
     final list = ListView(
       controller: widget.controller,
-      physics: widget.onRefresh != null
+      physics: enablePullRefresh
           ? const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics())
-          : const BouncingScrollPhysics(),
+          : (isDesktop
+                ? const ClampingScrollPhysics()
+                : const BouncingScrollPhysics()),
       padding: padding,
       children: widget.children,
     );
 
-    if (widget.onRefresh == null) {
+    if (!enablePullRefresh) {
       return ScrollConfiguration(
         behavior: const AppScrollBehavior(),
         child: list,

@@ -31,6 +31,7 @@ class ThemeSettings {
     this.liquidGlass = LiquidGlassOption.off,
     this.pureBlackDark = false,
     this.hapticEnabled = true,
+    this.sidebarExpanded = true,
   });
 
   final ThemeMode themeMode;
@@ -40,6 +41,7 @@ class ThemeSettings {
   final LiquidGlassOption liquidGlass;
   final bool pureBlackDark;
   final bool hapticEnabled;
+  final bool sidebarExpanded;
 
   Color get seedColor => Color(seedColorValue);
 
@@ -51,6 +53,7 @@ class ThemeSettings {
     LiquidGlassOption? liquidGlass,
     bool? pureBlackDark,
     bool? hapticEnabled,
+    bool? sidebarExpanded,
   }) {
     return ThemeSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -60,6 +63,7 @@ class ThemeSettings {
       liquidGlass: liquidGlass ?? this.liquidGlass,
       pureBlackDark: pureBlackDark ?? this.pureBlackDark,
       hapticEnabled: hapticEnabled ?? this.hapticEnabled,
+      sidebarExpanded: sidebarExpanded ?? this.sidebarExpanded,
     );
   }
 
@@ -71,6 +75,7 @@ class ThemeSettings {
     'liquidGlass': liquidGlass.name,
     'pureBlackDark': pureBlackDark,
     'hapticEnabled': hapticEnabled,
+    'sidebarExpanded': sidebarExpanded,
   };
 
   factory ThemeSettings.fromJson(Map<String, dynamic>? json) {
@@ -89,6 +94,7 @@ class ThemeSettings {
       liquidGlass: LiquidGlassOption.fromName(json['liquidGlass'] as String?),
       pureBlackDark: json['pureBlackDark'] as bool? ?? false,
       hapticEnabled: json['hapticEnabled'] as bool? ?? true,
+      sidebarExpanded: json['sidebarExpanded'] as bool? ?? true,
     );
   }
 }

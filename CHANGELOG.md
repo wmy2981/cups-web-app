@@ -6,6 +6,18 @@
 
 ## [未发布]
 
+## [0.3.1] - 2026-12-20
+
+### 优化与变更
+
+- **Windows 侧边导航栏**：Windows 桌面端全面采用与 FlClash 一致的可折叠侧边栏导航（`NavigationSidebar`），支持展开/收起及窄窗口自动切换浮层面板，不再显示移动端底部悬浮栏。
+- **桌面端滚动体验**：禁用 Windows 等桌面端下拉刷新与弹性过滚，改用标准桌面滚动与顶栏刷新按钮。
+
+### 修复
+
+- **Windows 窗口标题栏颜色跟随**：新增原生 Win32 DWM 主题同步，Windows 标题栏、文字与窗口底色实时跟随应用深浅色、纯黑模式与动态主题色。
+- **历史发行说明乱码**：修复 `v0.1.0` 与 `v0.2.0` GitHub Release 发行说明中的字符转义异常。
+
 ## [0.3.0] - 2026-12-20
 
 ### 新增
@@ -62,7 +74,8 @@
 - **主题与图标**：基于 `prism_ui` 构建，支持可配置主题样式（默认关闭液态玻璃、开启动态取色、深浅色跟随系统、开启触觉反馈），并配备自定义原生矢量图标与 Android 自适应图标。
 - **自动化工程流程**：配置 GitHub Actions CI 检查与基于语义化版本标签的多架构 Android APK 自动发行工作流。
 
-[未发布]: https://github.com/wmy2981/cups-web-app/compare/v0.3.0...HEAD
+[未发布]: https://github.com/wmy2981/cups-web-app/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/wmy2981/cups-web-app/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/wmy2981/cups-web-app/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/wmy2981/cups-web-app/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/wmy2981/cups-web-app/releases/tag/v0.1.0

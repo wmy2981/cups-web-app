@@ -1,8 +1,37 @@
 #include "flutter_window.h"
 
+#include <flutter/standard_method_codec.h>
+
+#include <cstdint>
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
+
+namespace {
+
+bool ExtractRgbColorRef(const flutter::EncodableMap& args,
+                        const char* key,
+                        COLORREF* out) {
+  auto it = args.find(flutter::EncodableValue(key));
+  if (it == args.end()) {
+    return false;
+  }
+  uint32_t rgb = 0;
+  if (const auto* v32 = std::get_if<int32_t>(&it->second)) {
+    rgb = static_cast<uint32_t>(*v32);
+  } else if (const auto* v64 = std::get_if<int64_t>(&it->second)) {
+    rgb = static_cast<uint32_t>(*v64);
+  } else {
+    return false;
+  }
+  const BYTE r = static_cast<BYTE>((rgb >> 16) & 0xFF);
+  const BYTE g = static_cast<BYTE>((rgb >> 8) & 0xFF);
+  const BYTE b = static_cast<BYTE>(rgb & 0xFF);
+  *out = RGB(r, g, b);
+  return true;
+}
+
+}  // namespace
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -25,6 +54,39 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+
+  window_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(),
+          "com.cupsweb.cups_web_app/window",
+          &flutter::StandardMethodCodec::GetInstance());
+  window_channel_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+                 result) {
+        if (call.method_name() == "setWindowTheme") {
+          const auto* args =
+              std::get_if<flutter::EncodableMap>(call.arguments());
+          if (args != nullptr) {
+            bool is_dark = false;
+            auto dark_it = args->find(flutter::EncodableValue("dark"));
+            if (dark_it != args->end()) {
+              if (const auto* b = std::get_if<bool>(&dark_it->second)) {
+                is_dark = *b;
+              }
+            }
+            COLORREF caption_color = is_dark ? RGB(28, 28, 30) : RGB(242, 242, 247);
+            COLORREF text_color = is_dark ? RGB(255, 255, 255) : RGB(0, 0, 0);
+            ExtractRgbColorRef(*args, "captionColor", &caption_color);
+            ExtractRgbColorRef(*args, "textColor", &text_color);
+            ApplyTheme(is_dark, caption_color, text_color);
+          }
+          result->Success();
+        } else {
+          result->NotImplemented();
+        }
+      });
+
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -40,6 +102,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  window_channel_.reset();
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }

@@ -1,7 +1,7 @@
 name: cups_web_app
 description: "Native Flutter client for hanxi/cups-web built with prism_ui"
 publish_to: 'none'
-version: 0.3.0+3
+version: 0.3.1+4
 
 environment:
   sdk: '>=3.10.0 <4.0.0'

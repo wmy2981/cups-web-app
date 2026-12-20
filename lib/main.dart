@@ -43,7 +43,7 @@ class CupsWebApp extends StatelessWidget {
             return ViewScope(
               size: size,
               isMobile: size.width < 600,
-              child: child!,
+              child: _WindowThemeSync(child: child!),
             );
           },
           home: HomeShell(controller: controller),
@@ -51,4 +51,36 @@ class CupsWebApp extends StatelessWidget {
       },
     );
   }
+}
+
+class _WindowThemeSync extends StatefulWidget {
+  const _WindowThemeSync({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_WindowThemeSync> createState() => _WindowThemeSyncState();
+}
+
+class _WindowThemeSyncState extends State<_WindowThemeSync> {
+  void _sync() {
+    if (!mounted) return;
+    final cs = context.colorScheme;
+    final isDark = cs.brightness == Brightness.dark;
+    final caption = cs.chromeSurface;
+    NativeBridge.instance.syncWindowsWindowTheme(
+      isDark: isDark,
+      captionColor: caption,
+      textColor: cs.onSurface,
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

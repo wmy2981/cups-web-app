@@ -12,8 +12,17 @@ namespace {
 /// Redefined in case the developer's machine has a Windows SDK older than
 /// version 10.0.22000.0.
 /// See: https://docs.microsoft.com/windows/win32/api/dwmapi/ne-dwmapi-dwmwindowattribute
+#ifndef DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1
+#define DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1 19
+#endif
 #ifndef DWMWA_USE_IMMERSIVE_DARK_MODE
 #define DWMWA_USE_IMMERSIVE_DARK_MODE 20
+#endif
+#ifndef DWMWA_CAPTION_COLOR
+#define DWMWA_CAPTION_COLOR 35
+#endif
+#ifndef DWMWA_TEXT_COLOR
+#define DWMWA_TEXT_COLOR 36
 #endif
 
 constexpr const wchar_t kWindowClassName[] = L"FLUTTER_RUNNER_WIN32_WINDOW";
@@ -118,6 +127,10 @@ Win32Window::Win32Window() {
 Win32Window::~Win32Window() {
   --g_active_window_count;
   Destroy();
+  if (background_brush_ != nullptr) {
+    DeleteObject(background_brush_);
+    background_brush_ = nullptr;
+  }
 }
 
 bool Win32Window::Create(const std::wstring& title,
@@ -213,8 +226,19 @@ Win32Window::MessageHandler(HWND hwnd,
       }
       return 0;
 
+    case WM_ERASEBKGND:
+      if (background_brush_ != nullptr) {
+        RECT rect;
+        GetClientRect(hwnd, &rect);
+        FillRect(reinterpret_cast<HDC>(wparam), &rect, background_brush_);
+        return 1;
+      }
+      break;
+
     case WM_DWMCOLORIZATIONCOLORCHANGED:
-      UpdateTheme(hwnd);
+      if (!has_custom_theme_) {
+        UpdateTheme(hwnd);
+      }
       return 0;
   }
 
@@ -270,6 +294,39 @@ bool Win32Window::OnCreate() {
 
 void Win32Window::OnDestroy() {
   // No-op; provided for subclasses.
+}
+
+void Win32Window::ApplyTheme(bool dark_mode,
+                             COLORREF caption_color,
+                             COLORREF text_color) {
+  if (!window_handle_) {
+    return;
+  }
+  has_custom_theme_ = true;
+
+  if (background_brush_ != nullptr) {
+    DeleteObject(background_brush_);
+  }
+  background_brush_ = CreateSolidBrush(caption_color);
+
+  BOOL enable_dark = dark_mode ? TRUE : FALSE;
+  if (FAILED(DwmSetWindowAttribute(window_handle_,
+                                   DWMWA_USE_IMMERSIVE_DARK_MODE, &enable_dark,
+                                   sizeof(enable_dark)))) {
+    DwmSetWindowAttribute(window_handle_,
+                          DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1,
+                          &enable_dark, sizeof(enable_dark));
+  }
+
+  DwmSetWindowAttribute(window_handle_, DWMWA_CAPTION_COLOR, &caption_color,
+                        sizeof(caption_color));
+  DwmSetWindowAttribute(window_handle_, DWMWA_TEXT_COLOR, &text_color,
+                        sizeof(text_color));
+
+  SetWindowPos(window_handle_, nullptr, 0, 0, 0, 0,
+               SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE |
+                   SWP_FRAMECHANGED);
+  InvalidateRect(window_handle_, nullptr, TRUE);
 }
 
 void Win32Window::UpdateTheme(HWND const window) {

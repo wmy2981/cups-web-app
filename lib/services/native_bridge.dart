@@ -99,6 +99,7 @@ class NativeBridge {
   static final NativeBridge instance = NativeBridge._();
 
   static const _methodChannel = MethodChannel('com.cupsweb.cups_web_app/bridge');
+  static const _windowChannel = MethodChannel('com.cupsweb.cups_web_app/window');
   static const _shareEventChannel = EventChannel(
     'com.cupsweb.cups_web_app/share_events',
   );
@@ -109,6 +110,7 @@ class NativeBridge {
   Stream<List<NativeFileInfo>>? _sharedFilesStream;
   Stream<String>? _shortcutStream;
   List<String> _startupArguments = const [];
+  (bool, int, int)? _lastWindowTheme;
 
   bool get _isWindows => !kIsWeb && Platform.isWindows;
 
@@ -372,6 +374,30 @@ class NativeBridge {
       return openUrl(url);
     } catch (_) {}
     return openUrl(url);
+  }
+
+  /// Syncs the native Windows title bar and window background colors with the
+  /// active Flutter theme (DWM immersive dark mode, caption color, text color).
+  Future<void> syncWindowsWindowTheme({
+    required bool isDark,
+    required Color captionColor,
+    required Color textColor,
+  }) async {
+    if (!_isWindows) return;
+    final captionRgb = captionColor.toARGB32() & 0x00FFFFFF;
+    final textRgb = textColor.toARGB32() & 0x00FFFFFF;
+    final next = (isDark, captionRgb, textRgb);
+    if (_lastWindowTheme == next) return;
+    _lastWindowTheme = next;
+    try {
+      await _windowChannel.invokeMethod<void>('setWindowTheme', {
+        'dark': isDark,
+        'captionColor': captionRgb,
+        'textColor': textRgb,
+      });
+    } on MissingPluginException {
+      // Ignored in tests or non-Windows runners.
+    } catch (_) {}
   }
 
   Future<void> setKeepScreenOn(bool enabled) async {

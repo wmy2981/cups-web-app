@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/prism_ui.dart';
 
@@ -71,6 +74,14 @@ class _HomeShellState extends State<HomeShell>
     NavigationDockDestination(glyph: AppGlyphs.scan, label: '扫描'),
     NavigationDockDestination(glyph: AppGlyphs.admin, label: '管理'),
     NavigationDockDestination(glyph: AppGlyphs.settings, label: '设置'),
+  ];
+
+  static const _sidebarDestinations = [
+    SidebarDestination(glyph: AppGlyphs.printer, label: '打印'),
+    SidebarDestination(glyph: AppGlyphs.history, label: '任务'),
+    SidebarDestination(glyph: AppGlyphs.scan, label: '扫描'),
+    SidebarDestination(glyph: AppGlyphs.admin, label: '管理'),
+    SidebarDestination(glyph: AppGlyphs.settings, label: '设置'),
   ];
 
   @override
@@ -162,23 +173,77 @@ class _HomeShellState extends State<HomeShell>
 
   @override
   Widget build(BuildContext context) {
-    final dockInset = NavigationDock.insetOf(context);
+    final isDesktop =
+        !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
+    final useSidebar = isDesktop || !ViewScope.isMobileOf(context);
+    final canExpand = MediaQuery.sizeOf(context).width >= 760;
+    final dockInset = useSidebar ? 0.0 : NavigationDock.insetOf(context);
+    final isLtr = Directionality.of(context) == TextDirection.ltr;
 
-    return Surface(
-      color: context.colorScheme.surface,
+    final pageStack = BottomInsetScope(
+      inset: dockInset,
       child: Stack(
         fit: StackFit.expand,
         children: [
-          BottomInsetScope(
-            inset: dockInset,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                for (var i = 0; i < _destinations.length; i++)
-                  if (_mountedTabs.contains(i)) _buildTabLayer(i),
-              ],
+          for (var i = 0; i < _destinations.length; i++)
+            if (_mountedTabs.contains(i)) _buildTabLayer(i),
+        ],
+      ),
+    );
+
+    if (useSidebar) {
+      return Surface(
+        color: SurfaceLevel.page.colorOf(context.colorScheme),
+        child: Row(
+          children: [
+            Surface(
+              color: context.colorScheme.chromeSurface,
+              shape: BorderDirectional(
+                end: Divider.createBorderSide(context),
+              ),
+              child: MediaQuery.removePadding(
+                context: context,
+                removeLeft: !isLtr,
+                removeRight: isLtr,
+                child: ListenableBuilder(
+                  listenable: widget.controller,
+                  builder: (context, _) {
+                    final expanded =
+                        canExpand &&
+                        widget.controller.themeSettings.sidebarExpanded;
+                    return NavigationSidebar(
+                      destinations: _sidebarDestinations,
+                      selectedIndex: _selectedIndex,
+                      expanded: expanded,
+                      onSelected: _selectTab,
+                      onToggle: canExpand
+                          ? () {
+                              AppHaptics.selection();
+                              final theme = widget.controller.themeSettings;
+                              widget.controller.updateTheme(
+                                theme.copyWith(
+                                  sidebarExpanded: !theme.sidebarExpanded,
+                                ),
+                              );
+                            }
+                          : null,
+                    );
+                  },
+                ),
+              ),
             ),
-          ),
+            Expanded(child: pageStack),
+          ],
+        ),
+      );
+    }
+
+    return Surface(
+      color: SurfaceLevel.page.colorOf(context.colorScheme),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          pageStack,
           Align(
             alignment: Alignment.bottomCenter,
             child: NavigationDock(

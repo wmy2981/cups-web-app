@@ -252,6 +252,9 @@ void main() {
 
       expect(find.text('打印'), findsAtLeastNWidgets(1));
       expect(find.text('设置'), findsOneWidget);
+      expect(find.byType(NavigationSidebar), findsOneWidget);
+      expect(find.byType(NavigationDock), findsNothing);
+      expect(find.byType(PullRefresh), findsNothing);
 
       await tester.tap(find.text('设置'));
       await tester.pump();
