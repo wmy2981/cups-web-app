@@ -525,6 +525,10 @@ class _SettingsPageState extends State<SettingsPage>
                     ),
                   ),
                   DecorationListItem(
+                    leading: const GlyphBadge(
+                      glyph: AppGlyphs.github,
+                      tone: GlyphTone.connection,
+                    ),
                     title: const Text('App 仓库'),
                     subtitle: const Text('wmy2981/cups-web-app'),
                     trailing: const GlyphIcon(
@@ -534,6 +538,10 @@ class _SettingsPageState extends State<SettingsPage>
                     onPressed: () => _openRepo(context, _appRepoUrl),
                   ),
                   DecorationListItem(
+                    leading: const GlyphBadge(
+                      glyph: AppGlyphs.fork,
+                      tone: GlyphTone.data,
+                    ),
                     title: const Text('上游项目'),
                     subtitle: const Text('hanxi/cups-web'),
                     trailing: const GlyphIcon(

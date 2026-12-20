@@ -200,12 +200,16 @@ abstract final class AppGlyphs {
   ]);
 
   static const refresh = Glyph([
-    GlyphArc(12, 12, 7.2, math.pi * 0.14, math.pi * 1.61, role: GlyphRole.line),
-    GlyphPolyline([
-      GlyphVertex(17.09, 3.6),
-      GlyphVertex(17.09, 6.91, 0.35),
-      GlyphVertex(13.78, 6.91),
-    ], role: GlyphRole.line),
+    GlyphPath(
+      'M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8',
+      role: GlyphRole.line,
+    ),
+    GlyphPath('M21 3v5h-5', role: GlyphRole.line),
+    GlyphPath(
+      'M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16',
+      role: GlyphRole.line,
+    ),
+    GlyphPath('M16 16h5v5', role: GlyphRole.line),
   ]);
 
   static const trash = Glyph([
@@ -372,31 +376,39 @@ abstract final class AppGlyphs {
     ], role: GlyphRole.line),
   ]);
 
-  static const repo = Glyph([
-    GlyphCircle(7.5, 6.5, 2.1, role: GlyphRole.line),
-    GlyphCircle(7.5, 17.5, 2.1, role: GlyphRole.line),
-    GlyphCircle(16.5, 9.5, 2.1, role: GlyphRole.line),
+  /// Git fork mark used for upstream repository links.
+  static const fork = Glyph([
+    GlyphCircle(6, 6, 2.8, role: GlyphRole.line),
+    GlyphCircle(18, 6, 2.8, role: GlyphRole.line),
+    GlyphCircle(12, 18, 2.8, role: GlyphRole.line),
     GlyphPolyline([
-      GlyphVertex(7.5, 8.6),
-      GlyphVertex(7.5, 15.4),
+      GlyphVertex(18, 9.2),
+      GlyphVertex(18, 12, 1.3),
+      GlyphVertex(6, 12, 1.3),
+      GlyphVertex(6, 9.2),
     ], role: GlyphRole.line),
-    GlyphPath('M16.5 11.6C16.5 14.5 14.2 15.8 7.5 15.8', role: GlyphRole.line),
+    GlyphPolyline([
+      GlyphVertex(12, 12),
+      GlyphVertex(12, 14.8),
+    ], role: GlyphRole.line),
+  ]);
+
+  /// GitHub mark used for this repository's link.
+  static const github = Glyph([
+    GlyphPath(
+      'M12 1.935c-5.702 0-10.32 4.621-10.32 10.32 0 4.561 2.957 8.428 7.056 9.791.516.097.705-.222.705-.496 0-.245-.009-.894-.013-1.754-2.871.623-3.476-1.385-3.476-1.385C5.483 17.22 4.804 16.902 4.804 16.902c-.935-.64.072-.627.072-.627 1.036.072 1.581 1.063 1.581 1.063.92 1.578 2.416 1.122 3.006.858.093-.667.359-1.122.654-1.38-2.292-.258-4.701-1.146-4.701-5.1 0-1.127.4-2.047 1.062-2.769-.116-.261-.464-1.31.09-2.731 0 0 .864-.277 2.838 1.058.826-.23 1.703-.343 2.58-.348.877.005 1.754.119 2.58.348 1.961-1.335 2.825-1.058 2.825-1.058.555 1.422.206 2.471.103 2.731.658.722 1.058 1.643 1.058 2.769 0 3.965-2.412 4.838-4.708 5.091.361.31.697.943.697 1.909 0 1.381-.013 2.491-.013 2.826 0 .271.181.593.709.49C19.366 20.679 22.32 16.809 22.32 12.255c0-5.699-4.621-10.32-10.32-10.32',
+      role: GlyphRole.body,
+      solid: true,
+    ),
   ]);
 
   static const externalLink = Glyph([
+    GlyphPath('M15 3h6v6', role: GlyphRole.line),
+    GlyphPath('M10 14 21 3', role: GlyphRole.line),
     GlyphPath(
-      'M13.5 5.5H7C5.6 5.5 4.5 6.6 4.5 8V17C4.5 18.4 5.6 19.5 7 19.5H16C17.4 19.5 18.5 18.4 18.5 17V10.5',
+      'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6',
       role: GlyphRole.line,
     ),
-    GlyphPolyline([
-      GlyphVertex(11.5, 12.5),
-      GlyphVertex(19.2, 4.8),
-    ], role: GlyphRole.line),
-    GlyphPolyline([
-      GlyphVertex(14.5, 4.8),
-      GlyphVertex(19.2, 4.8, 0.35),
-      GlyphVertex(19.2, 9.5),
-    ], role: GlyphRole.line),
   ]);
 
   static const bell = Glyph([
