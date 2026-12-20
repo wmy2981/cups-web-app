@@ -718,17 +718,18 @@ class _PrintPageState extends State<PrintPage> {
     }
   }
 
-  Future<void> _showPrinterPicker(BuildContext anchorContext) async {
+  Future<void> _showPrinterPicker() async {
     if (c.printers.isEmpty) {
       await c.refreshServerOverview();
-      if (!mounted || !anchorContext.mounted) return;
+      if (!mounted) return;
       if (c.printers.isEmpty) {
         showAppToast(context, '暂无可用打印机', level: BannerLevel.warning);
         return;
       }
     }
-    final picked = await showDropdownPicker<String>(
-      context: anchorContext,
+    final picked = await showOptionPickerSheet<String>(
+      context: context,
+      title: '选择打印机',
       selected: c.printSettings.printerUri,
       options: [
         for (final p in c.printers)
@@ -1007,24 +1008,22 @@ class _PrintPageState extends State<PrintPage> {
                       ),
                   ],
                   items: [
-                    Builder(
-                      builder: (rowContext) => DecorationListItem(
-                        leading: const GlyphBadge(
-                          glyph: AppGlyphs.printer,
-                          tone: GlyphTone.connection,
-                        ),
-                        title: Text(
-                          activePrinter?.displayName ??
-                              (c.printers.isEmpty ? '暂无打印机' : '选择打印机'),
-                        ),
-                        subtitle: Text(
-                          c.selectedPrinterInfo != null
-                              ? '${_printerStateLabel(c.selectedPrinterInfo!.state)} · 排队 ${c.selectedPrinterInfo!.queuedJobs}'
-                              : (c.connectionError ?? c.activeServer!.name),
-                        ),
-                        trailing: const GlyphIcon(Glyphs.chevronForward),
-                        onPressed: () => _showPrinterPicker(rowContext),
+                    DecorationListItem(
+                      leading: const GlyphBadge(
+                        glyph: AppGlyphs.printer,
+                        tone: GlyphTone.connection,
                       ),
+                      title: Text(
+                        activePrinter?.displayName ??
+                            (c.printers.isEmpty ? '暂无打印机' : '选择打印机'),
+                      ),
+                      subtitle: Text(
+                        c.selectedPrinterInfo != null
+                            ? '${_printerStateLabel(c.selectedPrinterInfo!.state)} · 排队 ${c.selectedPrinterInfo!.queuedJobs}'
+                            : (c.connectionError ?? c.activeServer!.name),
+                      ),
+                      trailing: const GlyphIcon(Glyphs.chevronForward),
+                      onPressed: _showPrinterPicker,
                     ),
                     DecorationListItem(
                       leading: const GlyphBadge(

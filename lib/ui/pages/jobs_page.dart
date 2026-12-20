@@ -2028,8 +2028,9 @@ class _PrintSettingsEditorState extends State<_PrintSettingsEditor> {
             );
             return;
           }
-          final picked = await showDropdownPicker<String>(
+          final picked = await showOptionPickerSheet<String>(
             context: rowCtx,
+            title: '选择打印机',
             selected: s.printerUri.isEmpty ? null : s.printerUri,
             options: options,
           );
