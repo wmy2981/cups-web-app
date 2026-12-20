@@ -11,6 +11,7 @@ import '../../services/native_bridge.dart';
 import '../../state/app_controller.dart';
 import '../app_glyphs.dart';
 import '../widgets/common_widgets.dart';
+import 'log_viewer_page.dart';
 
 const String _appRepoUrl = 'https://github.com/wmy2981/cups-web-app';
 const String _upstreamRepoUrl = 'https://github.com/hanxi/cups-web';
@@ -104,6 +105,37 @@ class _SettingsPageState extends State<SettingsPage>
     if (!opened && context.mounted) {
       showAppToast(context, '无法打开系统通知设置', level: BannerLevel.warning);
     }
+  }
+
+  Future<void> _sendTestNotification(BuildContext context) async {
+    AppHaptics.selection();
+    var perm = controller.notificationPermission;
+    if (!perm.granted && perm.canRequest) {
+      await controller.requestNotificationPermission();
+      perm = controller.notificationPermission;
+    }
+    if (!perm.granted) {
+      if (context.mounted) {
+        showAppToast(
+          context,
+          '系统通知未开启，请先授权通知权限',
+          level: BannerLevel.warning,
+        );
+      }
+      return;
+    }
+    final sent = await controller.sendTestNotification();
+    if (!context.mounted) return;
+    showAppToast(
+      context,
+      sent ? '已发送测试通知，请查看系统通知栏' : '测试通知发送失败，请检查系统通知设置',
+      level: sent ? BannerLevel.success : BannerLevel.error,
+    );
+  }
+
+  Future<void> _openLogs(BuildContext context) async {
+    AppHaptics.light();
+    await showLogViewerSheet(context, logger: controller.logger);
   }
 
   @override
@@ -398,6 +430,12 @@ class _SettingsPageState extends State<SettingsPage>
                     onPressed: () => _openSystemNotificationSettings(context),
                   ),
                   DecorationListItem(
+                    title: const Text('测试通知'),
+                    subtitle: const Text('发送一条测试通知，检查系统通知是否正常'),
+                    trailing: const GlyphIcon(Glyphs.chevronForward),
+                    onPressed: () => _sendTestNotification(context),
+                  ),
+                  DecorationListItem(
                     title: const Text('任务状态通知'),
                     trailing: Switch(
                       value: notif.enabled,
@@ -513,7 +551,24 @@ class _SettingsPageState extends State<SettingsPage>
                       ),
                     ),
                   ],
-                ),
+              ),
+
+              // Diagnostics
+              generateSection(
+                title: '诊断',
+                items: [
+                  DecorationListItem(
+                    leading: const GlyphBadge(
+                      glyph: AppGlyphs.document,
+                      tone: GlyphTone.data,
+                    ),
+                    title: const Text('运行日志'),
+                    subtitle: const Text('查看、搜索、筛选与导出应用日志'),
+                    trailing: const GlyphIcon(Glyphs.chevronForward),
+                    onPressed: () => _openLogs(context),
+                  ),
+                ],
+              ),
 
               // About & Repository Links
               generateSection(

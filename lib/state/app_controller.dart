@@ -314,6 +314,24 @@ class AppController extends ChangeNotifier {
     _logger.info('NOTIFY', '发送通知 [${category.label}] $title：$body');
   }
 
+  /// Sends a test system notification regardless of the task toggles, so the
+  /// user can verify that system notifications are delivered.
+  Future<bool> sendTestNotification() async {
+    await refreshNotificationPermission();
+    if (!notificationPermission.granted) {
+      _logger.warn('NOTIFY', '测试通知未发送：系统通知未开启');
+      return false;
+    }
+    await NativeBridge.instance.showNotification(
+      id: 9001,
+      title: 'CUPS Web 测试通知',
+      body: '系统通知工作正常，打印与扫描任务会像这样提醒你。',
+      category: NotificationCategory.printCompleted,
+    );
+    _logger.info('NOTIFY', '已发送测试通知');
+    return true;
+  }
+
   static String _normalizeJobKey(String rawJobId) {
     final trimmed = rawJobId.trim();
     if (trimmed.isEmpty) return '';

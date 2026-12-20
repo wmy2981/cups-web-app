@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform;
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +14,7 @@ import 'package:prism_ui/prism_ui.dart';
 import 'package:cups_web_app/main.dart';
 import 'package:cups_web_app/models/cups_models.dart';
 import 'package:cups_web_app/models/server_profile.dart';
+import 'package:cups_web_app/services/app_logger.dart';
 import 'package:cups_web_app/services/cups_api_client.dart';
 import 'package:cups_web_app/services/local_storage.dart';
 import 'package:cups_web_app/services/native_bridge.dart';
@@ -441,6 +442,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('通知权限'), findsOneWidget);
       expect(find.text('系统通知设置'), findsOneWidget);
+      expect(find.text('测试通知'), findsOneWidget);
       expect(find.text('任务状态通知'), findsOneWidget);
       expect(find.text('打印完成'), findsOneWidget);
 
@@ -635,6 +637,109 @@ void main() {
         expect(find.text('触觉反馈'), findsOneWidget);
       }
     }, variant: TargetPlatformVariant({TargetPlatform.android, TargetPlatform.windows}));
+
+    testWidgets('test notification sends a system notification', (
+      tester,
+    ) async {
+      final tmpDir = Directory.systemTemp.createTempSync('cups_web_notify_');
+      addTearDown(() => tmpDir.deleteSync(recursive: true));
+
+      final calls = <MethodCall>[];
+      const channel = MethodChannel('com.cupsweb.cups_web_app/bridge');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add(call);
+        if (call.method == 'getNotificationPermissionStatus') {
+          return {
+            'granted': true,
+            'systemEnabled': true,
+            'canRequest': false,
+            'supportsChannels': true,
+          };
+        }
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+      final ctrl = AppController(
+        storage: LocalStorageService(overrideDirectory: tmpDir.path),
+      );
+      await tester.pumpWidget(CupsWebApp(controller: ctrl));
+      await tester.pump();
+      await tester.tap(find.text('设置'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+
+      await tester.drag(find.byType(ListView).first, const Offset(0, -500));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('测试通知'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      final sent = calls
+          .where((call) => call.method == 'showNotification')
+          .toList();
+      expect(sent, hasLength(1));
+      final args = sent.single.arguments as Map<Object?, Object?>;
+      expect(args['title'], 'CUPS Web 测试通知');
+      expect(args['id'], 9001);
+    });
+
+    testWidgets('log viewer filters and searches entries', (tester) async {
+      final tmpDir = Directory.systemTemp.createTempSync('cups_web_logs_');
+      addTearDown(() => tmpDir.deleteSync(recursive: true));
+
+      final logger = AppLogger();
+      logger.debug('API', 'GET /api/version');
+      logger.info('PRINT', '开始打印 report.pdf');
+      logger.error('API', '上传失败', error: 'timeout');
+
+      final ctrl = AppController(
+        storage: LocalStorageService(overrideDirectory: tmpDir.path),
+        logger: logger,
+      );
+      await tester.pumpWidget(CupsWebApp(controller: ctrl));
+      await tester.pump();
+      await tester.tap(find.text('设置'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+
+      await tester.drag(find.byType(ListView).first, const Offset(0, -1400));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('运行日志'), findsOneWidget);
+      await tester.tap(find.text('运行日志'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.text('日志存储'), findsOneWidget);
+      expect(find.text('GET /api/version'), findsOneWidget);
+      expect(find.text('开始打印 report.pdf'), findsOneWidget);
+      expect(find.text('上传失败'), findsOneWidget);
+
+      // Filter to errors only.
+      await tester.tap(find.byKey(const ValueKey('log-filter-error')));
+      await tester.pump();
+      expect(find.text('上传失败'), findsOneWidget);
+      expect(find.text('GET /api/version'), findsNothing);
+      expect(find.text('开始打印 report.pdf'), findsNothing);
+
+      // Back to all levels, then search by text.
+      await tester.tap(find.byKey(const ValueKey('log-filter-all')));
+      await tester.pump();
+      await tester.enterText(find.byType(EditableText), '打印');
+      await tester.pump();
+      expect(find.text('开始打印 report.pdf'), findsOneWidget);
+      expect(find.text('GET /api/version'), findsNothing);
+      expect(find.text('上传失败'), findsNothing);
+
+      // Clearing the search shows everything again.
+      await tester.enterText(find.byType(EditableText), '');
+      await tester.pump();
+      expect(find.text('GET /api/version'), findsOneWidget);
+    });
 
     testWidgets('image preview rotates and reports the new angle', (
       tester,
