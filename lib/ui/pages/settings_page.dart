@@ -15,7 +15,7 @@ import 'log_viewer_page.dart';
 
 const String _appRepoUrl = 'https://github.com/wmy2981/cups-web-app';
 const String _upstreamRepoUrl = 'https://github.com/hanxi/cups-web';
-const String _appVersion = 'v0.5.0';
+const String _appVersion = 'v0.5.1';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key, required this.controller});
