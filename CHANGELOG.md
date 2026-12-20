@@ -6,6 +6,12 @@
 
 ## [未发布]
 
+## [0.5.3] - 2026-12-20
+
+### 优化与变更
+
+- **图标尺寸**：参考改动前偏小的图标，将页面图标与侧边栏导航图标统一缩小为更紧凑的尺寸；颜色、线宽与形状保持不变。
+
 ## [0.5.2] - 2026-12-20
 
 ### 优化与变更
@@ -162,7 +168,8 @@
 - **主题与图标**：基于 `prism_ui` 构建，支持可配置主题样式（默认关闭液态玻璃、开启动态取色、深浅色跟随系统、开启触觉反馈），并配备自定义原生矢量图标与 Android 自适应图标。
 - **自动化工程流程**：配置 GitHub Actions CI 检查与基于语义化版本标签的多架构 Android APK 自动发行工作流。
 
-[未发布]: https://github.com/wmy2981/cups-web-app/compare/v0.5.2...HEAD
+[未发布]: https://github.com/wmy2981/cups-web-app/compare/v0.5.3...HEAD
+[0.5.3]: https://github.com/wmy2981/cups-web-app/compare/v0.5.2...v0.5.3
 [0.5.2]: https://github.com/wmy2981/cups-web-app/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/wmy2981/cups-web-app/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/wmy2981/cups-web-app/compare/v0.4.1...v0.5.0
