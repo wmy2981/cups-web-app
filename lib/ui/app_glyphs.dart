@@ -12,209 +12,239 @@ const double appIconSize = 20;
 /// into so glyphs with different native footprints read as the same size.
 const double _normalizedGlyphInk = 18;
 
-/// Custom stroke-based vector glyphs matching prism_ui's 24×24 glyph engine.
+/// Apple SF Symbols-inspired vector glyphs built on prism_ui's 24×24 grid.
+///
+/// Every glyph shares the same 3..21 optical frame, continuous superellipse
+/// corners ([GlyphBox]), rounded line joints, and [GlyphRole.body] +
+/// [GlyphRole.detail] cutout hierarchy so both outlined and filled states read
+/// as one cohesive icon family alongside prism_ui's built-in [Glyphs].
 abstract final class AppGlyphs {
   static const printer = Glyph([
-    GlyphBox(7.73, 5.4, 16.27, 9.28, 1.16, role: GlyphRole.detail),
-    GlyphBox(5.4, 9.28, 18.6, 15.49, 1.94),
-    GlyphBox(7.73, 13.16, 16.27, 18.6, 1.16, role: GlyphRole.detail),
-    GlyphCircle(16.04, 11.38, 0.7, role: GlyphRole.line, solid: true),
+    GlyphPolyline([
+      GlyphVertex(6.8, 8.2),
+      GlyphVertex(6.8, 3.8, 1.5),
+      GlyphVertex(17.2, 3.8, 1.5),
+      GlyphVertex(17.2, 8.2),
+    ], role: GlyphRole.line),
+    GlyphBox(3.2, 8.2, 20.8, 16.4, 2.6),
+    GlyphBox(6.8, 13.6, 17.2, 20.4, 1.6),
+    GlyphPolyline([
+      GlyphVertex(9.6, 17),
+      GlyphVertex(14.4, 17),
+    ], role: GlyphRole.detail),
+    GlyphCircle(17.4, 11, 1, role: GlyphRole.detail, solid: true),
   ]);
 
   static const queue = Glyph([
-    GlyphBox(4, 4, 20, 8.5, 2),
-    GlyphBox(4, 11, 20, 15.5, 2, role: GlyphRole.detail),
+    GlyphBox(3.5, 4, 20.5, 10, 2.4),
+    GlyphBox(3.5, 13, 20.5, 19, 2.4),
     GlyphPolyline([
-      GlyphVertex(6.5, 19.5),
-      GlyphVertex(17.5, 19.5),
-    ], role: GlyphRole.line),
+      GlyphVertex(7.5, 7),
+      GlyphVertex(13.5, 7),
+    ], role: GlyphRole.detail),
+    GlyphPolyline([
+      GlyphVertex(7.5, 16),
+      GlyphVertex(16.5, 16),
+    ], role: GlyphRole.detail),
   ]);
 
   static const history = Glyph([
-    GlyphCircle(12, 12, 6.6, role: GlyphRole.line),
+    GlyphCircle(12, 12, 8.8),
     GlyphPolyline([
-      GlyphVertex(12, 8.5),
-      GlyphVertex(12, 12, 0.4),
-      GlyphVertex(14.72, 13.55),
-    ], role: GlyphRole.line),
+      GlyphVertex(12, 7.2),
+      GlyphVertex(12, 12, 0.6),
+      GlyphVertex(15.2, 14),
+    ], role: GlyphRole.detail),
   ]);
 
   static const scan = Glyph([
     GlyphPolyline([
-      GlyphVertex(5.79, 8.89),
-      GlyphVertex(5.79, 6.18, 1.55),
-      GlyphVertex(8.89, 6.18),
+      GlyphVertex(3.6, 8.6),
+      GlyphVertex(3.6, 3.6, 2.6),
+      GlyphVertex(8.6, 3.6),
     ], role: GlyphRole.line),
     GlyphPolyline([
-      GlyphVertex(15.11, 6.18),
-      GlyphVertex(18.21, 6.18, 1.55),
-      GlyphVertex(18.21, 8.89),
+      GlyphVertex(15.4, 3.6),
+      GlyphVertex(20.4, 3.6, 2.6),
+      GlyphVertex(20.4, 8.6),
     ], role: GlyphRole.line),
     GlyphPolyline([
-      GlyphVertex(18.21, 15.11),
-      GlyphVertex(18.21, 17.82, 1.55),
-      GlyphVertex(15.11, 17.82),
+      GlyphVertex(20.4, 15.4),
+      GlyphVertex(20.4, 20.4, 2.6),
+      GlyphVertex(15.4, 20.4),
     ], role: GlyphRole.line),
     GlyphPolyline([
-      GlyphVertex(8.89, 17.82),
-      GlyphVertex(5.79, 17.82, 1.55),
-      GlyphVertex(5.79, 15.11),
+      GlyphVertex(8.6, 20.4),
+      GlyphVertex(3.6, 20.4, 2.6),
+      GlyphVertex(3.6, 15.4),
     ], role: GlyphRole.line),
     GlyphPolyline([
-      GlyphVertex(5.4, 12),
-      GlyphVertex(18.6, 12),
+      GlyphVertex(4.8, 12),
+      GlyphVertex(19.2, 12),
     ], role: GlyphRole.line),
   ]);
 
   static const admin = Glyph([
     GlyphPath(
-      'M12 5.4L17.34 7.7V11.85C17.34 15.26 15.04 17.78 12 18.6'
-      'C8.96 17.78 6.66 15.26 6.66 11.85V7.7L12 5.4Z',
+      'M12 3.2L19.4 6.1V11.6C19.4 16.2 16.2 19.6 12 20.8'
+      'C7.8 19.6 4.6 16.2 4.6 11.6V6.1L12 3.2Z',
     ),
     GlyphPolyline([
-      GlyphVertex(9.92, 12.15),
-      GlyphVertex(11.33, 13.56, 0.22),
-      GlyphVertex(14.22, 10.37),
+      GlyphVertex(8.8, 12.2),
+      GlyphVertex(11, 14.4, 0.4),
+      GlyphVertex(15.4, 9.6),
     ], role: GlyphRole.detail),
   ]);
 
   static const settings = Glyph([
-    GlyphCircle(12, 12, 2.22, role: GlyphRole.detail),
-    GlyphCircle(12, 12, 4.75, role: GlyphRole.line),
     GlyphPolyline([
-      GlyphVertex(12, 5.4),
-      GlyphVertex(12, 7.18),
-    ], role: GlyphRole.line),
-    GlyphPolyline([
-      GlyphVertex(12, 16.82),
-      GlyphVertex(12, 18.6),
-    ], role: GlyphRole.line),
-    GlyphPolyline([
-      GlyphVertex(5.4, 12),
-      GlyphVertex(7.18, 12),
-    ], role: GlyphRole.line),
-    GlyphPolyline([
-      GlyphVertex(16.82, 12),
-      GlyphVertex(18.6, 12),
-    ], role: GlyphRole.line),
-    GlyphPolyline([
-      GlyphVertex(7.33, 7.33),
-      GlyphVertex(8.59, 8.59),
-    ], role: GlyphRole.line),
-    GlyphPolyline([
-      GlyphVertex(15.41, 15.41),
-      GlyphVertex(16.67, 16.67),
-    ], role: GlyphRole.line),
-    GlyphPolyline([
-      GlyphVertex(16.67, 7.33),
-      GlyphVertex(15.41, 8.59),
-    ], role: GlyphRole.line),
-    GlyphPolyline([
-      GlyphVertex(8.59, 15.41),
-      GlyphVertex(7.33, 16.67),
-    ], role: GlyphRole.line),
+      GlyphVertex(9.87, 5.44, 0.6),
+      GlyphVertex(10.09, 3, 0.9),
+      GlyphVertex(13.91, 3, 0.9),
+      GlyphVertex(14.13, 5.44, 0.6),
+      GlyphVertex(16.62, 6.87, 0.6),
+      GlyphVertex(18.84, 5.84, 0.9),
+      GlyphVertex(20.75, 9.16, 0.9),
+      GlyphVertex(18.75, 10.57, 0.6),
+      GlyphVertex(18.75, 13.43, 0.6),
+      GlyphVertex(20.75, 14.84, 0.9),
+      GlyphVertex(18.84, 18.16, 0.9),
+      GlyphVertex(16.62, 17.13, 0.6),
+      GlyphVertex(14.13, 18.56, 0.6),
+      GlyphVertex(13.91, 21, 0.9),
+      GlyphVertex(10.09, 21, 0.9),
+      GlyphVertex(9.87, 18.56, 0.6),
+      GlyphVertex(7.38, 17.13, 0.6),
+      GlyphVertex(5.16, 18.16, 0.9),
+      GlyphVertex(3.25, 14.84, 0.9),
+      GlyphVertex(5.25, 13.43, 0.6),
+      GlyphVertex(5.25, 10.57, 0.6),
+      GlyphVertex(3.25, 9.16, 0.9),
+      GlyphVertex(5.16, 5.84, 0.9),
+      GlyphVertex(7.38, 6.87, 0.6),
+    ], closed: true),
+    GlyphCircle(12, 12, 3, role: GlyphRole.detail),
   ]);
 
   static const server = Glyph([
-    GlyphBox(4, 4, 20, 10.5, 2.2),
-    GlyphBox(4, 13.5, 20, 20, 2.2),
-    GlyphCircle(8, 7.25, 0.9, role: GlyphRole.detail, solid: true),
-    GlyphCircle(8, 16.75, 0.9, role: GlyphRole.detail, solid: true),
+    GlyphBox(3.5, 3.5, 20.5, 10.5, 2.5),
+    GlyphBox(3.5, 13.5, 20.5, 20.5, 2.5),
+    GlyphCircle(7.2, 7, 1.1, role: GlyphRole.detail, solid: true),
+    GlyphCircle(7.2, 17, 1.1, role: GlyphRole.detail, solid: true),
     GlyphPolyline([
-      GlyphVertex(11.5, 7.25),
-      GlyphVertex(16.5, 7.25),
+      GlyphVertex(11.2, 7),
+      GlyphVertex(16.8, 7),
     ], role: GlyphRole.detail),
     GlyphPolyline([
-      GlyphVertex(11.5, 16.75),
-      GlyphVertex(16.5, 16.75),
+      GlyphVertex(11.2, 17),
+      GlyphVertex(16.8, 17),
     ], role: GlyphRole.detail),
   ]);
 
   static const key = Glyph([
-    GlyphCircle(8.5, 12, 4, role: GlyphRole.line),
+    GlyphCircle(9.27, 7.99, 5),
+    GlyphCircle(9.27, 7.99, 1.4, role: GlyphRole.detail, solid: true),
     GlyphPolyline([
-      GlyphVertex(12.5, 12),
-      GlyphVertex(20.5, 12),
+      GlyphVertex(12.8, 11.53),
+      GlyphVertex(19.73, 18.46, 0.8),
+      GlyphVertex(17.19, 21.01),
     ], role: GlyphRole.line),
     GlyphPolyline([
-      GlyphVertex(17.5, 12),
-      GlyphVertex(17.5, 15.2),
-    ], role: GlyphRole.line),
-    GlyphPolyline([
-      GlyphVertex(20.2, 12),
-      GlyphVertex(20.2, 14.5),
+      GlyphVertex(17.19, 15.91),
+      GlyphVertex(15.07, 18.04),
     ], role: GlyphRole.line),
   ]);
 
   static const add = Glyph([
     GlyphPolyline([
-      GlyphVertex(12, 5.5),
-      GlyphVertex(12, 18.5),
+      GlyphVertex(12, 5),
+      GlyphVertex(12, 19),
     ], role: GlyphRole.line),
     GlyphPolyline([
-      GlyphVertex(5.5, 12),
-      GlyphVertex(18.5, 12),
+      GlyphVertex(5, 12),
+      GlyphVertex(19, 12),
     ], role: GlyphRole.line),
   ]);
 
   static const folder = Glyph([
     GlyphPolyline([
-      GlyphVertex(3.5, 6.5, 2),
-      GlyphVertex(9.8, 6.5, 1),
-      GlyphVertex(11.8, 8.8, 1),
-      GlyphVertex(20.5, 8.8, 2),
-      GlyphVertex(20.5, 18.8, 2.5),
-      GlyphVertex(3.5, 18.8, 2.5),
+      GlyphVertex(3, 6.2, 2.4),
+      GlyphVertex(9.6, 6.2, 1.2),
+      GlyphVertex(11.6, 8.6, 1.2),
+      GlyphVertex(21, 8.6, 2.4),
+      GlyphVertex(21, 19.2, 2.8),
+      GlyphVertex(3, 19.2, 2.8),
     ], closed: true),
   ]);
 
   static const camera = Glyph([
-    GlyphBox(3.5, 7, 20.5, 19, 2.8),
     GlyphPolyline([
-      GlyphVertex(8.5, 7),
-      GlyphVertex(9.8, 4.8, 1),
-      GlyphVertex(14.2, 4.8, 1),
-      GlyphVertex(15.5, 7),
-    ], role: GlyphRole.line),
-    GlyphCircle(12, 13, 3.2, role: GlyphRole.detail),
+      GlyphVertex(3, 7.5, 2.6),
+      GlyphVertex(8.2, 7.5, 0.6),
+      GlyphVertex(9.6, 5, 0.8),
+      GlyphVertex(14.4, 5, 0.8),
+      GlyphVertex(15.8, 7.5, 0.6),
+      GlyphVertex(21, 7.5, 2.6),
+      GlyphVertex(21, 19.5, 2.6),
+      GlyphVertex(3, 19.5, 2.6),
+    ], closed: true),
+    GlyphCircle(12, 13.4, 3.4, role: GlyphRole.detail),
   ]);
 
   static const document = Glyph([
     GlyphPolyline([
-      GlyphVertex(6, 3.5, 2),
-      GlyphVertex(14.5, 3.5, 1),
-      GlyphVertex(18.5, 7.5, 1),
-      GlyphVertex(18.5, 20.5, 2),
-      GlyphVertex(6, 20.5, 2),
+      GlyphVertex(5, 3, 2.5),
+      GlyphVertex(13.5, 3, 1),
+      GlyphVertex(19, 8.5, 1),
+      GlyphVertex(19, 21, 2.5),
+      GlyphVertex(5, 21, 2.5),
     ], closed: true),
     GlyphPolyline([
-      GlyphVertex(9, 12),
-      GlyphVertex(15.5, 12),
+      GlyphVertex(13.5, 3.2),
+      GlyphVertex(13.5, 8.5, 1.5),
+      GlyphVertex(18.8, 8.5),
     ], role: GlyphRole.detail),
     GlyphPolyline([
-      GlyphVertex(9, 15.5),
-      GlyphVertex(14, 15.5),
+      GlyphVertex(8.5, 12.5),
+      GlyphVertex(15.5, 12.5),
+    ], role: GlyphRole.detail),
+    GlyphPolyline([
+      GlyphVertex(8.5, 16),
+      GlyphVertex(13, 16),
     ], role: GlyphRole.detail),
   ]);
 
   static const image = Glyph([
-    GlyphBox(4, 4.5, 20, 19.5, 2.8),
-    GlyphCircle(9, 9.2, 1.5, role: GlyphRole.detail, solid: true),
+    GlyphBox(3, 6.4, 17.6, 21, 2.6),
     GlyphPolyline([
-      GlyphVertex(5.2, 17.5),
-      GlyphVertex(10.5, 12.2, 0.8),
-      GlyphVertex(14.2, 15.6, 0.8),
-      GlyphVertex(16.5, 13.5, 0.8),
-      GlyphVertex(19.2, 17.5),
+      GlyphVertex(6.4, 3),
+      GlyphVertex(21, 3, 2.6),
+      GlyphVertex(21, 17.6),
+    ], role: GlyphRole.line),
+    GlyphPolyline([
+      GlyphVertex(3, 17.2),
+      GlyphVertex(7.8, 12.4, 0.8),
+      GlyphVertex(12.2, 16.8, 0.8),
+      GlyphVertex(14, 15, 0.8),
+      GlyphVertex(17.6, 18.6),
     ], role: GlyphRole.detail),
+    GlyphCircle(13.4, 10.6, 1.4, role: GlyphRole.detail, solid: true),
   ]);
 
   static const refresh = Glyph([
-    GlyphPath(
-      'M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8',
+    GlyphArc(
+      12,
+      12,
+      7.78,
+      math.pi * 0.19,
+      math.pi * 1.666,
       role: GlyphRole.line,
     ),
-    GlyphPath('M21 3v5h-5', role: GlyphRole.line),
+    GlyphPolyline([
+      GlyphVertex(19, 5),
+      GlyphVertex(19, 8.6, 0.4),
+      GlyphVertex(15.4, 8.6),
+    ], role: GlyphRole.line),
   ]);
 
   /// Clockwise rotation arrow (same single-arrow shape as [refresh]).
@@ -222,205 +252,316 @@ abstract final class AppGlyphs {
 
   /// Counter-clockwise rotation arrow (mirrored [refresh]).
   static const rotateLeft = Glyph([
-    GlyphPath(
-      'M3 12a9 9 0 1 0 9-9c-2.52 0-4.93 1-6.74 2.74L3 8',
+    GlyphArc(
+      12,
+      12,
+      7.78,
+      math.pi * 0.81,
+      -math.pi * 1.666,
       role: GlyphRole.line,
     ),
-    GlyphPath('M3 3v5h5', role: GlyphRole.line),
+    GlyphPolyline([
+      GlyphVertex(5, 5),
+      GlyphVertex(5, 8.6, 0.4),
+      GlyphVertex(8.6, 8.6),
+    ], role: GlyphRole.line),
   ]);
 
   static const trash = Glyph([
     GlyphPolyline([
-      GlyphVertex(4.5, 6.5),
-      GlyphVertex(19.5, 6.5),
-    ], role: GlyphRole.line),
+      GlyphVertex(5.8, 6.8),
+      GlyphVertex(18.2, 6.8),
+      GlyphVertex(17.2, 21, 2.5),
+      GlyphVertex(6.8, 21, 2.5),
+    ], closed: true),
     GlyphPolyline([
-      GlyphVertex(9.2, 6.5),
-      GlyphVertex(9.8, 4, 0.8),
-      GlyphVertex(14.2, 4, 0.8),
-      GlyphVertex(14.8, 6.5),
-    ], role: GlyphRole.line),
-    GlyphBox(6.5, 6.5, 17.5, 20, 2),
-    GlyphPolyline([
-      GlyphVertex(10.2, 10.2),
-      GlyphVertex(10.2, 16.5),
+      GlyphVertex(10, 10.5),
+      GlyphVertex(10, 17.5),
     ], role: GlyphRole.detail),
     GlyphPolyline([
-      GlyphVertex(13.8, 10.2),
-      GlyphVertex(13.8, 16.5),
+      GlyphVertex(14, 10.5),
+      GlyphVertex(14, 17.5),
     ], role: GlyphRole.detail),
+    GlyphPolyline([
+      GlyphVertex(3.8, 6.8),
+      GlyphVertex(20.2, 6.8),
+    ], role: GlyphRole.line),
+    GlyphPolyline([
+      GlyphVertex(9, 6.8),
+      GlyphVertex(9, 3.2, 1.4),
+      GlyphVertex(15, 3.2, 1.4),
+      GlyphVertex(15, 6.8),
+    ], role: GlyphRole.line),
   ]);
 
   static const share = Glyph([
     GlyphPolyline([
-      GlyphVertex(12, 15),
-      GlyphVertex(12, 4.2),
+      GlyphVertex(8.4, 10.5),
+      GlyphVertex(5, 10.5, 1.5),
+      GlyphVertex(5, 21, 2.8),
+      GlyphVertex(19, 21, 2.8),
+      GlyphVertex(19, 10.5, 1.5),
+      GlyphVertex(15.6, 10.5),
     ], role: GlyphRole.line),
     GlyphPolyline([
-      GlyphVertex(8.2, 8),
-      GlyphVertex(12, 4.2, 0.4),
-      GlyphVertex(15.8, 8),
+      GlyphVertex(12, 15.6),
+      GlyphVertex(12, 3),
     ], role: GlyphRole.line),
     GlyphPolyline([
-      GlyphVertex(5.5, 11.5),
-      GlyphVertex(5.5, 19.5, 2.2),
-      GlyphVertex(18.5, 19.5, 2.2),
-      GlyphVertex(18.5, 11.5),
+      GlyphVertex(8.2, 6.8),
+      GlyphVertex(12, 3, 0.4),
+      GlyphVertex(15.8, 6.8),
     ], role: GlyphRole.line),
   ]);
 
   static const download = Glyph([
     GlyphPolyline([
-      GlyphVertex(12, 4.5),
-      GlyphVertex(12, 15.2),
+      GlyphVertex(4.5, 16.4),
+      GlyphVertex(4.5, 20, 2.2),
+      GlyphVertex(19.5, 20, 2.2),
+      GlyphVertex(19.5, 16.4),
     ], role: GlyphRole.line),
     GlyphPolyline([
-      GlyphVertex(8.2, 11.5),
-      GlyphVertex(12, 15.3, 0.4),
-      GlyphVertex(15.8, 11.5),
+      GlyphVertex(12, 3.5),
+      GlyphVertex(12, 15.4),
     ], role: GlyphRole.line),
     GlyphPolyline([
-      GlyphVertex(5, 19.2),
-      GlyphVertex(19, 19.2),
+      GlyphVertex(8.2, 11.6),
+      GlyphVertex(12, 15.4, 0.4),
+      GlyphVertex(15.8, 11.6),
     ], role: GlyphRole.line),
   ]);
 
   static const sliders = Glyph([
     GlyphPolyline([
-      GlyphVertex(4, 7),
-      GlyphVertex(20, 7),
+      GlyphVertex(3.2, 5.5),
+      GlyphVertex(10.4, 5.5),
     ], role: GlyphRole.line),
-    GlyphCircle(9, 7, 2, role: GlyphRole.body, solid: true),
     GlyphPolyline([
-      GlyphVertex(4, 12),
-      GlyphVertex(20, 12),
+      GlyphVertex(18.6, 5.5),
+      GlyphVertex(20.8, 5.5),
     ], role: GlyphRole.line),
-    GlyphCircle(15.5, 12, 2, role: GlyphRole.body, solid: true),
+    GlyphCircle(14.5, 5.5, 2.5),
     GlyphPolyline([
-      GlyphVertex(4, 17),
-      GlyphVertex(20, 17),
+      GlyphVertex(3.2, 12),
+      GlyphVertex(4.4, 12),
     ], role: GlyphRole.line),
-    GlyphCircle(10.5, 17, 2, role: GlyphRole.body, solid: true),
+    GlyphPolyline([
+      GlyphVertex(12.6, 12),
+      GlyphVertex(20.8, 12),
+    ], role: GlyphRole.line),
+    GlyphCircle(8.5, 12, 2.5),
+    GlyphPolyline([
+      GlyphVertex(3.2, 18.5),
+      GlyphVertex(11.4, 18.5),
+    ], role: GlyphRole.line),
+    GlyphPolyline([
+      GlyphVertex(19.6, 18.5),
+      GlyphVertex(20.8, 18.5),
+    ], role: GlyphRole.line),
+    GlyphCircle(15.5, 18.5, 2.5),
   ]);
 
   static const palette = Glyph([
-    GlyphCircle(12, 12, 8.2, role: GlyphRole.line),
-    GlyphCircle(9, 9.5, 1.3, role: GlyphRole.line, solid: true),
-    GlyphCircle(14.5, 8.8, 1.3, role: GlyphRole.line, solid: true),
-    GlyphCircle(16.2, 13.8, 1.3, role: GlyphRole.line, solid: true),
-    GlyphCircle(9.8, 15, 1.3, role: GlyphRole.line, solid: true),
+    GlyphPath(
+      'M20.59 13.9A8.8 8.8 0 1 0 13.9 20.59A1.2 1.2 0 0 0 14.83 19.28A4 4 0 0 1 19.28 14.83A1.2 1.2 0 0 0 20.59 13.9Z',
+    ),
+    GlyphCircle(7.54, 13.89, 1.4, role: GlyphRole.detail, solid: true),
+    GlyphCircle(7.96, 9.32, 1.4, role: GlyphRole.detail, solid: true),
+    GlyphCircle(12, 7.15, 1.4, role: GlyphRole.detail, solid: true),
+    GlyphCircle(16.04, 9.32, 1.4, role: GlyphRole.detail, solid: true),
   ]);
 
   static const play = Glyph([
     GlyphPolyline([
-      GlyphVertex(7.5, 5.2, 1.2),
-      GlyphVertex(18.5, 12, 1.2),
-      GlyphVertex(7.5, 18.8, 1.2),
+      GlyphVertex(6.6, 4.4, 1.8),
+      GlyphVertex(19.4, 12, 1.8),
+      GlyphVertex(6.6, 19.6, 1.8),
     ], closed: true),
   ]);
 
   static const bookmark = Glyph([
     GlyphPolyline([
-      GlyphVertex(6.5, 4, 1.8),
-      GlyphVertex(17.5, 4, 1.8),
-      GlyphVertex(17.5, 20, 0.8),
-      GlyphVertex(12, 16, 0.8),
-      GlyphVertex(6.5, 20, 0.8),
+      GlyphVertex(5.8, 3.4, 2.2),
+      GlyphVertex(18.2, 3.4, 2.2),
+      GlyphVertex(18.2, 20.6, 1),
+      GlyphVertex(12, 16.4, 0.8),
+      GlyphVertex(5.8, 20.6, 1),
     ], closed: true),
   ]);
 
   static const calendar = Glyph([
-    GlyphBox(4, 5.5, 20, 19.5, 2.5),
+    GlyphBox(3.5, 5.2, 20.5, 20.5, 3),
     GlyphPolyline([
-      GlyphVertex(8.5, 3.2),
-      GlyphVertex(8.5, 6.5),
+      GlyphVertex(8.2, 3),
+      GlyphVertex(8.2, 6.2),
     ], role: GlyphRole.line),
     GlyphPolyline([
-      GlyphVertex(15.5, 3.2),
-      GlyphVertex(15.5, 6.5),
+      GlyphVertex(15.8, 3),
+      GlyphVertex(15.8, 6.2),
     ], role: GlyphRole.line),
     GlyphPolyline([
-      GlyphVertex(4.5, 10),
-      GlyphVertex(19.5, 10),
+      GlyphVertex(4, 10.2),
+      GlyphVertex(20, 10.2),
     ], role: GlyphRole.detail),
   ]);
 
   static const compose = Glyph([
-    GlyphBox(4, 4, 11, 11, 2),
-    GlyphBox(13, 4, 20, 11, 2, role: GlyphRole.detail),
-    GlyphBox(4, 13, 11, 20, 2, role: GlyphRole.detail),
-    GlyphBox(13, 13, 20, 20, 2),
+    GlyphBox(3.5, 3.5, 10.5, 11.5, 2),
+    GlyphBox(13.5, 3.5, 20.5, 9.5, 2),
+    GlyphBox(3.5, 14.5, 10.5, 20.5, 2),
+    GlyphBox(13.5, 12.5, 20.5, 20.5, 2),
+  ]);
+
+  static const layers = Glyph([
+    GlyphPolyline(
+      [
+        GlyphVertex(12, 5, 1),
+        GlyphVertex(20, 9, 1),
+        GlyphVertex(12, 13, 1),
+        GlyphVertex(4, 9, 1),
+      ],
+      closed: true,
+      role: GlyphRole.line,
+    ),
+    GlyphPolyline([
+      GlyphVertex(4, 15),
+      GlyphVertex(12, 19, 1),
+      GlyphVertex(20, 15),
+    ], role: GlyphRole.line),
   ]);
 
   static const font = Glyph([
     GlyphPolyline([
-      GlyphVertex(6, 19),
-      GlyphVertex(12, 5),
-      GlyphVertex(18, 19),
+      GlyphVertex(5.2, 19.6),
+      GlyphVertex(12, 4.4, 0.6),
+      GlyphVertex(18.8, 19.6),
     ], role: GlyphRole.line),
     GlyphPolyline([
-      GlyphVertex(8.2, 14.5),
-      GlyphVertex(15.8, 14.5),
+      GlyphVertex(7.7, 14),
+      GlyphVertex(16.3, 14),
     ], role: GlyphRole.line),
   ]);
 
   static const users = Glyph([
-    GlyphCircle(12, 8.2, 3.4, role: GlyphRole.line),
-    GlyphPath('M5 19.5C5.6 15.8 8.4 13.8 12 13.8C15.6 13.8 18.4 15.8 19 19.5', role: GlyphRole.line),
+    GlyphCircle(12, 7.6, 3.8),
+    GlyphPath(
+      'M4.8 19.4C5.4 15.8 8.3 13.8 12 13.8C15.7 13.8 18.6 15.8 19.2 19.4'
+      'A1.2 1.2 0 0 1 18 20.8H6A1.2 1.2 0 0 1 4.8 19.4Z',
+    ),
   ]);
 
   static const sparkles = Glyph([
-    GlyphPath(
-      'M12 3.5L13.9 9.1L19.5 11L13.9 12.9L12 18.5L10.1 12.9L4.5 11L10.1 9.1L12 3.5Z',
+    GlyphPolyline([
+      GlyphVertex(10, 6.4, 0.9),
+      GlyphVertex(11.48, 12.32, 3),
+      GlyphVertex(17.4, 13.8, 0.9),
+      GlyphVertex(11.48, 15.28, 3),
+      GlyphVertex(10, 21.2, 0.9),
+      GlyphVertex(8.52, 15.28, 3),
+      GlyphVertex(2.6, 13.8, 0.9),
+      GlyphVertex(8.52, 12.32, 3),
+    ], closed: true),
+    GlyphPolyline([
+      GlyphVertex(17.8, 2.9, 0.6),
+      GlyphVertex(18.58, 5.42, 1.2),
+      GlyphVertex(21.1, 6.2, 0.6),
+      GlyphVertex(18.58, 6.98, 1.2),
+      GlyphVertex(17.8, 9.5, 0.6),
+      GlyphVertex(17.02, 6.98, 1.2),
+      GlyphVertex(14.5, 6.2, 0.6),
+      GlyphVertex(17.02, 5.42, 1.2),
+    ], closed: true),
+  ]);
+
+  /// Apple-style vibrating phone glyph for the haptic feedback toggle.
+  static const haptics = Glyph([
+    GlyphBox(8.2, 3.6, 15.8, 20.4, 2.2),
+    GlyphPolyline([
+      GlyphVertex(10.8, 17.6),
+      GlyphVertex(13.2, 17.6),
+    ], role: GlyphRole.detail),
+    GlyphArc(
+      8.2,
+      12,
+      4.4,
+      math.pi * 0.72,
+      math.pi * 0.56,
+      role: GlyphRole.line,
+    ),
+    GlyphArc(
+      15.8,
+      12,
+      4.4,
+      -math.pi * 0.28,
+      math.pi * 0.56,
+      role: GlyphRole.line,
     ),
   ]);
 
   static const info = Glyph([
-    GlyphCircle(12, 12, 8.5, role: GlyphRole.line),
-    GlyphCircle(12, 8.2, 0.9, role: GlyphRole.line, solid: true),
+    GlyphCircle(12, 12, 8.8),
+    GlyphCircle(12, 7.5, 1.4, role: GlyphRole.detail, solid: true),
     GlyphPolyline([
-      GlyphVertex(12, 11.2),
-      GlyphVertex(12, 16.4),
-    ], role: GlyphRole.line),
+      GlyphVertex(12, 11.8),
+      GlyphVertex(12, 16.7),
+    ], role: GlyphRole.detail),
   ]);
 
-  /// Legacy git-branch mark used for the upstream project link.
+  /// Unified geometric git-branch glyph for the upstream project link.
   static const repo = Glyph([
-    GlyphCircle(7.5, 6.5, 2.1, role: GlyphRole.line),
-    GlyphCircle(7.5, 17.5, 2.1, role: GlyphRole.line),
-    GlyphCircle(16.5, 9.5, 2.1, role: GlyphRole.line),
+    GlyphCircle(7.2, 6.2, 2.2),
+    GlyphCircle(7.2, 17.8, 2.2),
+    GlyphCircle(16.8, 9.2, 2.2),
     GlyphPolyline([
-      GlyphVertex(7.5, 8.6),
-      GlyphVertex(7.5, 15.4),
+      GlyphVertex(7.2, 8.4),
+      GlyphVertex(7.2, 15.6),
     ], role: GlyphRole.line),
-    GlyphPath('M16.5 11.6C16.5 14.5 14.2 15.8 7.5 15.8', role: GlyphRole.line),
+    GlyphPath('M16.8 11.4C16.8 14.4 14.4 15.8 7.2 15.8', role: GlyphRole.line),
   ]);
 
-  /// GitHub mark used for this repository's link.
+  /// Apple-style geometric code glyph matching FlClash's repository links.
   static const github = Glyph([
-    GlyphPath(
-      'M12 1.935c-5.702 0-10.32 4.621-10.32 10.32 0 4.561 2.957 8.428 7.056 9.791.516.097.705-.222.705-.496 0-.245-.009-.894-.013-1.754-2.871.623-3.476-1.385-3.476-1.385C5.483 17.22 4.804 16.902 4.804 16.902c-.935-.64.072-.627.072-.627 1.036.072 1.581 1.063 1.581 1.063.92 1.578 2.416 1.122 3.006.858.093-.667.359-1.122.654-1.38-2.292-.258-4.701-1.146-4.701-5.1 0-1.127.4-2.047 1.062-2.769-.116-.261-.464-1.31.09-2.731 0 0 .864-.277 2.838 1.058.826-.23 1.703-.343 2.58-.348.877.005 1.754.119 2.58.348 1.961-1.335 2.825-1.058 2.825-1.058.555 1.422.206 2.471.103 2.731.658.722 1.058 1.643 1.058 2.769 0 3.965-2.412 4.838-4.708 5.091.361.31.697.943.697 1.909 0 1.381-.013 2.491-.013 2.826 0 .271.181.593.709.49C19.366 20.679 22.32 16.809 22.32 12.255c0-5.699-4.621-10.32-10.32-10.32',
-      role: GlyphRole.body,
-      solid: true,
-    ),
+    GlyphPolyline([
+      GlyphVertex(7.5, 7.5),
+      GlyphVertex(3, 12, 0.5),
+      GlyphVertex(7.5, 16.5),
+    ], role: GlyphRole.line),
+    GlyphPolyline([
+      GlyphVertex(16.5, 7.5),
+      GlyphVertex(21, 12, 0.5),
+      GlyphVertex(16.5, 16.5),
+    ], role: GlyphRole.line),
+    GlyphPolyline([
+      GlyphVertex(13.8, 5),
+      GlyphVertex(10.2, 19),
+    ], role: GlyphRole.line),
   ]);
 
   static const externalLink = Glyph([
-    GlyphPath('M15 3h6v6', role: GlyphRole.line),
-    GlyphPath('M10 14 21 3', role: GlyphRole.line),
-    GlyphPath(
-      'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6',
-      role: GlyphRole.line,
-    ),
+    GlyphBox(3, 3, 21, 21, 3),
+    GlyphPolyline([
+      GlyphVertex(7.6, 16.4),
+      GlyphVertex(16.4, 7.6),
+    ], role: GlyphRole.detail),
+    GlyphPolyline([
+      GlyphVertex(11, 7.6),
+      GlyphVertex(16.4, 7.6, 0.4),
+      GlyphVertex(16.4, 13),
+    ], role: GlyphRole.detail),
   ]);
 
   static const bell = Glyph([
     GlyphPath(
-      'M6.2 15.8V10.5C6.2 7.3 8.8 4.8 12 4.8C15.2 4.8 17.8 7.3 17.8 10.5V15.8L19.6 17.6H4.4L6.2 15.8Z',
-      role: GlyphRole.line,
+      'M6.2 15.2V10.4A5.8 5.8 0 0 1 17.8 10.4V15.2L19.6 17.2'
+      'A0.8 0.8 0 0 1 19 18.5H5A0.8 0.8 0 0 1 4.4 17.2L6.2 15.2Z',
     ),
-    GlyphPath(
-      'M9.8 19.2C10.3 20.2 11.1 20.7 12 20.7C12.9 20.7 13.7 20.2 14.2 19.2',
+    GlyphArc(
+      12,
+      18.5,
+      2.3,
+      math.pi * 0.12,
+      math.pi * 0.76,
       role: GlyphRole.line,
     ),
   ]);
@@ -477,6 +618,7 @@ final _appGlyphTones = <Glyph, GlyphTone>{
   AppGlyphs.image: GlyphTone.data,
   AppGlyphs.download: GlyphTone.data,
   AppGlyphs.compose: GlyphTone.data,
+  AppGlyphs.layers: GlyphTone.settings,
   AppGlyphs.repo: GlyphTone.data,
   AppGlyphs.bookmark: GlyphTone.data,
   AppGlyphs.calendar: GlyphTone.data,
@@ -485,6 +627,7 @@ final _appGlyphTones = <Glyph, GlyphTone>{
   AppGlyphs.settings: GlyphTone.settings,
   AppGlyphs.bell: GlyphTone.settings,
   AppGlyphs.sparkles: GlyphTone.settings,
+  AppGlyphs.haptics: GlyphTone.settings,
   AppGlyphs.key: GlyphTone.settings,
   AppGlyphs.font: GlyphTone.system,
   AppGlyphs.info: GlyphTone.system,
