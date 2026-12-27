@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:prism_ui/icons/icons.dart';
 import 'package:prism_ui/prism_ui.dart';
 
+import '../../models/cups_models.dart';
 import '../../services/cups_api_client.dart';
 import '../../services/haptics.dart';
 import '../../services/native_bridge.dart';
@@ -806,6 +807,255 @@ Future<bool> showMissingFontsDialog({
     ),
   );
   return result == true;
+}
+
+/// Interactive missing-fonts suggestion & one-click open-source font installer
+/// sheet aligned with `hanxi/cups-web` v0.3.x (`/api/fonts/suggest`, `/api/fonts/install`, `/api/fonts/upload`).
+Future<void> showReportedMissingFontsSheet({
+  required BuildContext context,
+  required List<String> missingFonts,
+  required CupsApiClient? Function() createApiClient,
+  bool canInstall = true,
+  Future<void> Function()? onFontsInstalled,
+}) {
+  if (missingFonts.isEmpty) return Future<void>.value();
+  AppHaptics.warning();
+  return showSheet<void>(
+    context: context,
+    props: const SheetProps(detents: [0.65, 0.9]),
+    builder: (_) => _MissingFontsInstallSheet(
+      missingFonts: missingFonts,
+      createApiClient: createApiClient,
+      canInstall: canInstall,
+      onFontsInstalled: onFontsInstalled,
+    ),
+  );
+}
+
+class _MissingFontsInstallSheet extends StatefulWidget {
+  const _MissingFontsInstallSheet({
+    required this.missingFonts,
+    required this.createApiClient,
+    required this.canInstall,
+    this.onFontsInstalled,
+  });
+
+  final List<String> missingFonts;
+  final CupsApiClient? Function() createApiClient;
+  final bool canInstall;
+  final Future<void> Function()? onFontsInstalled;
+
+  @override
+  State<_MissingFontsInstallSheet> createState() =>
+      _MissingFontsInstallSheetState();
+}
+
+class _MissingFontsInstallSheetState extends State<_MissingFontsInstallSheet> {
+  bool _loading = true;
+  bool _busy = false;
+  String? _installingId;
+  List<FontSuggestion> _suggestions = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(_loadSuggestions);
+  }
+
+  Future<void> _loadSuggestions() async {
+    final client = widget.createApiClient();
+    if (client == null) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _suggestions = [
+            for (final f in widget.missingFonts) FontSuggestion(font: f),
+          ];
+        });
+      }
+      return;
+    }
+    try {
+      final list = await client.suggestFonts(widget.missingFonts);
+      if (mounted) {
+        setState(() {
+          _suggestions = list.isNotEmpty
+              ? list
+              : [for (final f in widget.missingFonts) FontSuggestion(font: f)];
+          _loading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _suggestions = [
+            for (final f in widget.missingFonts) FontSuggestion(font: f),
+          ];
+          _loading = false;
+        });
+      }
+    } finally {
+      client.close();
+    }
+  }
+
+  Future<void> _installFont(FontSuggestion s) async {
+    final client = widget.createApiClient();
+    if (client == null || s.installId.isEmpty) return;
+    setState(() {
+      _busy = true;
+      _installingId = s.installId;
+    });
+    try {
+      await client.installCatalogFont(s.installId);
+      AppHaptics.success();
+      if (mounted) {
+        showAppToast(
+          context,
+          '已安装 ${s.installName.isNotEmpty ? s.installName : s.installId}，下次转换或重打将自动生效',
+          level: BannerLevel.success,
+        );
+      }
+      await widget.onFontsInstalled?.call();
+      await _loadSuggestions();
+    } catch (e) {
+      AppHaptics.error();
+      if (mounted) {
+        showAppToast(context, '字体安装失败：$e', level: BannerLevel.error);
+      }
+    } finally {
+      client.close();
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _installingId = null;
+        });
+      }
+    }
+  }
+
+  Future<void> _uploadFont() async {
+    final files = await NativeBridge.instance.pickFiles(allowMultiple: true);
+    if (files.isEmpty || !mounted) return;
+    const allowed = {'ttf', 'ttc', 'otf'};
+    for (final f in files) {
+      final dot = f.filename.lastIndexOf('.');
+      final ext = dot < 0 ? '' : f.filename.substring(dot + 1).toLowerCase();
+      if (!allowed.contains(ext)) {
+        if (mounted) {
+          showAppToast(
+            context,
+            '仅支持 .ttf / .ttc / .otf 字体文件：${f.filename}',
+            level: BannerLevel.error,
+          );
+        }
+        return;
+      }
+    }
+    final client = widget.createApiClient();
+    if (client == null) return;
+    setState(() => _busy = true);
+    try {
+      await client.uploadUserFonts([
+        for (final f in files) (file: File(f.path), filename: f.filename),
+      ]);
+      AppHaptics.success();
+      if (mounted) {
+        showAppToast(context, '字体已上传，可重新转换或打印', level: BannerLevel.success);
+      }
+      await widget.onFontsInstalled?.call();
+      await _loadSuggestions();
+    } catch (e) {
+      AppHaptics.error();
+      if (mounted) {
+        showAppToast(context, '上传失败：$e', level: BannerLevel.error);
+      }
+    } finally {
+      client.close();
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AppPageScaffold(
+      title: '检测到缺失字体',
+      loading: _loading || _busy,
+      actions: [
+        if (widget.canInstall)
+          IconButton(
+            tooltip: '上传字体',
+            icon: const AppGlyphIcon(AppGlyphs.add),
+            onPressed: _busy ? null : _uploadFont,
+          ),
+        IconButton(
+          tooltip: '关闭',
+          icon: const AppGlyphIcon(Glyphs.close),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ],
+      body: AppContentView(
+        children: [
+          generateSection(
+            atTop: true,
+            title: '说明',
+            items: const [
+              DecorationListItem(
+                leading: AppGlyphIcon(AppGlyphs.info, size: 20),
+                title: Text('已使用替代字体继续处理'),
+                subtitle: Text('安装推荐的开源替代字体或上传对应 TrueType 字体后，重新打印即可还原排版。'),
+              ),
+            ],
+          ),
+          generateSection(
+            title: '缺失字体 (${_suggestions.length})',
+            last: true,
+            items: [
+              for (final s in _suggestions)
+                DecorationListItem(
+                  leading: const AppGlyphBadge(
+                    glyph: AppGlyphs.font,
+                    tone: GlyphTone.system,
+                  ),
+                  title: Text(s.font),
+                  subtitle: Text(
+                    s.installName.isNotEmpty
+                        ? '推荐替代：${s.installName}'
+                        : '暂无开源替代字体，可自行下载后点击右上角上传',
+                  ),
+                  trailing: s.installId.isNotEmpty
+                      ? (s.installed
+                            ? const StatusPill(
+                                label: '已安装',
+                                tone: StatusTone.success,
+                              )
+                            : AppTonalButton(
+                                label: _installingId == s.installId
+                                    ? '安装中…'
+                                    : '一键安装',
+                                onPressed: (widget.canInstall && !_busy)
+                                    ? () => _installFont(s)
+                                    : null,
+                              ))
+                      : (s.searchUrl.isNotEmpty
+                            ? AppTonalButton(
+                                label: '搜索字体',
+                                onPressed: () {
+                                  AppHaptics.selection();
+                                  NativeBridge.instance.openInAppBrowser(
+                                    s.searchUrl,
+                                    toolbarColor: context.colorScheme.surface,
+                                  );
+                                },
+                              )
+                            : null),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Previews raw images directly or PDFs page-by-page with Save / Share / Open / Queue actions.

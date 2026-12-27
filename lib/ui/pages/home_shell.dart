@@ -145,7 +145,7 @@ class _HomeShellState extends State<HomeShell>
     return [
       0,
       1,
-      if (c.authConfig.localDevices) 2,
+      if (c.authConfig.scanningEnabled) 2,
       if (c.isAdmin) 3,
       4,
     ];

@@ -288,6 +288,167 @@ void main() {
       expect(upload.log, 'installed');
     });
 
+    test('parses cups-web v0.3.7 capabilities, fonts, manual scan, SMB and WASM component', () async {
+      final splitAuth = AuthConfig.fromJson({
+        'localDevices': false,
+        'capabilities': {
+          'nativeConversion': false,
+          'scheduledPrinting': false,
+          'scanning': true,
+          'driverManagement': true,
+        },
+      });
+      expect(splitAuth.localDevices, isFalse);
+      expect(splitAuth.scanningEnabled, isTrue);
+      expect(splitAuth.driverManagementEnabled, isTrue);
+      expect(splitAuth.nativeConversionEnabled, isFalse);
+      expect(splitAuth.scheduledPrintingEnabled, isFalse);
+
+      final scanStatus = ScanJobStatus.fromJson({
+        'id': 'JOB123',
+        'status': 'awaiting_page',
+        'manualPages': true,
+        'token': 'TOK1',
+        'pageCount': 2,
+        'pagesDone': 2,
+        'pagesTotal': 0,
+        'leaseUntil': '2026-12-27T12:00:00Z',
+      });
+      expect(scanStatus.isAwaitingPage, isTrue);
+      expect(scanStatus.isActive, isTrue);
+      expect(scanStatus.manualPages, isTrue);
+      expect(scanStatus.token, 'TOK1');
+      expect(scanStatus.pageCount, 2);
+
+      final scanRec = ScanRecord.fromJson({
+        'id': 7,
+        'filename': 'doc.pdf',
+        'status': 'succeeded',
+        'format': 'pdf',
+        'pages': 4,
+      });
+      expect(scanRec.pages, 4);
+
+      final drivers = DriversOverview.fromJson({
+        'currentArch': 'amd64',
+        'smb': true,
+        'capabilities': {
+          'detect': true,
+          'install': false,
+          'uploadPpd': true,
+          'uploadDeb': false,
+          'cupsClient': true,
+          'reason': 'scripts-missing',
+        },
+      });
+      expect(drivers.smb, isTrue);
+      expect(drivers.capabilities?.install, isFalse);
+      expect(drivers.capabilities?.reason, 'scripts-missing');
+
+      final missingHeader = base64Encode(utf8.encode(jsonEncode(['宋体', '仿宋'])));
+      final mockClient = MockClient((req) async {
+        switch (req.url.path) {
+          case '/api/convert':
+            return http.Response.bytes(
+              [0x25, 0x50, 0x44, 0x46],
+              200,
+              headers: {
+                'content-type': 'application/pdf',
+                'x-missing-fonts': missingHeader,
+              },
+            );
+          case '/api/fonts/catalog':
+            return http.Response(
+              jsonEncode([
+                {
+                  'id': 'lxgw-wenkai',
+                  'name': '霞鹜文楷',
+                  'family': 'LXGW WenKai',
+                  'license': 'SIL OFL 1.1',
+                  'sizeBytes': 25928940,
+                  'substitutes': ['宋体', '楷体'],
+                  'installed': false,
+                },
+              ]),
+              200,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          case '/api/fonts/suggest':
+            return http.Response(
+              jsonEncode([
+                {
+                  'font': '宋体',
+                  'installId': 'lxgw-wenkai',
+                  'installName': '霞鹜文楷',
+                  'installed': false,
+                },
+              ]),
+              200,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          case '/api/scan/jobs/JOB123/continue':
+            return http.Response(
+              jsonEncode({'id': 'JOB123', 'status': 'finalizing', 'pageCount': 2}),
+              200,
+            );
+          case '/api/admin/drivers/smb/models':
+            return http.Response(
+              jsonEncode([
+                {'label': 'HP LaserJet 1020', 'value': 'drv:///hp.ppd'},
+              ]),
+              200,
+            );
+          case '/api/admin/document-component':
+            return http.Response(
+              jsonEncode({
+                'sha256': 'abcdef1234567890',
+                'size': 1024000,
+                'installed': true,
+                'automatic': true,
+                'offline': false,
+              }),
+              200,
+            );
+          default:
+            return http.Response(jsonEncode({'ok': true}), 200);
+        }
+      });
+
+      const profile = ServerProfile(
+        id: 'srv1',
+        name: 'Home',
+        baseUrl: 'http://192.168.1.20:8080',
+        apiToken: 'cw_TESTTOKEN123456',
+      );
+      final api = CupsApiClient(profile: profile, httpClient: mockClient);
+
+      final converted = await api.convertBytes(
+        bytes: Uint8List.fromList([1, 2, 3]),
+        filename: 'a.docx',
+      );
+      expect(converted.missingFonts, ['宋体', '仿宋']);
+
+      final catalog = await api.listFontCatalog();
+      expect(catalog.single.id, 'lxgw-wenkai');
+
+      final suggestions = await api.suggestFonts(['宋体']);
+      expect(suggestions.single.installId, 'lxgw-wenkai');
+
+      final cont = await api.continueScanJob(
+        'JOB123',
+        action: 'finish',
+        token: 'TOK1',
+      );
+      expect(cont.isFinalizing, isTrue);
+
+      final smbModels = await api.adminSearchSmbModels('HP');
+      expect(smbModels.single.value, 'drv:///hp.ppd');
+
+      final comp = await api.adminGetDocumentComponent();
+      expect(comp.installed, isTrue);
+      expect(comp.sha256, 'abcdef1234567890');
+    });
+
     test('guards scheduled orientation=auto for single-file schedules', () {
       const single = ScheduledPrint(
         id: 1,

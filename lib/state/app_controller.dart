@@ -121,6 +121,8 @@ class AppController extends ChangeNotifier {
   FnosQueuesResponse? fnosQueues;
   List<DetectedPrinter> detectedPrinters = [];
   FontListResponse? fontList;
+  List<CatalogFont> fontCatalog = [];
+  DocumentComponentStatus? documentComponent;
   List<ApiKeyEntry> apiKeys = [];
 
   int _idCounter = 0;
@@ -1061,7 +1063,14 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  Future<({int succeeded, int failed, MissingFontsException? missingFonts, QueuedFileItem? missingItem, String preprocessStatus})>
+  Future<({
+    int succeeded,
+    int failed,
+    MissingFontsException? missingFonts,
+    QueuedFileItem? missingItem,
+    String preprocessStatus,
+    List<String> reportedMissingFonts,
+  })>
   printAllPending({bool allowFontFallbackOverride = false}) async {
     final pending = queue
         .where((e) => e.status != QueuedItemStatus.printed)
@@ -1073,6 +1082,7 @@ class AppController extends ChangeNotifier {
         missingFonts: null,
         missingItem: null,
         preprocessStatus: '',
+        reportedMissingFonts: const <String>[],
       );
     }
     if (printSettings.printerUri.isEmpty) {
@@ -1083,6 +1093,7 @@ class AppController extends ChangeNotifier {
         missingFonts: null,
         missingItem: null,
         preprocessStatus: '',
+        reportedMissingFonts: const <String>[],
       );
     }
 
@@ -1149,6 +1160,7 @@ class AppController extends ChangeNotifier {
             missingFonts: null,
             missingItem: null,
             preprocessStatus: result.preprocessStatus,
+            reportedMissingFonts: result.missingFonts,
           );
         } catch (e, st) {
           _logger.error('PRINT', '合并照片打印失败', error: e, stackTrace: st);
@@ -1160,6 +1172,7 @@ class AppController extends ChangeNotifier {
             missingFonts: null,
             missingItem: null,
             preprocessStatus: '',
+            reportedMissingFonts: const <String>[],
           );
         } finally {
           client.close();
@@ -1169,6 +1182,7 @@ class AppController extends ChangeNotifier {
       var okCount = 0;
       var failCount = 0;
       var preprocessStatus = '';
+      final reportedMissing = <String>[];
       for (final item in pending) {
         try {
           final res = await printSingleItem(
@@ -1178,6 +1192,11 @@ class AppController extends ChangeNotifier {
           if (preprocessStatus.isEmpty && res.preprocessStatus.isNotEmpty) {
             preprocessStatus = res.preprocessStatus;
           }
+          for (final font in res.missingFonts) {
+            if (!reportedMissing.contains(font)) {
+              reportedMissing.add(font);
+            }
+          }
           okCount++;
         } on MissingFontsException catch (mf) {
           return (
@@ -1186,6 +1205,7 @@ class AppController extends ChangeNotifier {
             missingFonts: mf,
             missingItem: item,
             preprocessStatus: preprocessStatus,
+            reportedMissingFonts: reportedMissing,
           );
         } catch (_) {
           failCount++;
@@ -1205,6 +1225,7 @@ class AppController extends ChangeNotifier {
         missingFonts: null,
         missingItem: null,
         preprocessStatus: preprocessStatus,
+        reportedMissingFonts: reportedMissing,
       );
     } finally {
       isPrintingQueue = false;
@@ -1365,6 +1386,11 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void updateDocumentComponent(DocumentComponentStatus status) {
+    documentComponent = status;
+    notifyListeners();
+  }
+
   // ── Admin ────────────────────────────────────────────────────────────────
 
   Future<void> refreshAdminData() async {
@@ -1380,6 +1406,8 @@ class AppController extends ChangeNotifier {
           client.adminListDrivers().then<DriversOverview?>((v) => v, onError: (_) => null),
           client.adminListFonts().then<FontListResponse?>((v) => v, onError: (_) => null),
           client.adminListFnosQueues().then<FnosQueuesResponse?>((v) => v, onError: (_) => null),
+          client.listFontCatalog().catchError((_) => <CatalogFont>[]),
+          client.adminGetDocumentComponent().then<DocumentComponentStatus?>((v) => v, onError: (_) => null),
         ]);
         versionCheck = res[0] as VersionCheckResult?;
         adminUsers = res[1] as List<AdminUser>;
@@ -1387,6 +1415,8 @@ class AppController extends ChangeNotifier {
         driversOverview = res[3] as DriversOverview?;
         fontList = res[4] as FontListResponse?;
         fnosQueues = res[5] as FnosQueuesResponse?;
+        fontCatalog = res[6] as List<CatalogFont>;
+        documentComponent = res[7] as DocumentComponentStatus?;
       }
       _logger.debug('ADMIN', '管理数据已刷新');
       notifyListeners();

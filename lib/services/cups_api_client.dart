@@ -16,12 +16,14 @@ class DownloadedFile {
     required this.filename,
     required this.contentType,
     this.preprocessStatus = '',
+    this.missingFonts = const [],
   });
 
   final Uint8List bytes;
   final String filename;
   final String contentType;
   final String preprocessStatus;
+  final List<String> missingFonts;
 }
 
 class CupsApiClient {
@@ -253,6 +255,21 @@ class CupsApiClient {
       return plainMatch.group(1)!;
     }
     return fallback;
+  }
+
+  List<String> _parseMissingFontsHeader(String? header) {
+    if (header == null || header.trim().isEmpty) return const [];
+    try {
+      final decoded = utf8.decode(base64Decode(header.trim()));
+      final parsed = jsonDecode(decoded);
+      if (parsed is List) {
+        return parsed
+            .map((e) => e.toString().trim())
+            .where((e) => e.isNotEmpty)
+            .toList();
+      }
+    } catch (_) {}
+    return const [];
   }
 
   void close() => _client.close();
@@ -487,6 +504,9 @@ class CupsApiClient {
     int preprocessTimeoutSec = 0,
     int rotation = 0,
     List<String?>? photoDates,
+    String watermarkText = '',
+    bool reverseEven = false,
+    int? scalePercent,
   }) async {
     final req = http.MultipartRequest('POST', _uri('/api/convert'));
     req.fields['orientation'] = orientation;
@@ -498,6 +518,13 @@ class CupsApiClient {
     if (borderless) req.fields['borderless'] = 'true';
     if (printScaling.isNotEmpty) req.fields['print_scaling'] = printScaling;
     if (allowFontFallback) req.fields['allow_font_fallback'] = 'true';
+    if (watermarkText.trim().isNotEmpty) {
+      req.fields['watermark_text'] = watermarkText.trim();
+    }
+    if (reverseEven) req.fields['reverse_even'] = 'true';
+    if (scalePercent != null) {
+      req.fields['scale_percent'] = scalePercent.toString();
+    }
     if (preprocess) {
       req.fields['preprocess'] = 'true';
       if (preprocessTimeoutSec > 0) {
@@ -524,6 +551,7 @@ class CupsApiClient {
       ),
       contentType: res.headers['content-type'] ?? 'application/pdf',
       preprocessStatus: res.headers['x-preprocess-status'] ?? '',
+      missingFonts: _parseMissingFontsHeader(res.headers['x-missing-fonts']),
     );
   }
 
@@ -558,6 +586,7 @@ class CupsApiClient {
       ),
       contentType: res.headers['content-type'] ?? 'application/pdf',
       preprocessStatus: res.headers['x-preprocess-status'] ?? '',
+      missingFonts: _parseMissingFontsHeader(res.headers['x-missing-fonts']),
     );
   }
 
@@ -1011,6 +1040,8 @@ class CupsApiClient {
     String source = '',
     String format = 'png',
     String filename = '',
+    int pages = 1,
+    bool manual = false,
   }) async {
     final data = await _requestJson(
       'POST',
@@ -1022,6 +1053,8 @@ class CupsApiClient {
         'source': source,
         'format': format,
         'filename': filename,
+        if (pages > 1) 'pages': pages,
+        if (manual) 'manual': true,
       },
     );
     return ScanJobCreated.fromJson(data as Map<String, dynamic>);
@@ -1030,6 +1063,27 @@ class CupsApiClient {
   Future<ScanJobStatus> getScanJob(String jobId) async {
     final data = await _requestJson('GET', '/api/scan/jobs/$jobId');
     return ScanJobStatus.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<ScanJobStatus> continueScanJob(
+    String jobId, {
+    required String action,
+    required String token,
+  }) async {
+    final data = await _requestJson(
+      'POST',
+      '/api/scan/jobs/$jobId/continue',
+      body: {'action': action, 'token': token},
+    );
+    return ScanJobStatus.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<Uint8List> getScanPagePreview(String jobId, int page) async {
+    final res = await _requestBinary(
+      '/api/scan/jobs/$jobId/pages/$page/preview',
+      fallbackFilename: 'page-$page.png',
+    );
+    return res.bytes;
   }
 
   Future<void> cancelScanJob(String jobId) async {
@@ -1294,6 +1348,175 @@ class CupsApiClient {
       '/api/admin/drivers/queues/$name/sharing',
       body: {'shared': shared},
     );
+  }
+
+  // ── Admin: Windows Shared Printer (SMB) ──────────────────────────────────
+
+  Future<void> adminTestSmbPrinter({
+    required String server,
+    required String share,
+    String domain = '',
+    required String username,
+    required String password,
+  }) async {
+    await _requestJson(
+      'POST',
+      '/api/admin/drivers/smb/test',
+      body: {
+        'server': server,
+        'share': share,
+        'domain': domain,
+        'username': username,
+        'password': password,
+      },
+      timeout: const Duration(seconds: 25),
+    );
+  }
+
+  Future<List<SmbDriverModel>> adminSearchSmbModels(String query) async {
+    final data = await _requestJson(
+      'GET',
+      '/api/admin/drivers/smb/models',
+      query: {'q': query},
+      timeout: const Duration(seconds: 30),
+    );
+    return (data as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(SmbDriverModel.fromJson)
+        .toList();
+  }
+
+  Future<String> adminSetupSmbPrinter({
+    required String server,
+    required String share,
+    String domain = '',
+    required String username,
+    required String password,
+    required String queue,
+    required String model,
+  }) async {
+    final data = await _requestJson(
+      'POST',
+      '/api/admin/drivers/smb/setup',
+      body: {
+        'server': server,
+        'share': share,
+        'domain': domain,
+        'username': username,
+        'password': password,
+        'queue': queue,
+        'model': model,
+      },
+      timeout: const Duration(seconds: 30),
+    );
+    return (data as Map<String, dynamic>)['jobId'] as String? ?? '';
+  }
+
+  // ── Open-Source Font Catalog & Suggestions (All Signed-In Users) ─────────
+
+  Future<List<CatalogFont>> listFontCatalog() async {
+    final data = await _requestJson('GET', '/api/fonts/catalog');
+    return (data as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(CatalogFont.fromJson)
+        .toList();
+  }
+
+  Future<List<FontSuggestion>> suggestFonts(List<String> fonts) async {
+    final data = await _requestJson(
+      'POST',
+      '/api/fonts/suggest',
+      body: {'fonts': fonts},
+    );
+    return (data as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(FontSuggestion.fromJson)
+        .toList();
+  }
+
+  Future<Map<String, dynamic>> installCatalogFont(String id) async {
+    final data = await _requestJson(
+      'POST',
+      '/api/fonts/install',
+      body: {'id': id},
+      timeout: const Duration(minutes: 5),
+    );
+    return data is Map<String, dynamic> ? data : const {};
+  }
+
+  Future<Map<String, dynamic>> uploadUserFonts(
+    List<({File file, String filename})> fonts,
+  ) async {
+    final req = http.MultipartRequest('POST', _uri('/api/fonts/upload'));
+    for (final f in fonts) {
+      req.files.add(
+        await http.MultipartFile.fromPath(
+          'files',
+          f.file.path,
+          filename: f.filename,
+        ),
+      );
+    }
+    final res = await _sendMultipart(req);
+    return jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+  }
+
+  // ── Admin: Document Component (WASM) ─────────────────────────────────────
+
+  Future<DocumentComponentStatus> adminGetDocumentComponent() async {
+    final data = await _requestJson('GET', '/api/admin/document-component');
+    return DocumentComponentStatus.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<DocumentComponentStatus> adminConfigureDocumentComponent({
+    required bool automatic,
+  }) async {
+    final data = await _requestJson(
+      'PUT',
+      '/api/admin/document-component',
+      body: {'automatic': automatic},
+    );
+    return DocumentComponentStatus.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<DocumentComponentStatus> adminDownloadDocumentComponent() async {
+    final data = await _requestJson(
+      'POST',
+      '/api/admin/document-component/download',
+      timeout: const Duration(seconds: 120),
+    );
+    return DocumentComponentStatus.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<DocumentComponentStatus> adminUploadDocumentComponent(
+    Uint8List bytes,
+  ) async {
+    final stopwatch = Stopwatch()..start();
+    try {
+      final req = http.Request('POST', _uri('/api/admin/document-component/upload'));
+      req.headers.addAll(_headers(auth: true));
+      req.headers['Content-Type'] = 'application/octet-stream';
+      req.bodyBytes = bytes;
+      final streamed = await _client.send(req).timeout(uploadTimeout);
+      final res = await http.Response.fromStream(streamed);
+      _checkError(res);
+      _logger.debug(
+        'API',
+        'POST /api/admin/document-component/upload → ${res.statusCode} '
+            '(${stopwatch.elapsedMilliseconds}ms)',
+      );
+      return DocumentComponentStatus.fromJson(
+        jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>,
+      );
+    } catch (e, st) {
+      _logger.error(
+        'API',
+        'POST /api/admin/document-component/upload 上传失败',
+        error: e,
+        stackTrace: st,
+      );
+      rethrow;
+    }
   }
 
   // ── Admin: Custom Fonts ──────────────────────────────────────────────────

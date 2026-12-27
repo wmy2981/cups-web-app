@@ -42,6 +42,7 @@ class _ScanPageState extends State<ScanPage> {
   List<String> _modeValues = List.of(_defaultModes);
   String _source = '';
   String _format = 'png';
+  bool _manualPages = false;
   int _limit = 50;
   String _appliedStartDate = '';
   String _appliedEndDate = '';
@@ -50,6 +51,7 @@ class _ScanPageState extends State<ScanPage> {
 
   final _filenameCtrl = TextEditingController();
   final _customResolutionCtrl = TextEditingController();
+  final _pagesCtrl = TextEditingController(text: '1');
   final _startDateCtrl = TextEditingController();
   final _endDateCtrl = TextEditingController();
   final _usernameCtrl = TextEditingController();
@@ -57,18 +59,26 @@ class _ScanPageState extends State<ScanPage> {
   ScanProbeResult? _probe;
   Map<String, ScanOption> _options = {};
   ScanJobStatus? _activeJob;
+  Uint8List? _awaitingPreviewBytes;
+  int _awaitingPreviewPage = 0;
+  bool _continueBusy = false;
   Timer? _pollTimer;
 
   AppController get c => widget.controller;
 
   bool get _localDevicesEnabled =>
-      c.authConfig.localDevices && !c.scanUnsupported && !_scanUnsupported;
+      c.authConfig.scanningEnabled && !c.scanUnsupported && !_scanUnsupported;
+
+  bool _isAdfSource(String source) {
+    final s = source.trim().toLowerCase();
+    return s.contains('adf') || s.contains('feeder');
+  }
 
   @override
   void initState() {
     super.initState();
     _observedServerId = c.activeServerId;
-    _observedLocalDevices = c.authConfig.localDevices;
+    _observedLocalDevices = c.authConfig.scanningEnabled;
     c.addListener(_handleControllerChange);
     Future.microtask(() => _loadAll(forceDevices: false));
   }
@@ -79,6 +89,7 @@ class _ScanPageState extends State<ScanPage> {
     _pollTimer?.cancel();
     _filenameCtrl.dispose();
     _customResolutionCtrl.dispose();
+    _pagesCtrl.dispose();
     _startDateCtrl.dispose();
     _endDateCtrl.dispose();
     _usernameCtrl.dispose();
@@ -87,7 +98,7 @@ class _ScanPageState extends State<ScanPage> {
 
   void _handleControllerChange() {
     final serverId = c.activeServerId;
-    final localDevices = c.authConfig.localDevices;
+    final localDevices = c.authConfig.scanningEnabled;
     final serverChanged = serverId != _observedServerId;
     final localChanged = localDevices != _observedLocalDevices;
     _observedServerId = serverId;
@@ -339,8 +350,25 @@ class _ScanPageState extends State<ScanPage> {
       );
       return;
     }
+    final isPdf = _format == 'pdf';
+    final useManual = isPdf && _manualPages && !_isAdfSource(_source);
+    var requestedPages = 1;
+    if (isPdf && !useManual) {
+      final rawPages = _pagesCtrl.text.trim();
+      final parsedPages = rawPages.isEmpty ? 1 : int.tryParse(rawPages);
+      if (parsedPages == null || parsedPages < 1 || parsedPages > 50) {
+        AppHaptics.warning();
+        showAppToast(context, '多页扫描页数需为 1–50', level: BannerLevel.warning);
+        return;
+      }
+      requestedPages = parsedPages;
+    }
     AppHaptics.medium();
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _awaitingPreviewBytes = null;
+      _awaitingPreviewPage = 0;
+    });
     await NativeBridge.instance.setKeepScreenOn(true);
     try {
       final created = await client.createScanJob(
@@ -350,6 +378,8 @@ class _ScanPageState extends State<ScanPage> {
         source: _source,
         format: _format,
         filename: _filenameCtrl.text.trim(),
+        pages: requestedPages,
+        manual: useManual,
       );
       if (!mounted) return;
       setState(() {
@@ -361,7 +391,11 @@ class _ScanPageState extends State<ScanPage> {
           device: _selectedDevice,
           mode: _mode,
           resolution: int.tryParse(resolution) ?? 150,
+          source: _source,
           format: _format,
+          manualPages: created.manual,
+          token: created.token,
+          pagesTotal: (isPdf && !created.manual) ? requestedPages : 0,
         );
       });
       _startPollingJob(created.jobId);
@@ -397,7 +431,13 @@ class _ScanPageState extends State<ScanPage> {
         final status = await client.getScanJob(jobId);
         if (!mounted) return;
         setState(() => _activeJob = status);
-        if (!status.isRunning) {
+        if (status.isAwaitingPage &&
+            status.pageCount > 0 &&
+            status.pageCount != _awaitingPreviewPage) {
+          _awaitingPreviewPage = status.pageCount;
+          unawaited(_loadAwaitingPagePreview(status.id, status.pageCount));
+        }
+        if (!status.isActive) {
           _pollTimer?.cancel();
           await NativeBridge.instance.setKeepScreenOn(false);
           await _loadRecords();
@@ -433,6 +473,54 @@ class _ScanPageState extends State<ScanPage> {
         client.close();
       }
     });
+  }
+
+  Future<void> _loadAwaitingPagePreview(String jobId, int page) async {
+    final client = c.api;
+    if (client == null) return;
+    try {
+      final bytes = await client.getScanPagePreview(jobId, page);
+      if (mounted &&
+          _activeJob?.id == jobId &&
+          _awaitingPreviewPage == page) {
+        setState(() => _awaitingPreviewBytes = bytes);
+      }
+    } catch (_) {
+      // Ignore transient preview errors.
+    } finally {
+      client.close();
+    }
+  }
+
+  Future<void> _continueManualScan(String action) async {
+    final job = _activeJob;
+    final client = c.api;
+    if (job == null || client == null || _continueBusy) return;
+    AppHaptics.medium();
+    setState(() => _continueBusy = true);
+    try {
+      final updated = await client.continueScanJob(
+        job.id,
+        action: action,
+        token: job.token,
+      );
+      if (!mounted) return;
+      setState(() {
+        _activeJob = updated;
+        if (action == 'rescan' || action == 'next') {
+          _awaitingPreviewBytes = null;
+          _awaitingPreviewPage = 0;
+        }
+      });
+    } catch (e) {
+      AppHaptics.error();
+      if (mounted) {
+        showAppToast(context, '操作失败：$e', level: BannerLevel.error);
+      }
+    } finally {
+      client.close();
+      if (mounted) setState(() => _continueBusy = false);
+    }
   }
 
   Future<void> _cancelActiveScan() async {
@@ -580,7 +668,7 @@ class _ScanPageState extends State<ScanPage> {
 
   Future<void> _handleRefresh() async {
     AppHaptics.light();
-    if (!c.authConfig.localDevices) {
+    if (!c.authConfig.scanningEnabled) {
       await c.refreshServerOverview(silent: true);
       if (!mounted) return;
     }
@@ -640,6 +728,8 @@ class _ScanPageState extends State<ScanPage> {
 
   String _recordStatusLabel(String status) => switch (status) {
     'running' => '扫描中',
+    'awaiting_page' => '等待换纸',
+    'finalizing' => '合成 PDF 中',
     'succeeded' => '完成',
     'failed' => '失败',
     'cancelled' => '已取消',
@@ -647,7 +737,8 @@ class _ScanPageState extends State<ScanPage> {
   };
 
   StatusTone _recordStatusTone(String status) => switch (status) {
-    'running' => StatusTone.accent,
+    'running' || 'finalizing' => StatusTone.accent,
+    'awaiting_page' => StatusTone.warning,
     'succeeded' => StatusTone.success,
     'failed' => StatusTone.error,
     'cancelled' => StatusTone.warning,
@@ -715,7 +806,7 @@ class _ScanPageState extends State<ScanPage> {
 
         return AppPageScaffold(
           title: '扫描',
-          loading: _busy || (_activeJob?.isRunning ?? false),
+          loading: _busy || (_activeJob?.isRunning ?? false) || (_activeJob?.isFinalizing ?? false),
           actions: [
             IconButton(
               tooltip: '刷新',
@@ -893,6 +984,30 @@ class _ScanPageState extends State<ScanPage> {
                         },
                       ),
                     ),
+                    if (_format == 'pdf' && !_isAdfSource(_source))
+                      DecorationListItem(
+                        title: const Text('逐页确认'),
+                        subtitle: const Text('平板逐页扫描并预览，换好纸后手动继续或完成合成 PDF'),
+                        trailing: Switch(
+                          value: _manualPages,
+                          semanticLabel: '逐页确认',
+                          onChanged: (v) {
+                            AppHaptics.selection();
+                            setState(() => _manualPages = v);
+                          },
+                        ),
+                      ),
+                    if (_format == 'pdf' && (!_manualPages || _isAdfSource(_source)))
+                      AppInputListItem(
+                        label: '扫描页数',
+                        controller: _pagesCtrl,
+                        hintText: '1 - 50',
+                        keyboardType: TextInputType.number,
+                        textAlign: TextAlign.end,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
+                      ),
                     AppInputListItem(
                       label: '文件前缀',
                       controller: _filenameCtrl,
@@ -910,16 +1025,22 @@ class _ScanPageState extends State<ScanPage> {
                         child: FilledButton.icon(
                           onPressed:
                               _selectedDevice.isNotEmpty &&
-                                  !(_activeJob?.isRunning ?? false)
+                                  !(_activeJob?.isActive ?? false)
                               ? _startScan
                               : null,
                           icon: const AppGlyphIcon(AppGlyphs.scan),
                           label: Text(
-                            (_activeJob?.isRunning ?? false) ? '扫描中…' : '开始扫描',
+                            (_activeJob?.isAwaitingPage ?? false)
+                                ? '等待换纸确认…'
+                                : (_activeJob?.isFinalizing ?? false)
+                                ? '正在合成 PDF…'
+                                : (_activeJob?.isRunning ?? false)
+                                ? '扫描中…'
+                                : '开始扫描',
                           ),
                         ),
                       ),
-                      if (_activeJob?.isRunning ?? false)
+                      if (_activeJob?.isActive ?? false)
                         OutlinedButton(
                           onPressed: _cancelActiveScan,
                           child: const Text('取消'),
@@ -967,6 +1088,11 @@ class _ScanPageState extends State<ScanPage> {
                                   _activeJob!.resolution,
                                   _activeJob!.format,
                                 ),
+                                if (_activeJob!.manualPages &&
+                                    _activeJob!.pageCount > 0)
+                                  '已扫 ${_activeJob!.pageCount} 页'
+                                else if (_activeJob!.pagesTotal > 1)
+                                  '第 ${_activeJob!.pagesDone}/${_activeJob!.pagesTotal} 页',
                                 if (_activeJob!.sizeBytes > 0)
                                   formatBytes(_activeJob!.sizeBytes),
                               ].join(' · '),
@@ -989,6 +1115,59 @@ class _ScanPageState extends State<ScanPage> {
                           ],
                         ),
                       ),
+                      if (_activeJob!.isAwaitingPage)
+                        Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: 12,
+                            children: [
+                              Text(
+                                '第 ${_activeJob!.pageCount} 页已扫描完成，请检查预览并换好纸后继续',
+                                style: AppTextStyle.subheadline.of(context),
+                              ),
+                              if (_awaitingPreviewBytes != null)
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      maxHeight: 280,
+                                    ),
+                                    child: Image.memory(
+                                      _awaitingPreviewBytes!,
+                                      fit: BoxFit.contain,
+                                    ),
+                                  ),
+                                ),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  FilledButton(
+                                    onPressed:
+                                        (_continueBusy ||
+                                            _activeJob!.pageCount >= 50)
+                                        ? null
+                                        : () => _continueManualScan('next'),
+                                    child: const Text('扫描下一页'),
+                                  ),
+                                  AppTonalButton(
+                                    label: '重扫本页',
+                                    onPressed: _continueBusy
+                                        ? null
+                                        : () => _continueManualScan('rescan'),
+                                  ),
+                                  AppTonalButton(
+                                    label: '完成合成 PDF',
+                                    onPressed: _continueBusy
+                                        ? null
+                                        : () => _continueManualScan('finish'),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
                     ],
                   ),
                 generateSection(
@@ -1103,6 +1282,7 @@ class _ScanPageState extends State<ScanPage> {
                                     rec.resolution,
                                     rec.format,
                                   ),
+                                  if (rec.pages > 1) '${rec.pages} 页',
                                   if (rec.device.isNotEmpty) rec.device,
                                   if (rec.sizeBytes > 0)
                                     formatBytes(rec.sizeBytes),

@@ -328,7 +328,22 @@ class _PrintPageState extends State<PrintPage> {
         if (retry.preprocessStatus.isNotEmpty) {
           showPreprocessStatusToast(context, retry.preprocessStatus);
         }
+        if (retry.reportedMissingFonts.isNotEmpty) {
+          await showReportedMissingFontsSheet(
+            context: context,
+            missingFonts: retry.reportedMissingFonts,
+            createApiClient: () => c.api,
+            canInstall: !c.isGuest,
+          );
+        }
       }
+    } else if (res.reportedMissingFonts.isNotEmpty) {
+      await showReportedMissingFontsSheet(
+        context: context,
+        missingFonts: res.reportedMissingFonts,
+        createApiClient: () => c.api,
+        canInstall: !c.isGuest,
+      );
     }
   }
 
@@ -344,6 +359,14 @@ class _PrintPageState extends State<PrintPage> {
       );
       if (res.preprocessStatus.isNotEmpty) {
         showPreprocessStatusToast(context, res.preprocessStatus);
+      }
+      if (res.missingFonts.isNotEmpty) {
+        await showReportedMissingFontsSheet(
+          context: context,
+          missingFonts: res.missingFonts,
+          createApiClient: () => c.api,
+          canInstall: !c.isGuest,
+        );
       }
     } on MissingFontsException catch (mf) {
       if (!mounted) return;
@@ -424,6 +447,14 @@ class _PrintPageState extends State<PrintPage> {
           if (mounted && converted.preprocessStatus.isNotEmpty) {
             showPreprocessStatusToast(context, converted.preprocessStatus);
           }
+          if (mounted && converted.missingFonts.isNotEmpty) {
+            await showReportedMissingFontsSheet(
+              context: context,
+              missingFonts: converted.missingFonts,
+              createApiClient: () => c.api,
+              canInstall: !c.isGuest,
+            );
+          }
         } on MissingFontsException catch (mf) {
           if (!mounted) return;
           final force = await showMissingFontsDialog(
@@ -499,6 +530,15 @@ class _PrintPageState extends State<PrintPage> {
       if (res.preprocessStatus.isNotEmpty) {
         showPreprocessStatusToast(context, res.preprocessStatus);
       }
+      if (res.missingFonts.isNotEmpty) {
+        await showReportedMissingFontsSheet(
+          context: context,
+          missingFonts: res.missingFonts,
+          createApiClient: () => c.api,
+          canInstall: !c.isGuest,
+        );
+      }
+      if (!mounted) return;
       await showFilePreviewSheet(
         context: context,
         filename: res.filename,

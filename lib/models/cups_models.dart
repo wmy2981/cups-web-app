@@ -515,6 +515,7 @@ class PrintResult {
     this.isColor = false,
     this.copies = 1,
     this.preprocessStatus = '',
+    this.missingFonts = const [],
   });
 
   final bool ok;
@@ -525,6 +526,7 @@ class PrintResult {
   final bool isColor;
   final int copies;
   final String preprocessStatus;
+  final List<String> missingFonts;
 
   factory PrintResult.fromJson(Map<String, dynamic> json) => PrintResult(
     ok: json['ok'] as bool? ?? true,
@@ -535,6 +537,7 @@ class PrintResult {
     isColor: json['isColor'] as bool? ?? false,
     copies: (json['copies'] as num?)?.toInt() ?? 1,
     preprocessStatus: json['preprocessStatus'] as String? ?? '',
+    missingFonts: _stringList(json['missingFonts']),
   );
 }
 
@@ -1107,16 +1110,22 @@ class ScanJobCreated {
     required this.jobId,
     required this.recordId,
     required this.filename,
+    this.token = '',
+    this.manual = false,
   });
 
   final String jobId;
   final int recordId;
   final String filename;
+  final String token;
+  final bool manual;
 
   factory ScanJobCreated.fromJson(Map<String, dynamic> json) => ScanJobCreated(
     jobId: json['jobId'] as String? ?? '',
     recordId: (json['recordId'] as num?)?.toInt() ?? 0,
     filename: json['filename'] as String? ?? '',
+    token: json['token'] as String? ?? '',
+    manual: json['manual'] as bool? ?? false,
   );
 }
 
@@ -1134,6 +1143,12 @@ class ScanJobStatus {
     this.log = '',
     this.error = '',
     this.sizeBytes = 0,
+    this.pagesDone = 0,
+    this.pagesTotal = 0,
+    this.manualPages = false,
+    this.token = '',
+    this.leaseUntil = '',
+    this.pageCount = 0,
     this.startedAt = '',
     this.finishedAt = '',
   });
@@ -1150,10 +1165,19 @@ class ScanJobStatus {
   final String log;
   final String error;
   final int sizeBytes;
+  final int pagesDone;
+  final int pagesTotal;
+  final bool manualPages;
+  final String token;
+  final String leaseUntil;
+  final int pageCount;
   final String startedAt;
   final String finishedAt;
 
   bool get isRunning => status == 'running';
+  bool get isAwaitingPage => status == 'awaiting_page';
+  bool get isFinalizing => status == 'finalizing';
+  bool get isActive => isRunning || isAwaitingPage || isFinalizing;
   bool get isSucceeded => status == 'succeeded';
 
   factory ScanJobStatus.fromJson(Map<String, dynamic> json) => ScanJobStatus(
@@ -1169,6 +1193,12 @@ class ScanJobStatus {
     log: json['log'] as String? ?? '',
     error: json['error'] as String? ?? '',
     sizeBytes: (json['sizeBytes'] as num?)?.toInt() ?? 0,
+    pagesDone: (json['pagesDone'] as num?)?.toInt() ?? 0,
+    pagesTotal: (json['pagesTotal'] as num?)?.toInt() ?? 0,
+    manualPages: json['manualPages'] as bool? ?? false,
+    token: json['token'] as String? ?? '',
+    leaseUntil: json['leaseUntil'] as String? ?? '',
+    pageCount: (json['pageCount'] as num?)?.toInt() ?? 0,
     startedAt: json['startedAt'] as String? ?? '',
     finishedAt: json['finishedAt'] as String? ?? '',
   );
@@ -1187,6 +1217,7 @@ class ScanRecord {
     this.source = '',
     this.format = 'png',
     this.sizeBytes = 0,
+    this.pages = 1,
     this.errMsg = '',
     this.createdAt = '',
     this.finishedAt = '',
@@ -1203,6 +1234,7 @@ class ScanRecord {
   final String source;
   final String format;
   final int sizeBytes;
+  final int pages;
   final String errMsg;
   final String createdAt;
   final String finishedAt;
@@ -1219,6 +1251,7 @@ class ScanRecord {
     source: json['source'] as String? ?? '',
     format: json['format'] as String? ?? 'png',
     sizeBytes: (json['sizeBytes'] as num?)?.toInt() ?? 0,
+    pages: (json['pages'] as num?)?.toInt() ?? 1,
     errMsg: json['errMsg'] as String? ?? '',
     createdAt: json['createdAt'] as String? ?? '',
     finishedAt: json['finishedAt'] as String? ?? '',
@@ -1355,6 +1388,28 @@ class VersionCheckResult {
       );
 }
 
+class AuthCapabilities {
+  const AuthCapabilities({
+    this.nativeConversion = true,
+    this.scheduledPrinting = true,
+    this.scanning = true,
+    this.driverManagement = true,
+  });
+
+  final bool nativeConversion;
+  final bool scheduledPrinting;
+  final bool scanning;
+  final bool driverManagement;
+
+  factory AuthCapabilities.fromJson(Map<String, dynamic> json) =>
+      AuthCapabilities(
+        nativeConversion: json['nativeConversion'] as bool? ?? true,
+        scheduledPrinting: json['scheduledPrinting'] as bool? ?? true,
+        scanning: json['scanning'] as bool? ?? true,
+        driverManagement: json['driverManagement'] as bool? ?? true,
+      );
+}
+
 class AuthConfig {
   const AuthConfig({
     this.localDevices = true,
@@ -1362,6 +1417,7 @@ class AuthConfig {
     this.oidcEnabled = false,
     this.localLogin = true,
     this.oidcButtonText = '',
+    this.capabilities,
   });
 
   final bool localDevices;
@@ -1369,6 +1425,13 @@ class AuthConfig {
   final bool oidcEnabled;
   final bool localLogin;
   final String oidcButtonText;
+  final AuthCapabilities? capabilities;
+
+  bool get scanningEnabled => capabilities?.scanning ?? localDevices;
+  bool get driverManagementEnabled =>
+      capabilities?.driverManagement ?? localDevices;
+  bool get nativeConversionEnabled => capabilities?.nativeConversion ?? true;
+  bool get scheduledPrintingEnabled => capabilities?.scheduledPrinting ?? true;
 
   factory AuthConfig.fromJson(Map<String, dynamic> json) => AuthConfig(
     localDevices: json['localDevices'] as bool? ?? true,
@@ -1376,6 +1439,11 @@ class AuthConfig {
     oidcEnabled: json['oidcEnabled'] as bool? ?? false,
     localLogin: json['localLogin'] as bool? ?? true,
     oidcButtonText: json['oidcButtonText'] as String? ?? '',
+    capabilities: json['capabilities'] is Map<String, dynamic>
+        ? AuthCapabilities.fromJson(
+            json['capabilities'] as Map<String, dynamic>,
+          )
+        : null,
   );
 }
 
@@ -1474,27 +1542,72 @@ class HplipPluginStatus {
       );
 }
 
+class DriverCapabilities {
+  const DriverCapabilities({
+    this.detect = true,
+    this.install = true,
+    this.uploadPpd = true,
+    this.uploadDeb = true,
+    this.cupsClient = true,
+    this.reason = '',
+  });
+
+  final bool detect;
+  final bool install;
+  final bool uploadPpd;
+  final bool uploadDeb;
+  final bool cupsClient;
+  final String reason;
+
+  factory DriverCapabilities.fromJson(Map<String, dynamic> json) =>
+      DriverCapabilities(
+        detect: json['detect'] as bool? ?? true,
+        install: json['install'] as bool? ?? true,
+        uploadPpd: json['uploadPpd'] as bool? ?? true,
+        uploadDeb: json['uploadDeb'] as bool? ?? true,
+        cupsClient: json['cupsClient'] as bool? ?? true,
+        reason: json['reason'] as String? ?? '',
+      );
+}
+
+class SmbDriverModel {
+  const SmbDriverModel({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  factory SmbDriverModel.fromJson(Map<String, dynamic> json) => SmbDriverModel(
+    label: json['label'] as String? ?? '',
+    value: json['value'] as String? ?? '',
+  );
+}
+
 class DriversOverview {
   const DriversOverview({
     this.currentArch = '',
     this.bundledOnly = false,
+    this.smb = false,
     this.drivers = const [],
     this.customDebs = const [],
     this.hplipPlugin,
+    this.capabilities,
     this.customDebNotice = '',
   });
 
   final String currentArch;
   final bool bundledOnly;
+  final bool smb;
   final List<DriverStatus> drivers;
   final List<CustomDebPackage> customDebs;
   final HplipPluginStatus? hplipPlugin;
+  final DriverCapabilities? capabilities;
   final String customDebNotice;
 
   factory DriversOverview.fromJson(Map<String, dynamic> json) =>
       DriversOverview(
         currentArch: json['currentArch'] as String? ?? '',
         bundledOnly: json['bundledOnly'] as bool? ?? false,
+        smb: json['smb'] as bool? ?? false,
         drivers: (json['drivers'] as List<dynamic>? ?? const [])
             .whereType<Map<String, dynamic>>()
             .map(DriverStatus.fromJson)
@@ -1506,6 +1619,11 @@ class DriversOverview {
         hplipPlugin: json['hplipPlugin'] is Map<String, dynamic>
             ? HplipPluginStatus.fromJson(
                 json['hplipPlugin'] as Map<String, dynamic>,
+              )
+            : null,
+        capabilities: json['capabilities'] is Map<String, dynamic>
+            ? DriverCapabilities.fromJson(
+                json['capabilities'] as Map<String, dynamic>,
               )
             : null,
         customDebNotice: json['customDebNotice'] as String? ?? '',
@@ -1861,6 +1979,106 @@ class FontListResponse {
             .toList(),
         totalSystemFamilies:
             (json['totalSystemFamilies'] as num?)?.toInt() ?? 0,
+      );
+}
+
+class CatalogFont {
+  const CatalogFont({
+    required this.id,
+    required this.name,
+    this.family = '',
+    this.fileName = '',
+    this.license = '',
+    this.homepage = '',
+    this.sizeBytes = 0,
+    this.downloadUrl = '',
+    this.substitutes = const [],
+    this.installed = false,
+  });
+
+  final String id;
+  final String name;
+  final String family;
+  final String fileName;
+  final String license;
+  final String homepage;
+  final int sizeBytes;
+  final String downloadUrl;
+  final List<String> substitutes;
+  final bool installed;
+
+  factory CatalogFont.fromJson(Map<String, dynamic> json) => CatalogFont(
+    id: json['id'] as String? ?? '',
+    name: json['name'] as String? ?? '',
+    family: json['family'] as String? ?? '',
+    fileName: json['fileName'] as String? ?? '',
+    license: json['license'] as String? ?? '',
+    homepage: json['homepage'] as String? ?? '',
+    sizeBytes: (json['sizeBytes'] as num?)?.toInt() ?? 0,
+    downloadUrl: json['downloadUrl'] as String? ?? '',
+    substitutes: _stringList(json['substitutes']),
+    installed: json['installed'] as bool? ?? false,
+  );
+}
+
+class FontSuggestion {
+  const FontSuggestion({
+    required this.font,
+    this.installId = '',
+    this.installName = '',
+    this.downloadUrl = '',
+    this.homepage = '',
+    this.searchUrl = '',
+    this.installed = false,
+  });
+
+  final String font;
+  final String installId;
+  final String installName;
+  final String downloadUrl;
+  final String homepage;
+  final String searchUrl;
+  final bool installed;
+
+  factory FontSuggestion.fromJson(Map<String, dynamic> json) => FontSuggestion(
+    font: json['font'] as String? ?? '',
+    installId: json['installId'] as String? ?? '',
+    installName: json['installName'] as String? ?? '',
+    downloadUrl: json['downloadUrl'] as String? ?? '',
+    homepage: json['homepage'] as String? ?? '',
+    searchUrl: json['searchUrl'] as String? ?? '',
+    installed: json['installed'] as bool? ?? false,
+  );
+}
+
+class DocumentComponentStatus {
+  const DocumentComponentStatus({
+    this.sha256 = '',
+    this.size = 0,
+    this.downloadUrl = '',
+    this.downloadUrls = const [],
+    this.installed = false,
+    this.automatic = false,
+    this.offline = false,
+  });
+
+  final String sha256;
+  final int size;
+  final String downloadUrl;
+  final List<String> downloadUrls;
+  final bool installed;
+  final bool automatic;
+  final bool offline;
+
+  factory DocumentComponentStatus.fromJson(Map<String, dynamic> json) =>
+      DocumentComponentStatus(
+        sha256: json['sha256'] as String? ?? '',
+        size: (json['size'] as num?)?.toInt() ?? 0,
+        downloadUrl: json['downloadURL'] as String? ?? '',
+        downloadUrls: _stringList(json['downloadURLs']),
+        installed: json['installed'] as bool? ?? false,
+        automatic: json['automatic'] as bool? ?? false,
+        offline: json['offline'] as bool? ?? false,
       );
 }
 

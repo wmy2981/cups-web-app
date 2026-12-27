@@ -941,73 +941,82 @@ class _JobsPageState extends State<JobsPage> {
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: c,
-      builder: (context, _) => AppPageScaffold(
-        title: '任务',
-        loading: _busy,
-        actions: [
-          if (_tab == _JobsTab.scheduled && c.activeServer != null)
+      builder: (context, _) {
+        final scheduledEnabled = c.authConfig.scheduledPrintingEnabled;
+        final effectiveTab =
+            (!scheduledEnabled && _tab == _JobsTab.scheduled)
+            ? _JobsTab.active
+            : _tab;
+        return AppPageScaffold(
+          title: '任务',
+          loading: _busy,
+          actions: [
+            if (effectiveTab == _JobsTab.scheduled &&
+                scheduledEnabled &&
+                c.activeServer != null)
+              IconButton(
+                tooltip: '新建定时任务',
+                icon: const AppGlyphIcon(AppGlyphs.add),
+                onPressed: () => _openScheduledTaskSheet(),
+              ),
             IconButton(
-              tooltip: '新建定时任务',
-              icon: const AppGlyphIcon(AppGlyphs.add),
-              onPressed: () => _openScheduledTaskSheet(),
-            ),
-          IconButton(
-            tooltip: '刷新',
-            icon: const AppGlyphIcon(AppGlyphs.refresh),
-            onPressed: () {
-              AppHaptics.light();
-              _refreshCurrentTab();
-            },
-          ),
-        ],
-        body: AppContentView(
-          onRefresh: () async {
-            AppHaptics.light();
-            await _refreshCurrentTab();
-          },
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                vertical: segmentedControlOverhangY,
-              ),
-              child: SegmentedControl<_JobsTab>(
-                value: _tab,
-                segments: const [
-                  (_JobsTab.active, '进行中'),
-                  (_JobsTab.records, '历史'),
-                  (_JobsTab.scheduled, '定时'),
-                ],
-                onChanged: (next) {
-                  AppHaptics.selection();
-                  setState(() => _tab = next);
-                  _refreshCurrentTab();
-                },
-              ),
-            ),
-            PageTransitionSwitcher(
-              duration: context.motionDuration(
-                const Duration(milliseconds: 200),
-              ),
-              layoutBuilder: (entries) =>
-                  Stack(alignment: Alignment.topCenter, children: entries),
-              transitionBuilder: (child, primary, secondary) =>
-                  FadeThroughTransition(
-                    animation: primary,
-                    secondaryAnimation: secondary,
-                    child: child,
-                  ),
-              child: KeyedSubtree(
-                key: ValueKey(_tab),
-                child: switch (_tab) {
-                  _JobsTab.active => _buildActiveJobs(),
-                  _JobsTab.records => _buildPrintRecords(),
-                  _JobsTab.scheduled => _buildScheduledPrints(),
-                },
-              ),
+              tooltip: '刷新',
+              icon: const AppGlyphIcon(AppGlyphs.refresh),
+              onPressed: () {
+                AppHaptics.light();
+                _refreshCurrentTab();
+              },
             ),
           ],
-        ),
-      ),
+          body: AppContentView(
+            onRefresh: () async {
+              AppHaptics.light();
+              await _refreshCurrentTab();
+            },
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  vertical: segmentedControlOverhangY,
+                ),
+                child: SegmentedControl<_JobsTab>(
+                  value: effectiveTab,
+                  segments: [
+                    const (_JobsTab.active, '进行中'),
+                    const (_JobsTab.records, '历史'),
+                    if (scheduledEnabled) const (_JobsTab.scheduled, '定时'),
+                  ],
+                  onChanged: (next) {
+                    AppHaptics.selection();
+                    setState(() => _tab = next);
+                    _refreshCurrentTab();
+                  },
+                ),
+              ),
+              PageTransitionSwitcher(
+                duration: context.motionDuration(
+                  const Duration(milliseconds: 200),
+                ),
+                layoutBuilder: (entries) =>
+                    Stack(alignment: Alignment.topCenter, children: entries),
+                transitionBuilder: (child, primary, secondary) =>
+                    FadeThroughTransition(
+                      animation: primary,
+                      secondaryAnimation: secondary,
+                      child: child,
+                    ),
+                child: KeyedSubtree(
+                  key: ValueKey(effectiveTab),
+                  child: switch (effectiveTab) {
+                    _JobsTab.active => _buildActiveJobs(),
+                    _JobsTab.records => _buildPrintRecords(),
+                    _JobsTab.scheduled => _buildScheduledPrints(),
+                  },
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 

@@ -267,13 +267,23 @@ class _AdminPageState extends State<AdminPage> {
     );
   }
 
+  Future<void> _openDocumentComponentSheet() async {
+    AppHaptics.light();
+    await showSheet<void>(
+      context: context,
+      props: const SheetProps(detents: [0.65, 0.9]),
+      builder: (_) => _AdminDocumentComponentSheet(controller: c),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: c,
       builder: (context, _) {
         final vc = c.versionCheck;
-        final localDevices = c.authConfig.localDevices;
+        final driverManagement = c.authConfig.driverManagementEnabled;
+        final docComp = c.documentComponent;
         return AppPageScaffold(
           title: '管理',
           loading: _busy,
@@ -391,7 +401,7 @@ class _AdminPageState extends State<AdminPage> {
                         trailing: const AppGlyphIcon(Glyphs.chevronForward),
                         onPressed: _openSystemSettingsSheet,
                       ),
-                      if (localDevices)
+                      if (driverManagement)
                         DecorationListItem(
                           leading: const AppGlyphBadge(
                             glyph: AppGlyphs.printer,
@@ -409,7 +419,7 @@ class _AdminPageState extends State<AdminPage> {
                           ),
                           title: Text('驱动与打印机'),
                           subtitle: Text(
-                            '服务器已禁用本机设备管理（localDevices=false），驱动与打印机功能不可用。',
+                            '当前部署未启用驱动与打印机管理功能。',
                           ),
                         ),
                       DecorationListItem(
@@ -432,6 +442,28 @@ class _AdminPageState extends State<AdminPage> {
                         ),
                         onPressed: _openFontsSheet,
                       ),
+                      if (docComp != null && docComp.sha256.isNotEmpty)
+                        DecorationListItem(
+                          leading: const AppGlyphBadge(
+                            glyph: AppGlyphs.document,
+                            tone: GlyphTone.data,
+                          ),
+                          title: const Text('浏览器文档转换组件'),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: 6,
+                            children: [
+                              StatusPill(
+                                label: docComp.installed ? '已安装' : '未安装',
+                                tone: docComp.installed
+                                    ? StatusTone.success
+                                    : StatusTone.warning,
+                              ),
+                              const AppGlyphIcon(Glyphs.chevronForward),
+                            ],
+                          ),
+                          onPressed: _openDocumentComponentSheet,
+                        ),
                       DecorationListItem(
                         leading: const AppGlyphBadge(
                           glyph: AppGlyphs.trash,
@@ -1804,9 +1836,37 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
     );
   }
 
+  Future<void> _openSmbPrinterSheet() async {
+    AppHaptics.light();
+    final jobId = await showFormSheet<String>(
+      context: context,
+      props: const SheetProps(detents: [0.85, 0.96]),
+      builder: (_) => _AdminSmbPrinterSheet(controller: c),
+    );
+    if (jobId != null && jobId.isNotEmpty && mounted) {
+      _watchJob(
+        jobId,
+        onFinished: (job) {
+          if (!job.isSucceeded || !mounted) return;
+          final name = (job.result?['printerName'] ?? job.name).toString();
+          showAppToast(
+            context,
+            '已添加 Windows 共享打印机 ${name.isNotEmpty ? name : ''}',
+            level: BannerLevel.success,
+          );
+        },
+      );
+    }
+  }
+
   Widget _buildOverview(BuildContext context) {
     final ov = c.driversOverview;
-    final localDevices = c.authConfig.localDevices;
+    final localDevices = c.authConfig.driverManagementEnabled;
+    final caps = ov?.capabilities;
+    final canDetect = caps?.detect ?? true;
+    final canInstall = caps?.install ?? true;
+    final canUploadPpd = caps?.uploadPpd ?? true;
+    final canUploadDeb = caps?.uploadDeb ?? !(ov?.bundledOnly ?? false);
     final bundledOnly = ov?.bundledOnly ?? false;
     final job = _activeJob;
     final jobRunning = job?.isRunning ?? false;
@@ -1823,7 +1883,7 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
             DecorationListItem(
               leading: AppGlyphIcon(AppGlyphs.info, size: 20),
               title: Text('驱动与打印机管理不可用'),
-              subtitle: Text('服务器已禁用本机设备管理（localDevices=false），请在服务端配置中启用后重试。'),
+              subtitle: Text('当前部署未启用驱动与打印机管理功能，请在服务端配置中启用后重试。'),
             ),
           ],
         ),
@@ -1841,7 +1901,9 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
               ),
               title: const Text('探测打印机'),
               subtitle: Text(
-                _scanning
+                !canDetect
+                    ? '当前环境缺少 lpinfo 命令，无法探测打印机'
+                    : _scanning
                     ? '正在扫描，请稍候…'
                     : _scanDone
                     ? (_detected.isEmpty
@@ -1852,25 +1914,37 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
               trailing: _scanning
                   ? const ActivityIndicator(size: 20)
                   : const AppGlyphIcon(Glyphs.chevronForward),
-              onPressed: _scanning
+              onPressed: (_scanning || !canDetect)
                   ? null
                   : () {
                       AppHaptics.light();
                       unawaited(_detectPrinters());
                     },
             ),
-            DecorationListItem(
-              leading: const AppGlyphBadge(
-                glyph: AppGlyphs.folder,
-                tone: GlyphTone.data,
+            if (canUploadPpd || canUploadDeb)
+              DecorationListItem(
+                leading: const AppGlyphBadge(
+                  glyph: AppGlyphs.folder,
+                  tone: GlyphTone.data,
+                ),
+                title: const Text('上传驱动包'),
+                subtitle: Text(
+                  canUploadDeb ? '支持 .ppd 与 .deb 文件' : '当前部署仅支持上传 .ppd 文件',
+                ),
+                trailing: const AppGlyphIcon(Glyphs.chevronForward),
+                onPressed: _busy ? null : _uploadDriverFile,
               ),
-              title: const Text('上传驱动包'),
-              subtitle: Text(
-                bundledOnly ? 'fnOS AIO：仅支持上传 .ppd 文件' : '支持 .ppd 与 .deb 文件',
+            if (ov?.smb ?? false)
+              DecorationListItem(
+                leading: const AppGlyphBadge(
+                  glyph: AppGlyphs.server,
+                  tone: GlyphTone.connection,
+                ),
+                title: const Text('添加 Windows 共享打印机 (SMB)'),
+                subtitle: const Text('通过 SMB 协议连接局域网 Windows 共享打印机'),
+                trailing: const AppGlyphIcon(Glyphs.chevronForward),
+                onPressed: (_busy || jobRunning) ? null : _openSmbPrinterSheet,
               ),
-              trailing: const AppGlyphIcon(Glyphs.chevronForward),
-              onPressed: _busy ? null : _uploadDriverFile,
-            ),
             if (bundledOnly)
               DecorationListItem(
                 leading: const AppGlyphBadge(
@@ -1886,7 +1960,31 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
         ),
       );
 
-      if (bundledOnly) {
+      if (caps != null && caps.reason.isNotEmpty) {
+        final reasonText = switch (caps.reason) {
+          'scripts-missing' =>
+            '当前为单文件或无脚本部署，不支持一键安装驱动与上传 .deb；可上传 .ppd 或使用容器镜像部署。',
+          'host-install-optin' =>
+            '已启用宿主机 .deb 上传（CUPS_DRIVER_HOST_INSTALL=1），请注意包内脚本将以 root 权限运行。',
+          'bundled-only' =>
+            '当前部署仅支持内置与上传的 PPD，驱动库安装与 .deb 上传不可用；可在下方管理队列共享。',
+          _ => '',
+        };
+        if (reasonText.isNotEmpty) {
+          children.add(
+            generateSection(
+              title: '部署能力说明',
+              items: [
+                DecorationListItem(
+                  leading: const AppGlyphIcon(AppGlyphs.info, size: 20),
+                  title: Text(bundledOnly ? 'fnOS AIO 模式' : '环境提示'),
+                  subtitle: Text(reasonText),
+                ),
+              ],
+            ),
+          );
+        }
+      } else if (bundledOnly) {
         children.add(
           generateSection(
             title: '部署模式',
@@ -2178,7 +2276,8 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
                 trailing: AppTonalButton(
                   label: d.installed ? '卸载' : '安装',
                   onPressed:
-                      (d.installed || (d.supported && d.hasScript)) &&
+                      canInstall &&
+                          (d.installed || (d.supported && d.hasScript)) &&
                           !_busy &&
                           !jobRunning
                       ? () => _installOrRemoveDriver(d)
@@ -2643,6 +2742,26 @@ class _AdminFontsSheetState extends State<_AdminFontsSheet> {
     }
   }
 
+  Future<void> _installCatalogFont(CatalogFont font) async {
+    final client = c.api;
+    if (client == null) return;
+    setState(() => _busy = true);
+    try {
+      await client.installCatalogFont(font.id);
+      await c.refreshAdminData();
+      AppHaptics.success();
+      if (mounted) {
+        showAppToast(context, '已安装 ${font.name}', level: BannerLevel.success);
+      }
+    } catch (e) {
+      AppHaptics.error();
+      if (mounted) showAppToast(context, '安装失败：$e', level: BannerLevel.error);
+    } finally {
+      client.close();
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _deleteFont(CustomFontItem font) async {
     final message = font.displayName.isNotEmpty && font.displayName != font.name
         ? '确定删除「${font.displayName}」（${font.name}）吗？此操作不可撤销。'
@@ -2734,6 +2853,43 @@ class _AdminFontsSheetState extends State<_AdminFontsSheet> {
                   ),
                 ],
               ),
+              if (c.fontCatalog.isNotEmpty)
+                generateSection(
+                  title: '开源字体一键安装',
+                  items: [
+                    for (final cf in c.fontCatalog)
+                      DecorationListItem(
+                        leading: const AppGlyphBadge(
+                          glyph: AppGlyphs.font,
+                          tone: GlyphTone.data,
+                        ),
+                        title: Text(
+                          cf.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text(
+                          [
+                            if (cf.license.isNotEmpty) cf.license,
+                            if (cf.sizeBytes > 0) formatBytes(cf.sizeBytes),
+                            if (cf.substitutes.isNotEmpty)
+                              '可替代：${cf.substitutes.take(4).join('、')}',
+                          ].join(' · '),
+                        ),
+                        trailing: cf.installed
+                            ? const StatusPill(
+                                label: '已安装',
+                                tone: StatusTone.success,
+                              )
+                            : AppTonalButton(
+                                label: '安装',
+                                onPressed: _busy
+                                    ? null
+                                    : () => _installCatalogFont(cf),
+                              ),
+                      ),
+                  ],
+                ),
               generateSection(
                 title: '搜索',
                 items: [
@@ -2797,6 +2953,447 @@ class _AdminFontsSheetState extends State<_AdminFontsSheet> {
                           onPressed: _busy ? null : () => _deleteFont(f),
                         ),
                       ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _AdminSmbPrinterSheet extends StatefulWidget {
+  const _AdminSmbPrinterSheet({required this.controller});
+  final AppController controller;
+
+  @override
+  State<_AdminSmbPrinterSheet> createState() => _AdminSmbPrinterSheetState();
+}
+
+class _AdminSmbPrinterSheetState extends State<_AdminSmbPrinterSheet> {
+  final _serverCtrl = TextEditingController();
+  final _shareCtrl = TextEditingController();
+  final _domainCtrl = TextEditingController();
+  final _usernameCtrl = TextEditingController();
+  final _passwordCtrl = TextEditingController();
+  final _queueCtrl = TextEditingController();
+  final _modelQueryCtrl = TextEditingController();
+
+  bool _busy = false;
+  bool _searching = false;
+  List<SmbDriverModel> _models = const [];
+  SmbDriverModel? _selectedModel;
+
+  AppController get c => widget.controller;
+
+  @override
+  void dispose() {
+    _serverCtrl.dispose();
+    _shareCtrl.dispose();
+    _domainCtrl.dispose();
+    _usernameCtrl.dispose();
+    _passwordCtrl.dispose();
+    _queueCtrl.dispose();
+    _modelQueryCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _testConnection() async {
+    final server = _serverCtrl.text.trim();
+    final share = _shareCtrl.text.trim();
+    final username = _usernameCtrl.text.trim();
+    final password = _passwordCtrl.text;
+    if (server.isEmpty ||
+        share.isEmpty ||
+        username.isEmpty ||
+        password.isEmpty) {
+      showAppToast(
+        context,
+        '请填写服务器、共享名、用户名与密码',
+        level: BannerLevel.warning,
+      );
+      return;
+    }
+    final client = c.api;
+    if (client == null) return;
+    setState(() => _busy = true);
+    try {
+      await client.adminTestSmbPrinter(
+        server: server,
+        share: share,
+        domain: _domainCtrl.text.trim(),
+        username: username,
+        password: password,
+      );
+      AppHaptics.success();
+      if (mounted) {
+        showAppToast(context, 'SMB 共享连接成功', level: BannerLevel.success);
+      }
+    } catch (e) {
+      AppHaptics.error();
+      if (mounted) {
+        showAppToast(context, '连接测试失败：$e', level: BannerLevel.error);
+      }
+    } finally {
+      client.close();
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _searchModels() async {
+    final query = _modelQueryCtrl.text.trim();
+    if (query.isEmpty) {
+      showAppToast(context, '请输入打印机型号关键词', level: BannerLevel.warning);
+      return;
+    }
+    final client = c.api;
+    if (client == null) return;
+    setState(() => _searching = true);
+    try {
+      final list = await client.adminSearchSmbModels(query);
+      if (mounted) {
+        setState(() {
+          _models = list;
+          if (list.isNotEmpty &&
+              (_selectedModel == null ||
+                  !list.any((m) => m.value == _selectedModel!.value))) {
+            _selectedModel = list.first;
+          }
+        });
+        if (list.isEmpty) {
+          showAppToast(context, '未找到匹配的驱动型号', level: BannerLevel.warning);
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        showAppToast(context, '搜索型号失败：$e', level: BannerLevel.error);
+      }
+    } finally {
+      client.close();
+      if (mounted) setState(() => _searching = false);
+    }
+  }
+
+  Future<void> _submit() async {
+    final server = _serverCtrl.text.trim();
+    final share = _shareCtrl.text.trim();
+    final username = _usernameCtrl.text.trim();
+    final password = _passwordCtrl.text;
+    final queue = _queueCtrl.text.trim();
+    final model = _selectedModel?.value ?? '';
+    if (server.isEmpty ||
+        share.isEmpty ||
+        username.isEmpty ||
+        password.isEmpty ||
+        queue.isEmpty ||
+        model.isEmpty) {
+      showAppToast(
+        context,
+        '请完整填写连接信息、队列名称并选择驱动型号',
+        level: BannerLevel.warning,
+      );
+      return;
+    }
+    final client = c.api;
+    if (client == null) return;
+    setState(() => _busy = true);
+    try {
+      final jobId = await client.adminSetupSmbPrinter(
+        server: server,
+        share: share,
+        domain: _domainCtrl.text.trim(),
+        username: username,
+        password: password,
+        queue: queue,
+        model: model,
+      );
+      AppHaptics.success();
+      if (mounted) Navigator.of(context).pop(jobId);
+    } catch (e) {
+      AppHaptics.error();
+      if (mounted) showAppToast(context, '添加失败：$e', level: BannerLevel.error);
+    } finally {
+      client.close();
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AppPageScaffold(
+      title: 'Windows 共享打印机 (SMB)',
+      loading: _busy || _searching,
+      actions: [
+        IconButton(
+          tooltip: '关闭',
+          icon: const AppGlyphIcon(Glyphs.close),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ],
+      body: AppContentView(
+        children: [
+          generateSection(
+            atTop: true,
+            title: '连接信息',
+            items: [
+              AppInputListItem(
+                label: '主机地址',
+                controller: _serverCtrl,
+                hintText: 'IP 或主机名',
+                textAlign: TextAlign.end,
+              ),
+              AppInputListItem(
+                label: '共享名称',
+                controller: _shareCtrl,
+                hintText: 'Windows 打印机共享名',
+                textAlign: TextAlign.end,
+              ),
+              AppInputListItem(
+                label: '工作组 / 域',
+                controller: _domainCtrl,
+                hintText: '可选',
+                textAlign: TextAlign.end,
+              ),
+              AppInputListItem(
+                label: '用户名',
+                controller: _usernameCtrl,
+                hintText: 'SMB 账户',
+                textAlign: TextAlign.end,
+              ),
+              AppInputListItem(
+                label: '密码',
+                controller: _passwordCtrl,
+                hintText: 'SMB 密码',
+                obscureText: true,
+                textAlign: TextAlign.end,
+              ),
+              AppInputListItem(
+                label: 'CUPS 队列名',
+                controller: _queueCtrl,
+                hintText: '字母、数字、下划线或短横线',
+                textAlign: TextAlign.end,
+              ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 10, bottom: 4),
+            child: Row(
+              spacing: 10,
+              children: [
+                Expanded(
+                  child: AppTonalButton(
+                    label: '测试连接',
+                    onPressed: _busy ? null : _testConnection,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          generateSection(
+            title: '驱动型号',
+            items: [
+              AppInputListItem(
+                label: '关键词',
+                controller: _modelQueryCtrl,
+                hintText: '如 HP LaserJet / Epson',
+                textAlign: TextAlign.end,
+                onSubmitted: (_) => _searchModels(),
+              ),
+              DecorationListItem(
+                title: const Text('搜索可用驱动型号'),
+                trailing: _searching
+                    ? const ActivityIndicator(size: 18)
+                    : const AppGlyphIcon(Glyphs.chevronForward),
+                onPressed: _searching ? null : _searchModels,
+              ),
+              for (final m in _models)
+                DecorationListItem(
+                  title: Text(
+                    m.label.isNotEmpty ? m.label : m.value,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Text(m.value),
+                  isSelected: _selectedModel?.value == m.value,
+                  trailing: _selectedModel?.value == m.value
+                      ? AppGlyphIcon(
+                          Glyphs.check,
+                          color: context.colorScheme.primary,
+                          size: 20,
+                        )
+                      : null,
+                  onPressed: () {
+                    AppHaptics.selection();
+                    setState(() => _selectedModel = m);
+                  },
+                ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 16, bottom: 16),
+            child: FilledButton.icon(
+              onPressed: _busy ? null : _submit,
+              icon: const AppGlyphIcon(Glyphs.check),
+              label: const Text('添加打印机'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AdminDocumentComponentSheet extends StatefulWidget {
+  const _AdminDocumentComponentSheet({required this.controller});
+  final AppController controller;
+
+  @override
+  State<_AdminDocumentComponentSheet> createState() =>
+      _AdminDocumentComponentSheetState();
+}
+
+class _AdminDocumentComponentSheetState
+    extends State<_AdminDocumentComponentSheet> {
+  bool _busy = false;
+  AppController get c => widget.controller;
+
+  Future<void> _setAutomatic(bool value) async {
+    final client = c.api;
+    if (client == null) return;
+    setState(() => _busy = true);
+    try {
+      final updated = await client.adminConfigureDocumentComponent(
+        automatic: value,
+      );
+      c.updateDocumentComponent(updated);
+      AppHaptics.selection();
+    } catch (e) {
+      AppHaptics.error();
+      if (mounted) showAppToast(context, '更新失败：$e', level: BannerLevel.error);
+    } finally {
+      client.close();
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _download() async {
+    final client = c.api;
+    if (client == null) return;
+    setState(() => _busy = true);
+    try {
+      final updated = await client.adminDownloadDocumentComponent();
+      c.updateDocumentComponent(updated);
+      AppHaptics.success();
+      if (mounted) {
+        showAppToast(context, '文档转换组件已下载并校验通过', level: BannerLevel.success);
+      }
+    } catch (e) {
+      AppHaptics.error();
+      if (mounted) showAppToast(context, '下载失败：$e', level: BannerLevel.error);
+    } finally {
+      client.close();
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _upload() async {
+    final files = await NativeBridge.instance.pickFiles(allowMultiple: false);
+    if (files.isEmpty || !mounted) return;
+    final client = c.api;
+    if (client == null) return;
+    setState(() => _busy = true);
+    try {
+      final bytes = await File(files.first.path).readAsBytes();
+      final updated = await client.adminUploadDocumentComponent(bytes);
+      c.updateDocumentComponent(updated);
+      AppHaptics.success();
+      if (mounted) {
+        showAppToast(context, '文档转换组件已上传并校验通过', level: BannerLevel.success);
+      }
+    } catch (e) {
+      AppHaptics.error();
+      if (mounted) showAppToast(context, '上传失败：$e', level: BannerLevel.error);
+    } finally {
+      client.close();
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: c,
+      builder: (context, _) {
+        final comp = c.documentComponent;
+        return AppPageScaffold(
+          title: '浏览器文档转换组件',
+          loading: _busy,
+          actions: [
+            IconButton(
+              tooltip: '关闭',
+              icon: const AppGlyphIcon(Glyphs.close),
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ],
+          body: AppContentView(
+            children: [
+              generateSection(
+                atTop: true,
+                title: '组件状态',
+                items: [
+                  DecorationListItem(
+                    leading: const AppGlyphBadge(
+                      glyph: AppGlyphs.document,
+                      tone: GlyphTone.data,
+                    ),
+                    title: const Text('docconvert.wasm.br'),
+                    subtitle: Text(
+                      [
+                        if ((comp?.size ?? 0) > 0)
+                          '大小：${formatBytes(comp!.size)}',
+                        if (comp?.sha256.isNotEmpty ?? false)
+                          'SHA-256：${comp!.sha256.substring(0, comp.sha256.length > 16 ? 16 : comp.sha256.length)}…',
+                        if (comp?.offline ?? false) '离线模式（已禁用联网下载）',
+                      ].join('\n'),
+                    ),
+                    trailing: StatusPill(
+                      label: (comp?.installed ?? false) ? '已安装' : '未安装',
+                      tone: (comp?.installed ?? false)
+                          ? StatusTone.success
+                          : StatusTone.warning,
+                    ),
+                  ),
+                  if (comp != null && !comp.offline)
+                    DecorationListItem(
+                      title: const Text('按需自动下载'),
+                      subtitle: const Text('客户端首次请求浏览器转换组件时自动从镜像拉取'),
+                      trailing: Switch(
+                        value: comp.automatic,
+                        semanticLabel: '按需自动下载',
+                        onChanged: _busy ? null : _setAutomatic,
+                      ),
+                    ),
+                ],
+              ),
+              generateSection(
+                title: '操作',
+                last: true,
+                items: [
+                  if (comp != null && !comp.offline)
+                    DecorationListItem(
+                      leading: const AppGlyphIcon(AppGlyphs.refresh, size: 20),
+                      title: Text(comp.installed ? '重新下载并校验' : '立即下载组件'),
+                      trailing: const AppGlyphIcon(Glyphs.chevronForward),
+                      onPressed: _busy ? null : _download,
+                    ),
+                  DecorationListItem(
+                    leading: const AppGlyphIcon(AppGlyphs.folder, size: 20),
+                    title: const Text('手动上传 .wasm.br 文件'),
+                    subtitle: const Text('离线环境可手动上传匹配的组件包'),
+                    trailing: const AppGlyphIcon(Glyphs.chevronForward),
+                    onPressed: _busy ? null : _upload,
+                  ),
                 ],
               ),
             ],
