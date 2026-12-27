@@ -822,48 +822,47 @@ class _ScanPageState extends State<ScanPage> {
                 generateSection(
                   title: '设备',
                   items: [
-                    Builder(
-                      builder: (rowContext) => DecorationListItem(
-                        leading: const AppGlyphBadge(
-                          glyph: AppGlyphs.scan,
-                          tone: GlyphTone.connection,
-                        ),
-                        title: Text(
-                          selectedDev?.displayName ??
-                              (c.scanDevices.isEmpty ? '未发现扫描仪' : '选择扫描仪'),
-                        ),
-                        subtitle: _probe != null && !_probe!.healthy
-                            ? Text(_probe!.detail)
-                            : null,
-                        trailing: _probe != null
-                            ? StatusPill(
-                                label: _probe!.healthy ? '就绪' : '异常',
-                                tone: _probe!.healthy
-                                    ? StatusTone.success
-                                    : StatusTone.error,
-                              )
-                            : const AppGlyphIcon(Glyphs.chevronForward),
-                        onPressed: c.scanDevices.isEmpty
-                            ? () => _loadAll(forceDevices: true)
-                            : () async {
-                                final picked = await showDropdownPicker<String>(
-                                  context: rowContext,
-                                  selected: _selectedDevice,
-                                  options: [
-                                    for (final d in c.scanDevices)
-                                      (
-                                        value: d.name,
-                                        label: d.displayName,
-                                        subtitle: d.displayName == d.name
-                                            ? null
-                                            : d.name,
-                                      ),
-                                  ],
-                                );
-                                if (picked == null || !mounted) return;
-                                await _selectDevice(picked);
-                              },
+                    DecorationListItem(
+                      leading: const AppGlyphBadge(
+                        glyph: AppGlyphs.scan,
+                        tone: GlyphTone.connection,
                       ),
+                      title: Text(
+                        selectedDev?.displayName ??
+                            (c.scanDevices.isEmpty ? '未发现扫描仪' : '选择扫描仪'),
+                      ),
+                      subtitle: _probe != null && !_probe!.healthy
+                          ? Text(_probe!.detail)
+                          : null,
+                      trailing: _probe != null
+                          ? StatusPill(
+                              label: _probe!.healthy ? '就绪' : '异常',
+                              tone: _probe!.healthy
+                                  ? StatusTone.success
+                                  : StatusTone.error,
+                            )
+                          : const AppGlyphIcon(Glyphs.chevronForward),
+                      onPressed: c.scanDevices.isEmpty
+                          ? () => _loadAll(forceDevices: true)
+                          : () async {
+                              final picked = await showOptionPickerSheet<String>(
+                                context: context,
+                                title: '选择扫描仪',
+                                selected: _selectedDevice,
+                                options: [
+                                  for (final d in c.scanDevices)
+                                    (
+                                      value: d.name,
+                                      label: d.displayName,
+                                      subtitle: d.displayName == d.name
+                                          ? null
+                                          : d.name,
+                                    ),
+                                ],
+                              );
+                              if (picked == null || !mounted) return;
+                              await _selectDevice(picked);
+                            },
                     ),
                   ],
                 ),
