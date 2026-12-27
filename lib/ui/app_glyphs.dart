@@ -882,131 +882,86 @@ class AppBrandMark extends StatelessWidget {
 class _BrandMarkPainter extends CustomPainter {
   const _BrandMarkPainter();
 
+  static const _primary = Color(0xFF0A7AFF);
+  static const _sheet = Color(0xFFD6EAFF);
+
   @override
   void paint(Canvas canvas, Size size) {
     final u = size.width / 108.0;
     final bgRect = Offset.zero & size;
 
-    // Rounded background matching assets/icon.svg (viewBox 108x108, rx=24)
+    // Minimalist flat background matching assets/icon.svg (viewBox 108x108, rx=24)
     final rrect = RSuperellipse.fromRectAndRadius(
       bgRect,
       Radius.circular(24.0 * u),
     );
-    final bgPaint = Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment(-0.76, -0.84),
-        end: Alignment(0.80, 0.88),
-        stops: [0.0, 0.58, 1.0],
-        colors: [Color(0xFF0A84FF), Color(0xFF0059D6), Color(0xFF122C6F)],
-      ).createShader(bgRect);
-    canvas.drawRSuperellipse(rrect, bgPaint);
+    canvas.drawRSuperellipse(rrect, Paint()..color = _primary);
 
-    // Subtle soft highlight circle (cx=54, cy=54, r=40, white 10%)
-    canvas.drawCircle(
-      Offset(54.0 * u, 54.0 * u),
-      40.0 * u,
-      Paint()..color = const Color(0x1AFFFFFF),
-    );
-
-    // Wireless signal arcs (exact cubic beziers from assets/icon.svg)
-    final outerArc = Path()
-      ..moveTo(41.5 * u, 31.5 * u)
-      ..cubicTo(48.2 * u, 25.2 * u, 59.8 * u, 25.2 * u, 66.5 * u, 31.5 * u);
-    canvas.drawPath(
-      outerArc,
-      Paint()
-        ..color = const Color(0x80FFFFFF)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.8 * u
-        ..strokeCap = StrokeCap.round,
-    );
-
-    final innerArc = Path()
-      ..moveTo(46.2 * u, 36.2 * u)
-      ..cubicTo(50.5 * u, 32.2 * u, 57.5 * u, 32.2 * u, 61.8 * u, 36.2 * u);
-    canvas.drawPath(
-      innerArc,
-      Paint()
-        ..color = const Color(0xCCFFFFFF)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.8 * u
-        ..strokeCap = StrokeCap.round,
-    );
-
-    // Top paper tray (x=37..71, y=39..47, top corners r=3)
+    // Top input paper tray (x=38..70, y=28..42, top corners r=4)
     canvas.drawRRect(
       RRect.fromLTRBAndCorners(
-        37.0 * u,
-        39.0 * u,
-        71.0 * u,
-        47.0 * u,
-        topLeft: Radius.circular(3.0 * u),
-        topRight: Radius.circular(3.0 * u),
+        38.0 * u,
+        28.0 * u,
+        70.0 * u,
+        42.0 * u,
+        topLeft: Radius.circular(4.0 * u),
+        topRight: Radius.circular(4.0 * u),
       ),
-      Paint()..color = const Color(0xE6FFFFFF),
+      Paint()..color = _sheet,
     );
 
-    // Printer main body (x=28..80, y=45..71, rx=6)
+    // Flat printer body (x=26..82, y=40..66, rx=8)
     canvas.drawRRect(
       RRect.fromLTRBR(
-        28.0 * u,
-        45.0 * u,
-        80.0 * u,
-        71.0 * u,
-        Radius.circular(6.0 * u),
+        26.0 * u,
+        40.0 * u,
+        82.0 * u,
+        66.0 * u,
+        Radius.circular(8.0 * u),
       ),
       Paint()..color = const Color(0xFFFFFFFF),
     );
 
-    // Status LED dot (cx=70, cy=53.6, r=2.6)
+    // Status dot (cx=71, cy=50, r=3)
     canvas.drawCircle(
-      Offset(70.0 * u, 53.6 * u),
-      2.6 * u,
-      Paint()..color = const Color(0xFF0A84FF),
+      Offset(71.0 * u, 50.0 * u),
+      3.0 * u,
+      Paint()..color = _primary,
     );
 
-    // Paper exit slot shadow (x=34.5..73.5, y=60..63.5, top corners r=1.5)
-    canvas.drawRRect(
-      RRect.fromLTRBAndCorners(
-        34.5 * u,
-        60.0 * u,
-        73.5 * u,
-        63.5 * u,
-        topLeft: Radius.circular(1.5 * u),
-        topRight: Radius.circular(1.5 * u),
-      ),
-      Paint()..color = const Color(0x260A2463),
-    );
-
-    // Emerging icy-blue printed sheet (x=38..70, y=61..83, bottom corners r=4)
+    // Emerging output sheet (x=38..70, y=56..80, bottom corners r=4)
     canvas.drawRRect(
       RRect.fromLTRBAndCorners(
         38.0 * u,
-        61.0 * u,
+        56.0 * u,
         70.0 * u,
-        83.0 * u,
+        80.0 * u,
         bottomLeft: Radius.circular(4.0 * u),
         bottomRight: Radius.circular(4.0 * u),
       ),
-      Paint()..color = const Color(0xFFDCEEFF),
+      Paint()..color = _sheet,
     );
 
-    // Printed lines on sheet
-    canvas.drawLine(
-      Offset(45.0 * u, 69.5 * u),
-      Offset(63.0 * u, 69.5 * u),
-      Paint()
-        ..color = const Color(0xFF0A66E0)
-        ..strokeWidth = 2.8 * u
-        ..strokeCap = StrokeCap.round,
+    // Minimalist document content bars
+    canvas.drawRRect(
+      RRect.fromLTRBR(
+        45.0 * u,
+        63.0 * u,
+        63.0 * u,
+        66.4 * u,
+        Radius.circular(1.7 * u),
+      ),
+      Paint()..color = _primary,
     );
-    canvas.drawLine(
-      Offset(45.0 * u, 75.8 * u),
-      Offset(58.0 * u, 75.8 * u),
-      Paint()
-        ..color = const Color(0xB30A66E0)
-        ..strokeWidth = 2.8 * u
-        ..strokeCap = StrokeCap.round,
+    canvas.drawRRect(
+      RRect.fromLTRBR(
+        45.0 * u,
+        70.0 * u,
+        57.0 * u,
+        73.4 * u,
+        Radius.circular(1.7 * u),
+      ),
+      Paint()..color = _primary,
     );
   }
 

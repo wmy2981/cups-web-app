@@ -4,19 +4,16 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M42.5,32 C48.8,26 59.2,26 65.5,32"
-        android:strokeWidth="3"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeLineCap="round" />
+    <!-- Top input sheet -->
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M40,39 L68,39 C69.7,39 71,40.3 71,42 L71,46 L37,46 L37,42 C37,40.3 38.3,39 40,39 Z" />
+        android:pathData="M42,28 L66,28 C68.2,28 70,29.8 70,32 L70,37 L38,37 L38,32 C38,29.8 39.8,28 42,28 Z" />
+    <!-- Flat printer body with negative-space output tray -->
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M34,47 L74,47 C77.3,47 80,49.7 80,53 L80,65 C80,68.3 77.3,71 74,71 L71,71 L71,62 L37,62 L37,71 L34,71 C30.7,71 28,68.3 28,65 L28,53 C28,49.7 30.7,47 34,47 Z" />
+        android:pathData="M34,40 L74,40 C78.4,40 82,43.6 82,48 L82,58 C82,62.4 78.4,66 74,66 L73,66 L73,54 L35,54 L35,66 L34,66 C29.6,66 26,62.4 26,58 L26,48 C26,43.6 29.6,40 34,40 Z" />
+    <!-- Emerging flat output sheet -->
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M40,65 L68,65 L68,79 C68,81.2 66.2,83 64,83 L44,83 C41.8,83 40,81.2 40,79 Z" />
+        android:pathData="M38,57 L70,57 L70,76 C70,78.2 68.2,80 66,80 L42,80 C39.8,80 38,78.2 38,76 Z" />
 </vector>

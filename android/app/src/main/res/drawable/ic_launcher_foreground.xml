@@ -4,51 +4,27 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Outer wireless arc -->
+    <!-- Top input sheet -->
     <path
-        android:fillColor="#00000000"
-        android:pathData="M41.5,31.5 C48.2,25.2 59.8,25.2 66.5,31.5"
-        android:strokeWidth="2.8"
-        android:strokeColor="#80FFFFFF"
-        android:strokeLineCap="round" />
-    <!-- Inner wireless arc -->
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M46.2,36.2 C50.5,32.2 57.5,32.2 61.8,36.2"
-        android:strokeWidth="2.8"
-        android:strokeColor="#CCFFFFFF"
-        android:strokeLineCap="round" />
-    <!-- Top paper feed tray -->
-    <path
-        android:fillColor="#E6FFFFFF"
-        android:pathData="M40,39 L68,39 C69.7,39 71,40.3 71,42 L71,47 L37,47 L37,42 C37,40.3 38.3,39 40,39 Z" />
-    <!-- Main printer chassis -->
+        android:fillColor="#FFD6EAFF"
+        android:pathData="M42,28 L66,28 C68.2,28 70,29.8 70,32 L70,42 L38,42 L38,32 C38,29.8 39.8,28 42,28 Z" />
+    <!-- Flat printer body -->
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M34,45 L74,45 C77.3,45 80,47.7 80,51 L80,65 C80,68.3 77.3,71 74,71 L34,71 C30.7,71 28,68.3 28,65 L28,51 C28,47.7 30.7,45 34,45 Z" />
-    <!-- Status LED indicator -->
+        android:pathData="M34,40 L74,40 C78.4,40 82,43.6 82,48 L82,58 C82,62.4 78.4,66 74,66 L34,66 C29.6,66 26,62.4 26,58 L26,48 C26,43.6 29.6,40 34,40 Z" />
+    <!-- Status dot -->
     <path
-        android:fillColor="#FF0A84FF"
-        android:pathData="M70,51 A2.6,2.6 0 1,0 70,56.2 A2.6,2.6 0 1,0 70,51 Z" />
-    <!-- Output slot shadow -->
+        android:fillColor="#FF0A7AFF"
+        android:pathData="M71,47 A3,3 0 1,0 71,53 A3,3 0 1,0 71,47 Z" />
+    <!-- Emerging flat output sheet -->
     <path
-        android:fillColor="#260A2463"
-        android:pathData="M36,60 L72,60 C72.8,60 73.5,60.7 73.5,61.5 L73.5,63.5 L34.5,63.5 L34.5,61.5 C34.5,60.7 35.2,60 36,60 Z" />
-    <!-- Emerging printed document sheet -->
+        android:fillColor="#FFD6EAFF"
+        android:pathData="M38,56 L70,56 L70,76 C70,78.2 68.2,80 66,80 L42,80 C39.8,80 38,78.2 38,76 Z" />
+    <!-- Minimal document lines -->
     <path
-        android:fillColor="#FFDCEEFF"
-        android:pathData="M38,61 L70,61 L70,79 C70,81.2 68.2,83 66,83 L42,83 C39.8,83 38,81.2 38,79 Z" />
-    <!-- Crisp printed content lines -->
+        android:fillColor="#FF0A7AFF"
+        android:pathData="M46.7,63 L61.3,63 C62.24,63 63,63.76 63,64.7 C63,65.64 62.24,66.4 61.3,66.4 L46.7,66.4 C45.76,66.4 45,65.64 45,64.7 C45,63.76 45.76,63 46.7,63 Z" />
     <path
-        android:fillColor="#00000000"
-        android:pathData="M45,69.5 L63,69.5"
-        android:strokeWidth="2.8"
-        android:strokeColor="#FF0A66E0"
-        android:strokeLineCap="round" />
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M45,75.8 L58,75.8"
-        android:strokeWidth="2.8"
-        android:strokeColor="#B30A66E0"
-        android:strokeLineCap="round" />
+        android:fillColor="#FF0A7AFF"
+        android:pathData="M46.7,70 L55.3,70 C56.24,70 57,70.76 57,71.7 C57,72.64 56.24,73.4 55.3,73.4 L46.7,73.4 C45.76,73.4 45,72.64 45,71.7 C45,70.76 45.76,70 46.7,70 Z" />
 </vector>
