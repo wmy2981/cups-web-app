@@ -230,7 +230,7 @@ class _SettingsPageState extends State<SettingsPage>
                 ],
               ),
 
-              // Appearance (FlClash Theme Studio + quick controls)
+              // Appearance (consolidated into ThemePage)
               generateSection(
                 title: '外观',
                 items: [
@@ -242,48 +242,9 @@ class _SettingsPageState extends State<SettingsPage>
                     title: const Text('外观与主题'),
                     subtitle: Text(
                       '${_themeModeLabel(theme.themeMode)} · ${colorStyleLabel(theme.colorStyle)}'
-                      ' · ${theme.floatingNavigationBar ? '悬浮底栏' : '固定底栏'}',
+                      '${theme.useDynamicColor ? ' · 动态取色' : ''}',
                     ),
                     builder: (_) => ThemePage(controller: controller),
-                  ),
-                  FlListItem<LiquidGlassOption>.options(
-                    title: const Text('液态玻璃'),
-                    options: LiquidGlassOption.values,
-                    value: theme.liquidGlass,
-                    textBuilder: (v) => switch (v) {
-                      LiquidGlassOption.off => '关闭',
-                      LiquidGlassOption.standard => '标准',
-                      LiquidGlassOption.ultra => '高精',
-                    },
-                    onChanged: (picked) => controller.updateTheme(
-                      theme.copyWith(liquidGlass: picked),
-                    ),
-                  ),
-                  FlListItem.toggle(
-                    title: const Text('动态取色'),
-                    value: theme.useDynamicColor,
-                    onChanged: (v) async {
-                      await controller.updateTheme(
-                        theme.copyWith(useDynamicColor: v),
-                      );
-                      if (v) await controller.refreshDynamicSeedColor();
-                    },
-                  ),
-                  FlListItem<ColorStyle>.options(
-                    title: const Text('色彩风格'),
-                    options: ColorStyle.values,
-                    value: theme.colorStyle,
-                    textBuilder: colorStyleLabel,
-                    onChanged: (picked) => controller.updateTheme(
-                      theme.copyWith(colorStyle: picked),
-                    ),
-                  ),
-                  FlListItem.toggle(
-                    title: const Text('纯黑背景'),
-                    value: theme.pureBlackDark,
-                    onChanged: (v) => controller.updateTheme(
-                      theme.copyWith(pureBlackDark: v),
-                    ),
                   ),
                 ],
               ),

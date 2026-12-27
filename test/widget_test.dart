@@ -596,8 +596,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
 
       expect(find.text('外观'), findsOneWidget);
-      expect(find.text('液态玻璃'), findsOneWidget);
-      expect(find.text('动态取色'), findsOneWidget);
+      expect(find.text('外观与主题'), findsOneWidget);
+      expect(find.text('液态玻璃'), findsNothing);
+      expect(find.text('动态取色'), findsNothing);
+      expect(find.text('色彩风格'), findsNothing);
+      expect(find.text('纯黑背景'), findsNothing);
 
       await tester.drag(find.byType(ListView).first, const Offset(0, -500));
       await tester.pump();
@@ -724,14 +727,22 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
 
+      await tester.tap(find.text('外观与主题'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      await tester.drag(find.byType(ListView).last, const Offset(0, -650));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
       final rowRect = tester.getRect(
         find.ancestor(
-          of: find.text('液态玻璃'),
+          of: find.text('色彩风格'),
           matching: find.byType(DecorationListItem),
         ),
       );
 
-      await tester.tap(find.text('液态玻璃'));
+      await tester.tap(find.text('色彩风格'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 32));
       expect(find.byType(PopupMenu), findsOneWidget);
@@ -743,7 +754,7 @@ void main() {
       );
 
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('高精'), findsOneWidget);
+      expect(find.text('柔和'), findsOneWidget);
       final menuRect = tester.getRect(find.byType(PopupMenu));
       expect(
         (menuRect.right - earlyRect.right).abs(),
@@ -752,10 +763,10 @@ void main() {
       );
       expect(menuRect.left, greaterThan(rowRect.left + 20));
 
-      await tester.tap(find.text('标准').last);
+      await tester.tap(find.text('柔和').last);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
-      expect(ctrl.themeSettings.liquidGlass, LiquidGlassOption.standard);
+      expect(ctrl.themeSettings.colorStyle, ColorStyle.soft);
       expect(find.byType(PopupMenu), findsNothing);
     });
 
@@ -772,7 +783,15 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
 
-      await tester.tap(find.text('液态玻璃'));
+      await tester.tap(find.text('外观与主题'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      await tester.drag(find.byType(ListView).last, const Offset(0, -650));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      await tester.tap(find.text('色彩风格'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
       expect(find.byType(PopupMenu), findsOneWidget);
@@ -781,7 +800,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
       expect(find.byType(PopupMenu), findsNothing);
-      expect(ctrl.themeSettings.liquidGlass, LiquidGlassOption.off);
+      expect(ctrl.themeSettings.colorStyle, ColorStyle.vivid);
     });
 
     testWidgets('FlClash ThemePage and AboutPage open from settings', (
@@ -936,7 +955,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
 
-      await tester.drag(find.byType(ListView).first, const Offset(0, -500));
+      await tester.drag(find.byType(ListView).first, const Offset(0, -180));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(find.text('测试通知'));
