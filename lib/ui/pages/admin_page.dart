@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
-import 'package:prism_ui/icons/icons.dart';
 import 'package:prism_ui/prism_ui.dart';
 
 import '../../models/cups_models.dart';
@@ -312,8 +311,8 @@ class _AdminPageState extends State<AdminPage> {
                   title: '账户',
                   items: [
                     DecorationListItem(
-                      leading: const AppGlyphBadge(
-                        glyph: AppGlyphs.users,
+                      leading: const AppIconBadge(
+                        icon: AppIcons.users,
                         tone: GlyphTone.connection,
                       ),
                       title: Text(c.currentUser?.username ?? '未登录'),
@@ -330,12 +329,12 @@ class _AdminPageState extends State<AdminPage> {
                       ),
                     ),
                     DecorationListItem(
-                      leading: const AppGlyphIcon(
-                        AppGlyphs.externalLink,
+                      leading: const AppIcon(
+                        AppIcons.externalLink,
                         size: 20,
                       ),
                       title: const Text('打开网页管理'),
-                      trailing: const AppGlyphIcon(Glyphs.chevronForward),
+                      trailing: const AppIcon(AppIcons.chevronForward),
                       onPressed: () {
                         AppHaptics.selection();
                         NativeBridge.instance.openInAppBrowser(
@@ -351,8 +350,8 @@ class _AdminPageState extends State<AdminPage> {
                     title: '服务管理',
                     items: [
                       DecorationListItem(
-                        leading: const AppGlyphBadge(
-                          glyph: AppGlyphs.key,
+                        leading: const AppIconBadge(
+                          icon: AppIcons.key,
                           tone: GlyphTone.system,
                         ),
                         title: const Text('API 密钥'),
@@ -365,14 +364,14 @@ class _AdminPageState extends State<AdminPage> {
                                 '${c.apiKeys.length}',
                                 style: context.listValueStyle,
                               ),
-                            const AppGlyphIcon(Glyphs.chevronForward),
+                            const AppIcon(AppIcons.chevronForward),
                           ],
                         ),
                         onPressed: _openApiKeysSheet,
                       ),
                       DecorationListItem(
-                        leading: const AppGlyphBadge(
-                          glyph: AppGlyphs.users,
+                        leading: const AppIconBadge(
+                          icon: AppIcons.users,
                           tone: GlyphTone.data,
                         ),
                         title: const Text('用户'),
@@ -385,34 +384,34 @@ class _AdminPageState extends State<AdminPage> {
                                 '${c.adminUsers.length}',
                                 style: context.listValueStyle,
                               ),
-                            const AppGlyphIcon(Glyphs.chevronForward),
+                            const AppIcon(AppIcons.chevronForward),
                           ],
                         ),
                         onPressed: _openUsersSheet,
                       ),
                       DecorationListItem(
-                        leading: const AppGlyphBadge(
-                          glyph: AppGlyphs.sliders,
+                        leading: const AppIconBadge(
+                          icon: AppIcons.sliders,
                           tone: GlyphTone.settings,
                         ),
                         title: const Text('系统配置'),
-                        trailing: const AppGlyphIcon(Glyphs.chevronForward),
+                        trailing: const AppIcon(AppIcons.chevronForward),
                         onPressed: _openSystemSettingsSheet,
                       ),
                       if (driverManagement)
                         DecorationListItem(
-                          leading: const AppGlyphBadge(
-                            glyph: AppGlyphs.printer,
+                          leading: const AppIconBadge(
+                            icon: AppIcons.printer,
                             tone: GlyphTone.connection,
                           ),
                           title: const Text('驱动与打印机'),
-                          trailing: const AppGlyphIcon(Glyphs.chevronForward),
+                          trailing: const AppIcon(AppIcons.chevronForward),
                           onPressed: _openDriversSheet,
                         )
                       else
                         const DecorationListItem(
-                          leading: AppGlyphBadge(
-                            glyph: AppGlyphs.printer,
+                          leading: AppIconBadge(
+                            icon: AppIcons.printer,
                             tone: GlyphTone.connection,
                           ),
                           title: Text('驱动与打印机'),
@@ -421,8 +420,8 @@ class _AdminPageState extends State<AdminPage> {
                           ),
                         ),
                       DecorationListItem(
-                        leading: const AppGlyphBadge(
-                          glyph: AppGlyphs.font,
+                        leading: const AppIconBadge(
+                          icon: AppIcons.font,
                           tone: GlyphTone.system,
                         ),
                         title: const Text('字体'),
@@ -435,15 +434,15 @@ class _AdminPageState extends State<AdminPage> {
                                 '${c.fontList!.customFonts.length}',
                                 style: context.listValueStyle,
                               ),
-                            const AppGlyphIcon(Glyphs.chevronForward),
+                            const AppIcon(AppIcons.chevronForward),
                           ],
                         ),
                         onPressed: _openFontsSheet,
                       ),
                       if (docComp != null && docComp.sha256.isNotEmpty)
                         DecorationListItem(
-                          leading: const AppGlyphBadge(
-                            glyph: AppGlyphs.document,
+                          leading: const AppIconBadge(
+                            icon: AppIcons.document,
                             tone: GlyphTone.data,
                           ),
                           title: const Text('浏览器文档转换组件'),
@@ -457,18 +456,18 @@ class _AdminPageState extends State<AdminPage> {
                                     ? StatusTone.success
                                     : StatusTone.warning,
                               ),
-                              const AppGlyphIcon(Glyphs.chevronForward),
+                              const AppIcon(AppIcons.chevronForward),
                             ],
                           ),
                           onPressed: _openDocumentComponentSheet,
                         ),
                       DecorationListItem(
-                        leading: const AppGlyphBadge(
-                          glyph: AppGlyphs.trash,
+                        leading: const AppIconBadge(
+                          icon: AppIcons.trash,
                           tone: GlyphTone.system,
                         ),
                         title: const Text('清理历史数据'),
-                        trailing: const AppGlyphIcon(Glyphs.chevronForward),
+                        trailing: const AppIcon(AppIcons.chevronForward),
                         onPressed: _runCleanup,
                       ),
                     ],
@@ -544,7 +543,7 @@ class _AdminApiKeysSheetState extends State<_AdminApiKeysSheet> {
       if (expired) '已于 ${formatIsoShort(key.expiresAt)} 过期',
     ];
     return DecorationListItem(
-      leading: const AppGlyphIcon(AppGlyphs.key, size: 20),
+      leading: const AppIcon(AppIcons.key, size: 20),
       title: Row(
         children: [
           Flexible(
@@ -573,12 +572,12 @@ class _AdminApiKeysSheetState extends State<_AdminApiKeysSheet> {
         actions: [
           IconButton(
             tooltip: '刷新',
-            icon: const AppGlyphIcon(AppGlyphs.refresh),
+            icon: const AppIcon(AppIcons.refresh),
             onPressed: _refresh,
           ),
           IconButton(
             tooltip: '关闭',
-            icon: const AppGlyphIcon(Glyphs.close),
+            icon: const AppIcon(AppIcons.close),
             onPressed: () => Navigator.of(context).pop(),
           ),
         ],
@@ -588,14 +587,14 @@ class _AdminApiKeysSheetState extends State<_AdminApiKeysSheet> {
               title: '说明',
               items: [
                 const DecorationListItem(
-                  leading: AppGlyphIcon(AppGlyphs.info, size: 20),
+                  leading: AppIcon(AppIcons.info, size: 20),
                   title: Text('密钥管理方式'),
                   subtitle: Text('创建或撤销密钥需在浏览器登录后操作；服务端禁止通过 API 密钥创建或删除密钥。'),
                 ),
                 DecorationListItem(
-                  leading: const AppGlyphIcon(AppGlyphs.externalLink, size: 20),
+                  leading: const AppIcon(AppIcons.externalLink, size: 20),
                   title: const Text('在浏览器中管理密钥'),
-                  trailing: const AppGlyphIcon(Glyphs.chevronForward),
+                  trailing: const AppIcon(AppIcons.chevronForward),
                   onPressed: () {
                     AppHaptics.selection();
                     NativeBridge.instance.openInAppBrowser(
@@ -612,7 +611,7 @@ class _AdminApiKeysSheetState extends State<_AdminApiKeysSheet> {
               items: [
                 if (c.apiKeys.isEmpty)
                   const DecorationListItem(
-                    leading: AppGlyphIcon(AppGlyphs.key, size: 20),
+                    leading: AppIcon(AppIcons.key, size: 20),
                     title: Text('暂无 API 密钥'),
                     subtitle: Text('可在浏览器登录后创建'),
                   )
@@ -914,12 +913,12 @@ class _AdminUsersSheetState extends State<_AdminUsersSheet> {
         actions: [
           IconButton(
             tooltip: '新建',
-            icon: const AppGlyphIcon(AppGlyphs.add),
+            icon: const AppIcon(AppIcons.add),
             onPressed: _busy ? null : _createUser,
           ),
           IconButton(
             tooltip: '关闭',
-            icon: const AppGlyphIcon(Glyphs.close),
+            icon: const AppIcon(AppIcons.close),
             onPressed: () => Navigator.of(context).pop(),
           ),
         ],
@@ -968,13 +967,13 @@ class _AdminUsersSheetState extends State<_AdminUsersSheet> {
                         if (_canEditUser(user))
                           IconButton(
                             tooltip: '编辑',
-                            icon: const AppGlyphIcon(AppGlyphs.compose),
+                            icon: const AppIcon(AppIcons.compose),
                             onPressed: _busy ? null : () => _editUser(user),
                           ),
                         if (_canDeleteUser(user))
                           IconButton(
                             tooltip: '删除',
-                            icon: const AppGlyphIcon(AppGlyphs.trash),
+                            icon: const AppIcon(AppIcons.trash),
                             onPressed: _busy ? null : () => _deleteUser(user),
                           ),
                       ],
@@ -1093,12 +1092,12 @@ class _AdminSettingsSheetState extends State<_AdminSettingsSheet> {
       actions: [
         IconButton(
           tooltip: '保存',
-          icon: const AppGlyphIcon(Glyphs.check),
+          icon: const AppIcon(AppIcons.check),
           onPressed: _save,
         ),
         IconButton(
           tooltip: '关闭',
-          icon: const AppGlyphIcon(Glyphs.close),
+          icon: const AppIcon(AppIcons.close),
           onPressed: () => Navigator.of(context).pop(),
         ),
       ],
@@ -1875,7 +1874,7 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
           title: '提示',
           items: const [
             DecorationListItem(
-              leading: AppGlyphIcon(AppGlyphs.info, size: 20),
+              leading: AppIcon(AppIcons.info, size: 20),
               title: Text('驱动与打印机管理不可用'),
               subtitle: Text('当前部署未启用驱动与打印机管理功能，请在服务端配置中启用后重试。'),
             ),
@@ -1888,8 +1887,8 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
           title: '操作',
           items: [
             DecorationListItem(
-              leading: const AppGlyphBadge(
-                glyph: AppGlyphs.printer,
+              leading: const AppIconBadge(
+                icon: AppIcons.printer,
                 tone: GlyphTone.connection,
               ),
               title: const Text('探测打印机'),
@@ -1906,7 +1905,7 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
               ),
               trailing: _scanning
                   ? const ActivityIndicator(size: 20)
-                  : const AppGlyphIcon(Glyphs.chevronForward),
+                  : const AppIcon(AppIcons.chevronForward),
               onPressed: (_scanning || !canDetect)
                   ? null
                   : () {
@@ -1916,37 +1915,37 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
             ),
             if (canUploadPpd || canUploadDeb)
               DecorationListItem(
-                leading: const AppGlyphBadge(
-                  glyph: AppGlyphs.folder,
+                leading: const AppIconBadge(
+                  icon: AppIcons.folder,
                   tone: GlyphTone.data,
                 ),
                 title: const Text('上传驱动包'),
                 subtitle: Text(
                   canUploadDeb ? '支持 .ppd 与 .deb 文件' : '当前部署仅支持上传 .ppd 文件',
                 ),
-                trailing: const AppGlyphIcon(Glyphs.chevronForward),
+                trailing: const AppIcon(AppIcons.chevronForward),
                 onPressed: _busy ? null : _uploadDriverFile,
               ),
             if (ov?.smb ?? false)
               DecorationListItem(
-                leading: const AppGlyphBadge(
-                  glyph: AppGlyphs.server,
+                leading: const AppIconBadge(
+                  icon: AppIcons.server,
                   tone: GlyphTone.connection,
                 ),
                 title: const Text('添加 Windows 共享打印机 (SMB)'),
                 subtitle: const Text('通过 SMB 协议连接局域网 Windows 共享打印机'),
-                trailing: const AppGlyphIcon(Glyphs.chevronForward),
+                trailing: const AppIcon(AppIcons.chevronForward),
                 onPressed: (_busy || jobRunning) ? null : _openSmbPrinterSheet,
               ),
             if (bundledOnly)
               DecorationListItem(
-                leading: const AppGlyphBadge(
-                  glyph: AppGlyphs.add,
+                leading: const AppIconBadge(
+                  icon: AppIcons.add,
                   tone: GlyphTone.connection,
                 ),
                 title: const Text('手动添加打印机'),
                 subtitle: const Text('自动探测不可用时，直接输入设备 URI 后选择 PPD'),
-                trailing: const AppGlyphIcon(Glyphs.chevronForward),
+                trailing: const AppIcon(AppIcons.chevronForward),
                 onPressed: _busy ? null : _openManualAdd,
               ),
           ],
@@ -1969,7 +1968,7 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
               title: '部署能力说明',
               items: [
                 DecorationListItem(
-                  leading: const AppGlyphIcon(AppGlyphs.info, size: 20),
+                  leading: const AppIcon(AppIcons.info, size: 20),
                   title: Text(bundledOnly ? 'fnOS AIO 模式' : '环境提示'),
                   subtitle: Text(reasonText),
                 ),
@@ -1983,7 +1982,7 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
             title: '部署模式',
             items: const [
               DecorationListItem(
-                leading: AppGlyphIcon(AppGlyphs.info, size: 20),
+                leading: AppIcon(AppIcons.info, size: 20),
                 title: Text('fnOS AIO 模式'),
                 subtitle: Text(
                   '当前部署仅支持内置与上传的 PPD，驱动库安装与 .deb 上传不可用；可在下方管理队列共享。',
@@ -2000,7 +1999,7 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
             title: '驱动信息',
             items: const [
               DecorationListItem(
-                leading: AppGlyphIcon(AppGlyphs.info, size: 20),
+                leading: AppIcon(AppIcons.info, size: 20),
                 title: Text('暂无驱动信息'),
                 subtitle: Text('请下拉刷新或检查服务器连接。'),
               ),
@@ -2017,10 +2016,10 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
           title: '任务进度',
           items: [
             DecorationListItem(
-              leading: AppGlyphIcon(
+              leading: AppIcon(
                 job.isRunning
-                    ? AppGlyphs.refresh
-                    : (job.isSucceeded ? Glyphs.check : Glyphs.close),
+                    ? AppIcons.refresh
+                    : (job.isSucceeded ? AppIcons.check : AppIcons.close),
                 size: 20,
               ),
               title: Row(
@@ -2075,8 +2074,8 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
           items: [
             for (final p in _detected)
               DecorationListItem(
-                leading: const AppGlyphBadge(
-                  glyph: AppGlyphs.printer,
+                leading: const AppIconBadge(
+                  icon: AppIcons.printer,
                   tone: GlyphTone.connection,
                 ),
                 title: Text(
@@ -2135,7 +2134,7 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
           items: [
             if (sharingMsg.isNotEmpty)
               DecorationListItem(
-                leading: const AppGlyphIcon(AppGlyphs.info, size: 20),
+                leading: const AppIcon(AppIcons.info, size: 20),
                 title: Text(sharingMsg),
               ),
             if (queues.isEmpty)
@@ -2143,8 +2142,8 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
             else
               for (final q in queues)
                 DecorationListItem(
-                  leading: const AppGlyphBadge(
-                    glyph: AppGlyphs.queue,
+                  leading: const AppIconBadge(
+                    icon: AppIcons.queue,
                     tone: GlyphTone.data,
                   ),
                   title: Text(
@@ -2184,8 +2183,8 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
           title: 'HPLIP 插件',
           items: [
             DecorationListItem(
-              leading: const AppGlyphBadge(
-                glyph: AppGlyphs.printer,
+              leading: const AppIconBadge(
+                icon: AppIcons.printer,
                 tone: GlyphTone.system,
               ),
               title: Row(
@@ -2292,12 +2291,12 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
           items: [
             if (ov.customDebNotice.isNotEmpty)
               DecorationListItem(
-                leading: const AppGlyphIcon(AppGlyphs.info, size: 20),
+                leading: const AppIcon(AppIcons.info, size: 20),
                 title: Text(ov.customDebNotice),
               ),
             for (final pkg in ov.customDebs)
               DecorationListItem(
-                leading: const AppGlyphIcon(AppGlyphs.folder, size: 20),
+                leading: const AppIcon(AppIcons.folder, size: 20),
                 title: Text(pkg.filename),
                 subtitle: Text(
                   [
@@ -2319,7 +2318,7 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
       actions: [
         IconButton(
           tooltip: '关闭',
-          icon: const AppGlyphIcon(Glyphs.close),
+          icon: const AppIcon(AppIcons.close),
           onPressed: () => Navigator.of(context).pop(),
         ),
       ],
@@ -2351,8 +2350,8 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
         title: '设备',
         items: [
           DecorationListItem(
-            leading: const AppGlyphBadge(
-              glyph: AppGlyphs.printer,
+            leading: const AppIconBadge(
+              icon: AppIcons.printer,
               tone: GlyphTone.connection,
             ),
             title: Text(p.displayName),
@@ -2375,7 +2374,7 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
           title: '提示',
           items: [
             DecorationListItem(
-              leading: const AppGlyphIcon(AppGlyphs.info, size: 20),
+              leading: const AppIcon(AppIcons.info, size: 20),
               title: Text('该设备已存在队列「$existing」'),
               subtitle: const Text('如需重新配置，请先在 CUPS 中删除该队列。'),
             ),
@@ -2403,7 +2402,7 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
           title: '候选驱动',
           items: [
             DecorationListItem(
-              leading: const AppGlyphIcon(AppGlyphs.info, size: 20),
+              leading: const AppIcon(AppIcons.info, size: 20),
               title: const Text('无法获取候选驱动'),
               subtitle: Text('$error\n仍可继续，由服务器自动匹配驱动。'),
             ),
@@ -2462,8 +2461,8 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
                   ),
                   isSelected: _pickerSelected == cand.ppd,
                   trailing: _pickerSelected == cand.ppd
-                      ? AppGlyphIcon(
-                          Glyphs.check,
+                      ? AppIcon(
+                          AppIcons.check,
                           color: context.colorScheme.primary,
                           size: 20,
                         )
@@ -2491,8 +2490,8 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
               ),
               isSelected: _pickerSelected == 'everywhere',
               trailing: _pickerSelected == 'everywhere'
-                  ? AppGlyphIcon(
-                      Glyphs.check,
+                  ? AppIcon(
+                      AppIcons.check,
                       color: context.colorScheme.primary,
                       size: 20,
                     )
@@ -2513,8 +2512,8 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
               ),
               isSelected: _pickerSelected == '__raw__',
               trailing: _pickerSelected == '__raw__'
-                  ? AppGlyphIcon(
-                      Glyphs.check,
+                  ? AppIcon(
+                      AppIcons.check,
                       color: context.colorScheme.primary,
                       size: 20,
                     )
@@ -2536,7 +2535,7 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
             title: '警告',
             items: const [
               DecorationListItem(
-                leading: AppGlyphIcon(AppGlyphs.info, size: 20),
+                leading: AppIcon(AppIcons.info, size: 20),
                 title: Text('仅当确认打印机能够直接解析 PDF 时才使用 Raw 队列'),
                 subtitle: Text('纸盒、双面等选项将不可用。'),
               ),
@@ -2560,8 +2559,8 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
                   subtitle: const Text('自定义上传的 PPD 文件'),
                   isSelected: _pickerSelected == ppd,
                   trailing: _pickerSelected == ppd
-                      ? AppGlyphIcon(
-                          Glyphs.check,
+                      ? AppIcon(
+                          AppIcons.check,
                           color: context.colorScheme.primary,
                           size: 20,
                         )
@@ -2582,7 +2581,7 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
             title: '提示',
             items: const [
               DecorationListItem(
-                leading: AppGlyphIcon(AppGlyphs.info, size: 20),
+                leading: AppIcon(AppIcons.info, size: 20),
                 title: Text('未找到匹配的候选驱动'),
                 subtitle: Text('可继续由服务器自动匹配；若仍无法匹配，请上传 PPD 后重试。'),
               ),
@@ -2612,7 +2611,7 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
             children: [
               Expanded(
                 child: AppTonalButton(
-                  glyph: Glyphs.check,
+                  icon: AppIcons.check,
                   label: error != null
                       ? '继续自动选择'
                       : (_pickerSelected.isEmpty ? '自动匹配并添加' : '确认并添加'),
@@ -2630,13 +2629,13 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
       loading: _busy || jobRunning,
       leading: IconButton(
         tooltip: '返回',
-        icon: const AppGlyphIcon(Glyphs.chevronBack),
+        icon: const AppIcon(AppIcons.chevronBack),
         onPressed: _closePicker,
       ),
       actions: [
         IconButton(
           tooltip: '关闭',
-          icon: const AppGlyphIcon(Glyphs.close),
+          icon: const AppIcon(AppIcons.close),
           onPressed: () => Navigator.of(context).pop(),
         ),
       ],
@@ -2809,17 +2808,17 @@ class _AdminFontsSheetState extends State<_AdminFontsSheet> {
           actions: [
             IconButton(
               tooltip: '上传',
-              icon: const AppGlyphIcon(AppGlyphs.add),
+              icon: const AppIcon(AppIcons.add),
               onPressed: _busy ? null : _uploadFonts,
             ),
             IconButton(
               tooltip: '刷新缓存',
-              icon: const AppGlyphIcon(AppGlyphs.refresh),
+              icon: const AppIcon(AppIcons.refresh),
               onPressed: _busy ? null : _refreshCache,
             ),
             IconButton(
               tooltip: '关闭',
-              icon: const AppGlyphIcon(Glyphs.close),
+              icon: const AppIcon(AppIcons.close),
               onPressed: () => Navigator.of(context).pop(),
             ),
           ],
@@ -2829,8 +2828,8 @@ class _AdminFontsSheetState extends State<_AdminFontsSheet> {
                 title: '字体目录',
                 items: [
                   DecorationListItem(
-                    leading: const AppGlyphBadge(
-                      glyph: AppGlyphs.font,
+                    leading: const AppIconBadge(
+                      icon: AppIcons.font,
                       tone: GlyphTone.system,
                     ),
                     title: Text(
@@ -2850,8 +2849,8 @@ class _AdminFontsSheetState extends State<_AdminFontsSheet> {
                   items: [
                     for (final cf in c.fontCatalog)
                       DecorationListItem(
-                        leading: const AppGlyphBadge(
-                          glyph: AppGlyphs.font,
+                        leading: const AppIconBadge(
+                          icon: AppIcons.font,
                           tone: GlyphTone.data,
                         ),
                         title: Text(
@@ -2901,7 +2900,7 @@ class _AdminFontsSheetState extends State<_AdminFontsSheet> {
                   else
                     for (final f in fonts)
                       DecorationListItem(
-                        leading: const AppGlyphIcon(AppGlyphs.font, size: 20),
+                        leading: const AppIcon(AppIcons.font, size: 20),
                         title: Row(
                           children: [
                             Flexible(
@@ -2940,7 +2939,7 @@ class _AdminFontsSheetState extends State<_AdminFontsSheet> {
                         ),
                         trailing: IconButton(
                           tooltip: '删除',
-                          icon: const AppGlyphIcon(AppGlyphs.trash),
+                          icon: const AppIcon(AppIcons.trash),
                           onPressed: _busy ? null : () => _deleteFont(f),
                         ),
                       ),
@@ -3118,7 +3117,7 @@ class _AdminSmbPrinterSheetState extends State<_AdminSmbPrinterSheet> {
       actions: [
         IconButton(
           tooltip: '关闭',
-          icon: const AppGlyphIcon(Glyphs.close),
+          icon: const AppIcon(AppIcons.close),
           onPressed: () => Navigator.of(context).pop(),
         ),
       ],
@@ -3194,7 +3193,7 @@ class _AdminSmbPrinterSheetState extends State<_AdminSmbPrinterSheet> {
                 title: const Text('搜索可用驱动型号'),
                 trailing: _searching
                     ? const ActivityIndicator(size: 18)
-                    : const AppGlyphIcon(Glyphs.chevronForward),
+                    : const AppIcon(AppIcons.chevronForward),
                 onPressed: _searching ? null : _searchModels,
               ),
               for (final m in _models)
@@ -3207,8 +3206,8 @@ class _AdminSmbPrinterSheetState extends State<_AdminSmbPrinterSheet> {
                   subtitle: Text(m.value),
                   isSelected: _selectedModel?.value == m.value,
                   trailing: _selectedModel?.value == m.value
-                      ? AppGlyphIcon(
-                          Glyphs.check,
+                      ? AppIcon(
+                          AppIcons.check,
                           color: context.colorScheme.primary,
                           size: 20,
                         )
@@ -3224,7 +3223,7 @@ class _AdminSmbPrinterSheetState extends State<_AdminSmbPrinterSheet> {
             padding: const EdgeInsets.only(top: 16, bottom: 16),
             child: FilledButton.icon(
               onPressed: _busy ? null : _submit,
-              icon: const AppGlyphIcon(Glyphs.check),
+              icon: const AppIcon(AppIcons.check),
               label: const Text('添加打印机'),
             ),
           ),
@@ -3322,7 +3321,7 @@ class _AdminDocumentComponentSheetState
           actions: [
             IconButton(
               tooltip: '关闭',
-              icon: const AppGlyphIcon(Glyphs.close),
+              icon: const AppIcon(AppIcons.close),
               onPressed: () => Navigator.of(context).pop(),
             ),
           ],
@@ -3332,8 +3331,8 @@ class _AdminDocumentComponentSheetState
                 title: '组件状态',
                 items: [
                   DecorationListItem(
-                    leading: const AppGlyphBadge(
-                      glyph: AppGlyphs.document,
+                    leading: const AppIconBadge(
+                      icon: AppIcons.document,
                       tone: GlyphTone.data,
                     ),
                     title: const Text('docconvert.wasm.br'),
@@ -3371,16 +3370,16 @@ class _AdminDocumentComponentSheetState
                 items: [
                   if (comp != null && !comp.offline)
                     DecorationListItem(
-                      leading: const AppGlyphIcon(AppGlyphs.refresh, size: 20),
+                      leading: const AppIcon(AppIcons.refresh, size: 20),
                       title: Text(comp.installed ? '重新下载并校验' : '立即下载组件'),
-                      trailing: const AppGlyphIcon(Glyphs.chevronForward),
+                      trailing: const AppIcon(AppIcons.chevronForward),
                       onPressed: _busy ? null : _download,
                     ),
                   DecorationListItem(
-                    leading: const AppGlyphIcon(AppGlyphs.folder, size: 20),
+                    leading: const AppIcon(AppIcons.folder, size: 20),
                     title: const Text('手动上传 .wasm.br 文件'),
                     subtitle: const Text('离线环境可手动上传匹配的组件包'),
-                    trailing: const AppGlyphIcon(Glyphs.chevronForward),
+                    trailing: const AppIcon(AppIcons.chevronForward),
                     onPressed: _busy ? null : _upload,
                   ),
                 ],

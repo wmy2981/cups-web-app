@@ -1,6 +1,5 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:prism_ui/icons/icons.dart';
 import 'package:prism_ui/prism_ui.dart';
 
 import '../../services/app_logger.dart';
@@ -130,7 +129,7 @@ class _LogViewerSheetState extends State<_LogViewerSheet> {
         actions: [
           IconButton(
             tooltip: '关闭',
-            icon: const AppGlyphIcon(Glyphs.close),
+            icon: const AppIcon(AppIcons.close),
             onPressed: () => Navigator.of(ctx).pop(),
           ),
         ],
@@ -361,7 +360,7 @@ class _LogViewerSheetState extends State<_LogViewerSheet> {
           actions: [
             IconButton(
               tooltip: '关闭',
-              icon: const AppGlyphIcon(Glyphs.close),
+              icon: const AppIcon(AppIcons.close),
               onPressed: () => Navigator.of(context).pop(),
             ),
           ],
@@ -371,8 +370,8 @@ class _LogViewerSheetState extends State<_LogViewerSheet> {
                 title: '日志概况',
                 items: [
                   DecorationListItem(
-                    leading: const AppGlyphBadge(
-                      glyph: AppGlyphs.document,
+                    leading: const AppIconBadge(
+                      icon: AppIcons.document,
                       tone: GlyphTone.data,
                     ),
                     title: const Text('日志存储'),

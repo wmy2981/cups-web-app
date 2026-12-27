@@ -693,8 +693,8 @@ void main() {
         await tester.tap(find.text(label).first);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 350));
-        final icons = tester.widgetList<AppGlyphIcon>(
-          find.byType(AppGlyphIcon),
+        final icons = tester.widgetList<AppIcon>(
+          find.byType(AppIcon),
         );
         expect(icons, isNotEmpty, reason: 'tab $label');
         for (final icon in icons) {
@@ -709,7 +709,7 @@ void main() {
       await tester.drag(find.byType(ListView).first, const Offset(0, -1400));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.byType(AppGlyphBadge), findsWidgets);
+      expect(find.byType(AppIconBadge), findsWidgets);
       expect(find.text('CUPS Web'), findsOneWidget);
       expect(find.text('App 仓库'), findsNothing);
       expect(find.text('上游项目'), findsNothing);

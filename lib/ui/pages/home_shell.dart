@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
+import 'package:prism_ui/icons/icons.dart';
 import 'package:prism_ui/prism_ui.dart';
 
 import '../../models/server_profile.dart';
@@ -366,8 +367,9 @@ class _HomeShellState extends State<HomeShell> {
                       destinations: [
                         for (final (i, dest) in dockDestinations.indexed)
                           NavigationDestination(
-                            icon: AppGlyphIcon(
+                            icon: GlyphIcon(
                               dest.glyph,
+                              size: appIconSize,
                               fill: i == currentIndex ? 1 : 0,
                             ),
                             label: dest.label,

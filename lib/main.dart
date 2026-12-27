@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:prism_ui/prism_ui.dart';
 
 import 'services/app_logger.dart';
@@ -16,6 +17,7 @@ import 'ui/app_l10n.dart';
 import 'ui/pages/home_shell.dart';
 
 Future<void> main(List<String> args) async {
+  LucideIcons.forceCompileTimeTreeShaking();
   WidgetsFlutterBinding.ensureInitialized();
   final logger = AppLogger.instance;
   FlutterError.onError = (details) {

@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:prism_ui/icons/icons.dart';
 import 'package:prism_ui/prism_ui.dart';
 
 import '../../models/server_profile.dart';
@@ -158,19 +157,19 @@ class _SettingsPageState extends State<SettingsPage>
                 items: [
                   if (controller.servers.isEmpty)
                     FlListItem(
-                      leading: const AppGlyphBadge(
-                        glyph: AppGlyphs.server,
+                      leading: const AppIconBadge(
+                        icon: AppIcons.server,
                         tone: GlyphTone.connection,
                       ),
                       title: const Text('添加服务器'),
-                      trailing: const AppGlyphIcon(Glyphs.chevronForward),
+                      trailing: const AppIcon(AppIcons.chevronForward),
                       onTap: () => _openServerEditor(context),
                     )
                   else ...[
                     for (final server in controller.servers)
                       DecorationListItem(
-                        leading: AppGlyphBadge(
-                          glyph: AppGlyphs.server,
+                        leading: AppIconBadge(
+                          icon: AppIcons.server,
                           tone: server.id == controller.activeServerId
                               ? GlyphTone.connection
                               : GlyphTone.system,
@@ -190,14 +189,14 @@ class _SettingsPageState extends State<SettingsPage>
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             if (server.id == controller.activeServerId)
-                              AppGlyphIcon(
-                                Glyphs.check,
+                              AppIcon(
+                                AppIcons.check,
                                 color: cs.primary,
                                 size: 20,
                               ),
                             IconButton(
                               tooltip: '编辑',
-                              icon: const AppGlyphIcon(AppGlyphs.sliders),
+                              icon: const AppIcon(AppIcons.sliders),
                               onPressed: () => _openServerEditor(
                                 context,
                                 existing: server,
@@ -211,9 +210,9 @@ class _SettingsPageState extends State<SettingsPage>
                         },
                       ),
                     FlListItem(
-                      leading: const AppGlyphIcon(AppGlyphs.add, size: 20),
+                      leading: const AppIcon(AppIcons.add, size: 20),
                       title: const Text('添加服务器'),
-                      trailing: const AppGlyphIcon(Glyphs.chevronForward),
+                      trailing: const AppIcon(AppIcons.chevronForward),
                       onTap: () => _openServerEditor(context),
                     ),
                   ],
@@ -225,8 +224,8 @@ class _SettingsPageState extends State<SettingsPage>
                 title: _isDesktopPlatform ? '外观' : '外观与交互',
                 items: [
                   FlListItem.open(
-                    leading: const AppGlyphBadge(
-                      glyph: AppGlyphs.palette,
+                    leading: const AppIconBadge(
+                      icon: AppIcons.palette,
                       tone: GlyphTone.settings,
                     ),
                     title: const Text('外观与主题'),
@@ -238,8 +237,8 @@ class _SettingsPageState extends State<SettingsPage>
                   ),
                   if (!_isDesktopPlatform)
                     FlListItem.toggle(
-                      leading: const AppGlyphBadge(
-                        glyph: AppGlyphs.sparkles,
+                      leading: const AppIconBadge(
+                        icon: AppIcons.haptics,
                         tone: GlyphTone.settings,
                       ),
                       title: const Text('触觉反馈'),
@@ -259,8 +258,8 @@ class _SettingsPageState extends State<SettingsPage>
                 title: '通知',
                 items: [
                   DecorationListItem(
-                    leading: const AppGlyphBadge(
-                      glyph: AppGlyphs.bell,
+                    leading: const AppIconBadge(
+                      icon: AppIcons.bell,
                       tone: GlyphTone.settings,
                     ),
                     title: const Text('通知权限'),
@@ -278,13 +277,13 @@ class _SettingsPageState extends State<SettingsPage>
                   ),
                   DecorationListItem(
                     title: const Text('系统通知设置'),
-                    trailing: const AppGlyphIcon(Glyphs.chevronForward),
+                    trailing: const AppIcon(AppIcons.chevronForward),
                     onPressed: () => _openSystemNotificationSettings(context),
                   ),
                   DecorationListItem(
                     title: const Text('测试通知'),
                     subtitle: const Text('发送一条测试通知，检查系统通知是否正常'),
-                    trailing: const AppGlyphIcon(Glyphs.chevronForward),
+                    trailing: const AppIcon(AppIcons.chevronForward),
                     onPressed: () => _sendTestNotification(context),
                   ),
                   DecorationListItem(
@@ -390,13 +389,13 @@ class _SettingsPageState extends State<SettingsPage>
                 title: '诊断',
                 items: [
                   DecorationListItem(
-                    leading: const AppGlyphBadge(
-                      glyph: AppGlyphs.document,
+                    leading: const AppIconBadge(
+                      icon: AppIcons.document,
                       tone: GlyphTone.data,
                     ),
                     title: const Text('运行日志'),
                     subtitle: const Text('查看、搜索、筛选与导出应用日志'),
-                    trailing: const AppGlyphIcon(Glyphs.chevronForward),
+                    trailing: const AppIcon(AppIcons.chevronForward),
                     onPressed: () => _openLogs(context),
                   ),
                 ],
@@ -408,8 +407,8 @@ class _SettingsPageState extends State<SettingsPage>
                 last: true,
                 items: [
                   FlListItem.open(
-                    leading: const AppGlyphBadge(
-                      glyph: AppGlyphs.info,
+                    leading: const AppIconBadge(
+                      icon: AppIcons.info,
                       tone: GlyphTone.system,
                     ),
                     title: const Text('CUPS Web'),
@@ -421,7 +420,7 @@ class _SettingsPageState extends State<SettingsPage>
                           label: _appVersion,
                           tone: StatusTone.accent,
                         ),
-                        AppGlyphIcon(Glyphs.chevronForward),
+                        AppIcon(AppIcons.chevronForward),
                       ],
                     ),
                     builder: (_) => const AboutPage(version: _appVersion),
@@ -564,7 +563,7 @@ class _ServerEditorSheetState extends State<_ServerEditorSheet> {
       actions: [
         IconButton(
           tooltip: '关闭',
-          icon: const AppGlyphIcon(Glyphs.close),
+          icon: const AppIcon(AppIcons.close),
           onPressed: () => Navigator.of(context).pop(),
         ),
       ],

@@ -1,5 +1,4 @@
 import 'package:flutter/widgets.dart';
-import 'package:prism_ui/icons/icons.dart';
 import 'package:prism_ui/prism_ui.dart';
 
 import '../../services/haptics.dart';
@@ -39,7 +38,7 @@ class AboutPage extends StatelessWidget {
           ? [
               IconButton(
                 tooltip: '关闭',
-                icon: const AppGlyphIcon(Glyphs.close),
+                icon: const AppIcon(AppIcons.close),
                 onPressed: () => Navigator.of(context).pop(),
               ),
             ]
@@ -108,8 +107,8 @@ class AboutPage extends StatelessWidget {
             last: true,
             items: [
               FlListItem(
-                leading: const AppGlyphBadge(
-                  glyph: AppGlyphs.github,
+                leading: const AppIconBadge(
+                  icon: AppIcons.github,
                   tone: GlyphTone.connection,
                 ),
                 title: const Text('App 仓库'),
@@ -118,12 +117,12 @@ class AboutPage extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                trailing: const AppGlyphIcon(AppGlyphs.externalLink),
+                trailing: const AppIcon(AppIcons.externalLink),
                 onTap: () => _openUrl(context, _aboutAppRepoUrl),
               ),
               FlListItem(
-                leading: const AppGlyphBadge(
-                  glyph: AppGlyphs.repo,
+                leading: const AppIconBadge(
+                  icon: AppIcons.repo,
                   tone: GlyphTone.data,
                 ),
                 title: const Text('上游项目'),
@@ -132,12 +131,12 @@ class AboutPage extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                trailing: const AppGlyphIcon(AppGlyphs.externalLink),
+                trailing: const AppIcon(AppIcons.externalLink),
                 onTap: () => _openUrl(context, _aboutUpstreamRepoUrl),
               ),
               FlListItem(
-                leading: const AppGlyphBadge(
-                  glyph: AppGlyphs.compose,
+                leading: const AppIconBadge(
+                  icon: AppIcons.layers,
                   tone: GlyphTone.settings,
                 ),
                 title: const Text('UI 组件库'),
@@ -146,7 +145,7 @@ class AboutPage extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                trailing: const AppGlyphIcon(AppGlyphs.externalLink),
+                trailing: const AppIcon(AppIcons.externalLink),
                 onTap: () => _openUrl(context, _aboutPrismUiUrl),
               ),
             ],

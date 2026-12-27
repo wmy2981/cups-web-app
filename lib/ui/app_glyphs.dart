@@ -1,212 +1,129 @@
-import 'dart:math' as math;
-import 'dart:ui' show lerpDouble;
-
 import 'package:flutter/widgets.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:prism_ui/icons/icons.dart';
 import 'package:prism_ui/prism_ui.dart';
 
 /// The rendered side length every inline icon in the app shares.
 const double appIconSize = 20;
 
-/// Optical ink box, in the glyphs' 24-unit grid, that every icon is normalized
-/// into so glyphs with different native footprints read as the same size.
-const double _normalizedGlyphInk = 18;
+/// Lucide icon font constants used across all standard UI icon slots.
+abstract final class AppIcons {
+  static const IconData printer = LucideIcons.printer;
+  static const IconData queue = LucideIcons.layers;
+  static const IconData history = LucideIcons.clock;
+  static const IconData scan = LucideIcons.scanLine;
+  static const IconData admin = LucideIcons.shieldCheck;
+  static const IconData settings = LucideIcons.settings;
+  static const IconData server = LucideIcons.server;
+  static const IconData key = LucideIcons.keyRound;
+  static const IconData add = LucideIcons.plus;
+  static const IconData folder = LucideIcons.folder;
+  static const IconData camera = LucideIcons.camera;
+  static const IconData document = LucideIcons.fileText;
+  static const IconData image = LucideIcons.image;
+  static const IconData refresh = LucideIcons.rotateCw;
+  static const IconData rotateRight = LucideIcons.rotateCw;
+  static const IconData rotateLeft = LucideIcons.rotateCcw;
+  static const IconData trash = LucideIcons.trash;
+  static const IconData share = LucideIcons.share;
+  static const IconData download = LucideIcons.download;
+  static const IconData sliders = LucideIcons.slidersHorizontal;
+  static const IconData palette = LucideIcons.palette;
+  static const IconData play = LucideIcons.play;
+  static const IconData bookmark = LucideIcons.bookmark;
+  static const IconData calendar = LucideIcons.calendar;
+  static const IconData compose = LucideIcons.layoutGrid;
+  static const IconData layers = LucideIcons.layers;
+  static const IconData haptics = LucideIcons.vibrate;
+  static const IconData font = LucideIcons.type;
+  static const IconData users = LucideIcons.users;
+  static const IconData sparkles = LucideIcons.sparkles;
+  static const IconData info = LucideIcons.info;
+  static const IconData repo = LucideIcons.gitBranch;
+  static const IconData github = LucideIcons.folderGit2;
+  static const IconData externalLink = LucideIcons.externalLink;
+  static const IconData bell = LucideIcons.bell;
 
-/// Custom stroke-based vector glyphs matching prism_ui's 24×24 glyph engine.
+  // Common UI chrome controls aligned with Lucide.
+  static const IconData close = LucideIcons.x;
+  static const IconData check = LucideIcons.check;
+  static const IconData chevronForward = LucideIcons.chevronRight;
+  static const IconData chevronBack = LucideIcons.chevronLeft;
+  static const IconData more = LucideIcons.ellipsis;
+  static const IconData eye = LucideIcons.eye;
+  static const IconData eyeOff = LucideIcons.eyeOff;
+  static const IconData picker = LucideIcons.chevronsUpDown;
+}
+
+/// Official Lucide 24×24 SVG paths wrapped as `prism_ui` [Glyph]s exclusively
+/// for prism_ui APIs that strictly require [Glyph] (`NavigationDockDestination`,
+/// `SidebarDestination`, `PopupMenuItem`, `IconButtonData`, and `Info`).
 abstract final class AppGlyphs {
   static const printer = Glyph([
-    GlyphBox(7.73, 5.4, 16.27, 9.28, 1.16, role: GlyphRole.detail),
-    GlyphBox(5.4, 9.28, 18.6, 15.49, 1.94),
-    GlyphBox(7.73, 13.16, 16.27, 18.6, 1.16, role: GlyphRole.detail),
-    GlyphCircle(16.04, 11.38, 0.7, role: GlyphRole.line, solid: true),
-  ]);
-
-  static const queue = Glyph([
-    GlyphBox(4, 4, 20, 8.5, 2),
-    GlyphBox(4, 11, 20, 15.5, 2, role: GlyphRole.detail),
-    GlyphPolyline([
-      GlyphVertex(6.5, 19.5),
-      GlyphVertex(17.5, 19.5),
-    ], role: GlyphRole.line),
+    GlyphPath(
+      'M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2',
+      role: GlyphRole.line,
+    ),
+    GlyphPath('M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6', role: GlyphRole.line),
+    GlyphBox(6, 14, 18, 22, 1),
   ]);
 
   static const history = Glyph([
-    GlyphCircle(12, 12, 6.6, role: GlyphRole.line),
-    GlyphPolyline([
-      GlyphVertex(12, 8.5),
-      GlyphVertex(12, 12, 0.4),
-      GlyphVertex(14.72, 13.55),
-    ], role: GlyphRole.line),
+    GlyphCircle(12, 12, 10),
+    GlyphPath('M12 6v6l4 2', role: GlyphRole.detail),
   ]);
 
   static const scan = Glyph([
-    GlyphPolyline([
-      GlyphVertex(5.79, 8.89),
-      GlyphVertex(5.79, 6.18, 1.55),
-      GlyphVertex(8.89, 6.18),
-    ], role: GlyphRole.line),
-    GlyphPolyline([
-      GlyphVertex(15.11, 6.18),
-      GlyphVertex(18.21, 6.18, 1.55),
-      GlyphVertex(18.21, 8.89),
-    ], role: GlyphRole.line),
-    GlyphPolyline([
-      GlyphVertex(18.21, 15.11),
-      GlyphVertex(18.21, 17.82, 1.55),
-      GlyphVertex(15.11, 17.82),
-    ], role: GlyphRole.line),
-    GlyphPolyline([
-      GlyphVertex(8.89, 17.82),
-      GlyphVertex(5.79, 17.82, 1.55),
-      GlyphVertex(5.79, 15.11),
-    ], role: GlyphRole.line),
-    GlyphPolyline([
-      GlyphVertex(5.4, 12),
-      GlyphVertex(18.6, 12),
-    ], role: GlyphRole.line),
+    GlyphPath('M3 7V5a2 2 0 0 1 2-2h2', role: GlyphRole.line),
+    GlyphPath('M17 3h2a2 2 0 0 1 2 2v2', role: GlyphRole.line),
+    GlyphPath('M21 17v2a2 2 0 0 1-2 2h-2', role: GlyphRole.line),
+    GlyphPath('M7 21H5a2 2 0 0 1-2-2v-2', role: GlyphRole.line),
+    GlyphPath('M7 12h10', role: GlyphRole.line),
   ]);
 
   static const admin = Glyph([
     GlyphPath(
-      'M12 5.4L17.34 7.7V11.85C17.34 15.26 15.04 17.78 12 18.6'
-      'C8.96 17.78 6.66 15.26 6.66 11.85V7.7L12 5.4Z',
+      'M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6'
+      'a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0'
+      'C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z',
     ),
-    GlyphPolyline([
-      GlyphVertex(9.92, 12.15),
-      GlyphVertex(11.33, 13.56, 0.22),
-      GlyphVertex(14.22, 10.37),
-    ], role: GlyphRole.detail),
+    GlyphPath('m9 12 2 2 4-4', role: GlyphRole.detail),
   ]);
 
   static const settings = Glyph([
-    GlyphCircle(12, 12, 2.22, role: GlyphRole.detail),
-    GlyphCircle(12, 12, 4.75, role: GlyphRole.line),
-    GlyphPolyline([
-      GlyphVertex(12, 5.4),
-      GlyphVertex(12, 7.18),
-    ], role: GlyphRole.line),
-    GlyphPolyline([
-      GlyphVertex(12, 16.82),
-      GlyphVertex(12, 18.6),
-    ], role: GlyphRole.line),
-    GlyphPolyline([
-      GlyphVertex(5.4, 12),
-      GlyphVertex(7.18, 12),
-    ], role: GlyphRole.line),
-    GlyphPolyline([
-      GlyphVertex(16.82, 12),
-      GlyphVertex(18.6, 12),
-    ], role: GlyphRole.line),
-    GlyphPolyline([
-      GlyphVertex(7.33, 7.33),
-      GlyphVertex(8.59, 8.59),
-    ], role: GlyphRole.line),
-    GlyphPolyline([
-      GlyphVertex(15.41, 15.41),
-      GlyphVertex(16.67, 16.67),
-    ], role: GlyphRole.line),
-    GlyphPolyline([
-      GlyphVertex(16.67, 7.33),
-      GlyphVertex(15.41, 8.59),
-    ], role: GlyphRole.line),
-    GlyphPolyline([
-      GlyphVertex(8.59, 15.41),
-      GlyphVertex(7.33, 16.67),
-    ], role: GlyphRole.line),
-  ]);
-
-  static const server = Glyph([
-    GlyphBox(4, 4, 20, 10.5, 2.2),
-    GlyphBox(4, 13.5, 20, 20, 2.2),
-    GlyphCircle(8, 7.25, 0.9, role: GlyphRole.detail, solid: true),
-    GlyphCircle(8, 16.75, 0.9, role: GlyphRole.detail, solid: true),
-    GlyphPolyline([
-      GlyphVertex(11.5, 7.25),
-      GlyphVertex(16.5, 7.25),
-    ], role: GlyphRole.detail),
-    GlyphPolyline([
-      GlyphVertex(11.5, 16.75),
-      GlyphVertex(16.5, 16.75),
-    ], role: GlyphRole.detail),
-  ]);
-
-  static const key = Glyph([
-    GlyphCircle(8.5, 12, 4, role: GlyphRole.line),
-    GlyphPolyline([
-      GlyphVertex(12.5, 12),
-      GlyphVertex(20.5, 12),
-    ], role: GlyphRole.line),
-    GlyphPolyline([
-      GlyphVertex(17.5, 12),
-      GlyphVertex(17.5, 15.2),
-    ], role: GlyphRole.line),
-    GlyphPolyline([
-      GlyphVertex(20.2, 12),
-      GlyphVertex(20.2, 14.5),
-    ], role: GlyphRole.line),
+    GlyphPath(
+      'M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915'
+      ' 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831'
+      ' 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915'
+      ' 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915'
+      ' 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831'
+      'A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915Z',
+      role: GlyphRole.line,
+    ),
+    GlyphCircle(12, 12, 3, role: GlyphRole.line),
   ]);
 
   static const add = Glyph([
-    GlyphPolyline([
-      GlyphVertex(12, 5.5),
-      GlyphVertex(12, 18.5),
-    ], role: GlyphRole.line),
-    GlyphPolyline([
-      GlyphVertex(5.5, 12),
-      GlyphVertex(18.5, 12),
-    ], role: GlyphRole.line),
+    GlyphPath('M5 12h14', role: GlyphRole.line),
+    GlyphPath('M12 5v14', role: GlyphRole.line),
   ]);
 
   static const folder = Glyph([
-    GlyphPolyline([
-      GlyphVertex(3.5, 6.5, 2),
-      GlyphVertex(9.8, 6.5, 1),
-      GlyphVertex(11.8, 8.8, 1),
-      GlyphVertex(20.5, 8.8, 2),
-      GlyphVertex(20.5, 18.8, 2.5),
-      GlyphVertex(3.5, 18.8, 2.5),
-    ], closed: true),
-  ]);
-
-  static const camera = Glyph([
-    GlyphBox(3.5, 7, 20.5, 19, 2.8),
-    GlyphPolyline([
-      GlyphVertex(8.5, 7),
-      GlyphVertex(9.8, 4.8, 1),
-      GlyphVertex(14.2, 4.8, 1),
-      GlyphVertex(15.5, 7),
-    ], role: GlyphRole.line),
-    GlyphCircle(12, 13, 3.2, role: GlyphRole.detail),
+    GlyphPath(
+      'M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9'
+      'L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z',
+    ),
   ]);
 
   static const document = Glyph([
-    GlyphPolyline([
-      GlyphVertex(6, 3.5, 2),
-      GlyphVertex(14.5, 3.5, 1),
-      GlyphVertex(18.5, 7.5, 1),
-      GlyphVertex(18.5, 20.5, 2),
-      GlyphVertex(6, 20.5, 2),
-    ], closed: true),
-    GlyphPolyline([
-      GlyphVertex(9, 12),
-      GlyphVertex(15.5, 12),
-    ], role: GlyphRole.detail),
-    GlyphPolyline([
-      GlyphVertex(9, 15.5),
-      GlyphVertex(14, 15.5),
-    ], role: GlyphRole.detail),
-  ]);
-
-  static const image = Glyph([
-    GlyphBox(4, 4.5, 20, 19.5, 2.8),
-    GlyphCircle(9, 9.2, 1.5, role: GlyphRole.detail, solid: true),
-    GlyphPolyline([
-      GlyphVertex(5.2, 17.5),
-      GlyphVertex(10.5, 12.2, 0.8),
-      GlyphVertex(14.2, 15.6, 0.8),
-      GlyphVertex(16.5, 13.5, 0.8),
-      GlyphVertex(19.2, 17.5),
-    ], role: GlyphRole.detail),
+    GlyphPath(
+      'M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706'
+      'l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z',
+    ),
+    GlyphPath('M14 2v5a1 1 0 0 0 1 1h5', role: GlyphRole.detail),
+    GlyphPath('M10 9H8', role: GlyphRole.detail),
+    GlyphPath('M16 13H8', role: GlyphRole.detail),
+    GlyphPath('M16 17H8', role: GlyphRole.detail),
   ]);
 
   static const refresh = Glyph([
@@ -217,222 +134,123 @@ abstract final class AppGlyphs {
     GlyphPath('M21 3v5h-5', role: GlyphRole.line),
   ]);
 
-  /// Clockwise rotation arrow (same single-arrow shape as [refresh]).
   static const rotateRight = refresh;
 
-  /// Counter-clockwise rotation arrow (mirrored [refresh]).
   static const rotateLeft = Glyph([
     GlyphPath(
-      'M3 12a9 9 0 1 0 9-9c-2.52 0-4.93 1-6.74 2.74L3 8',
+      'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8',
       role: GlyphRole.line,
     ),
     GlyphPath('M3 3v5h5', role: GlyphRole.line),
   ]);
 
   static const trash = Glyph([
-    GlyphPolyline([
-      GlyphVertex(4.5, 6.5),
-      GlyphVertex(19.5, 6.5),
-    ], role: GlyphRole.line),
-    GlyphPolyline([
-      GlyphVertex(9.2, 6.5),
-      GlyphVertex(9.8, 4, 0.8),
-      GlyphVertex(14.2, 4, 0.8),
-      GlyphVertex(14.8, 6.5),
-    ], role: GlyphRole.line),
-    GlyphBox(6.5, 6.5, 17.5, 20, 2),
-    GlyphPolyline([
-      GlyphVertex(10.2, 10.2),
-      GlyphVertex(10.2, 16.5),
-    ], role: GlyphRole.detail),
-    GlyphPolyline([
-      GlyphVertex(13.8, 10.2),
-      GlyphVertex(13.8, 16.5),
-    ], role: GlyphRole.detail),
+    GlyphPath('M3 6h18', role: GlyphRole.line),
+    GlyphPath('M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2', role: GlyphRole.line),
+    GlyphPath('M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6', role: GlyphRole.line),
+    GlyphPath('M10 11v6', role: GlyphRole.line),
+    GlyphPath('M14 11v6', role: GlyphRole.line),
   ]);
 
   static const share = Glyph([
-    GlyphPolyline([
-      GlyphVertex(12, 15),
-      GlyphVertex(12, 4.2),
-    ], role: GlyphRole.line),
-    GlyphPolyline([
-      GlyphVertex(8.2, 8),
-      GlyphVertex(12, 4.2, 0.4),
-      GlyphVertex(15.8, 8),
-    ], role: GlyphRole.line),
-    GlyphPolyline([
-      GlyphVertex(5.5, 11.5),
-      GlyphVertex(5.5, 19.5, 2.2),
-      GlyphVertex(18.5, 19.5, 2.2),
-      GlyphVertex(18.5, 11.5),
-    ], role: GlyphRole.line),
+    GlyphPath('M12 2v13', role: GlyphRole.line),
+    GlyphPath('m16 6-4-4-4 4', role: GlyphRole.line),
+    GlyphPath('M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8', role: GlyphRole.line),
   ]);
 
   static const download = Glyph([
-    GlyphPolyline([
-      GlyphVertex(12, 4.5),
-      GlyphVertex(12, 15.2),
-    ], role: GlyphRole.line),
-    GlyphPolyline([
-      GlyphVertex(8.2, 11.5),
-      GlyphVertex(12, 15.3, 0.4),
-      GlyphVertex(15.8, 11.5),
-    ], role: GlyphRole.line),
-    GlyphPolyline([
-      GlyphVertex(5, 19.2),
-      GlyphVertex(19, 19.2),
-    ], role: GlyphRole.line),
+    GlyphPath('M12 15V3', role: GlyphRole.line),
+    GlyphPath('M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', role: GlyphRole.line),
+    GlyphPath('m7 10 5 5 5-5', role: GlyphRole.line),
   ]);
 
   static const sliders = Glyph([
-    GlyphPolyline([
-      GlyphVertex(4, 7),
-      GlyphVertex(20, 7),
-    ], role: GlyphRole.line),
-    GlyphCircle(9, 7, 2, role: GlyphRole.body, solid: true),
-    GlyphPolyline([
-      GlyphVertex(4, 12),
-      GlyphVertex(20, 12),
-    ], role: GlyphRole.line),
-    GlyphCircle(15.5, 12, 2, role: GlyphRole.body, solid: true),
-    GlyphPolyline([
-      GlyphVertex(4, 17),
-      GlyphVertex(20, 17),
-    ], role: GlyphRole.line),
-    GlyphCircle(10.5, 17, 2, role: GlyphRole.body, solid: true),
+    GlyphPath('M10 5H3', role: GlyphRole.line),
+    GlyphPath('M12 19H3', role: GlyphRole.line),
+    GlyphPath('M14 3v4', role: GlyphRole.line),
+    GlyphPath('M16 17v4', role: GlyphRole.line),
+    GlyphPath('M21 12h-9', role: GlyphRole.line),
+    GlyphPath('M21 19h-5', role: GlyphRole.line),
+    GlyphPath('M21 5h-7', role: GlyphRole.line),
+    GlyphPath('M8 10v4', role: GlyphRole.line),
+    GlyphPath('M8 12H3', role: GlyphRole.line),
   ]);
 
   static const palette = Glyph([
-    GlyphCircle(12, 12, 8.2, role: GlyphRole.line),
-    GlyphCircle(9, 9.5, 1.3, role: GlyphRole.line, solid: true),
-    GlyphCircle(14.5, 8.8, 1.3, role: GlyphRole.line, solid: true),
-    GlyphCircle(16.2, 13.8, 1.3, role: GlyphRole.line, solid: true),
-    GlyphCircle(9.8, 15, 1.3, role: GlyphRole.line, solid: true),
-  ]);
-
-  static const play = Glyph([
-    GlyphPolyline([
-      GlyphVertex(7.5, 5.2, 1.2),
-      GlyphVertex(18.5, 12, 1.2),
-      GlyphVertex(7.5, 18.8, 1.2),
-    ], closed: true),
-  ]);
-
-  static const bookmark = Glyph([
-    GlyphPolyline([
-      GlyphVertex(6.5, 4, 1.8),
-      GlyphVertex(17.5, 4, 1.8),
-      GlyphVertex(17.5, 20, 0.8),
-      GlyphVertex(12, 16, 0.8),
-      GlyphVertex(6.5, 20, 0.8),
-    ], closed: true),
-  ]);
-
-  static const calendar = Glyph([
-    GlyphBox(4, 5.5, 20, 19.5, 2.5),
-    GlyphPolyline([
-      GlyphVertex(8.5, 3.2),
-      GlyphVertex(8.5, 6.5),
-    ], role: GlyphRole.line),
-    GlyphPolyline([
-      GlyphVertex(15.5, 3.2),
-      GlyphVertex(15.5, 6.5),
-    ], role: GlyphRole.line),
-    GlyphPolyline([
-      GlyphVertex(4.5, 10),
-      GlyphVertex(19.5, 10),
-    ], role: GlyphRole.detail),
+    GlyphPath(
+      'M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5'
+      'h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z',
+    ),
+    GlyphCircle(13.5, 6.5, 0.9, role: GlyphRole.detail, solid: true),
+    GlyphCircle(17.5, 10.5, 0.9, role: GlyphRole.detail, solid: true),
+    GlyphCircle(6.5, 12.5, 0.9, role: GlyphRole.detail, solid: true),
+    GlyphCircle(8.5, 7.5, 0.9, role: GlyphRole.detail, solid: true),
   ]);
 
   static const compose = Glyph([
-    GlyphBox(4, 4, 11, 11, 2),
-    GlyphBox(13, 4, 20, 11, 2, role: GlyphRole.detail),
-    GlyphBox(4, 13, 11, 20, 2, role: GlyphRole.detail),
-    GlyphBox(13, 13, 20, 20, 2),
-  ]);
-
-  static const font = Glyph([
-    GlyphPolyline([
-      GlyphVertex(6, 19),
-      GlyphVertex(12, 5),
-      GlyphVertex(18, 19),
-    ], role: GlyphRole.line),
-    GlyphPolyline([
-      GlyphVertex(8.2, 14.5),
-      GlyphVertex(15.8, 14.5),
-    ], role: GlyphRole.line),
-  ]);
-
-  static const users = Glyph([
-    GlyphCircle(12, 8.2, 3.4, role: GlyphRole.line),
-    GlyphPath('M5 19.5C5.6 15.8 8.4 13.8 12 13.8C15.6 13.8 18.4 15.8 19 19.5', role: GlyphRole.line),
+    GlyphBox(3, 3, 10, 10, 1),
+    GlyphBox(14, 3, 21, 10, 1),
+    GlyphBox(14, 14, 21, 21, 1),
+    GlyphBox(3, 14, 10, 21, 1),
   ]);
 
   static const sparkles = Glyph([
     GlyphPath(
-      'M12 3.5L13.9 9.1L19.5 11L13.9 12.9L12 18.5L10.1 12.9L4.5 11L10.1 9.1L12 3.5Z',
+      'M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594'
+      'l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594'
+      'l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594'
+      'l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z',
     ),
+    GlyphPath('M20 2v4', role: GlyphRole.line),
+    GlyphPath('M22 4h-4', role: GlyphRole.line),
+    GlyphCircle(4, 20, 2, role: GlyphRole.line),
   ]);
 
   static const info = Glyph([
-    GlyphCircle(12, 12, 8.5, role: GlyphRole.line),
-    GlyphCircle(12, 8.2, 0.9, role: GlyphRole.line, solid: true),
-    GlyphPolyline([
-      GlyphVertex(12, 11.2),
-      GlyphVertex(12, 16.4),
-    ], role: GlyphRole.line),
+    GlyphCircle(12, 12, 10),
+    GlyphPath('M12 16v-4', role: GlyphRole.detail),
+    GlyphCircle(12, 8, 0.9, role: GlyphRole.detail, solid: true),
   ]);
 
-  /// Legacy git-branch mark used for the upstream project link.
-  static const repo = Glyph([
-    GlyphCircle(7.5, 6.5, 2.1, role: GlyphRole.line),
-    GlyphCircle(7.5, 17.5, 2.1, role: GlyphRole.line),
-    GlyphCircle(16.5, 9.5, 2.1, role: GlyphRole.line),
-    GlyphPolyline([
-      GlyphVertex(7.5, 8.6),
-      GlyphVertex(7.5, 15.4),
-    ], role: GlyphRole.line),
-    GlyphPath('M16.5 11.6C16.5 14.5 14.2 15.8 7.5 15.8', role: GlyphRole.line),
-  ]);
+  static final Map<Glyph, IconData> _iconDataByGlyph = {
+    printer: AppIcons.printer,
+    history: AppIcons.history,
+    scan: AppIcons.scan,
+    admin: AppIcons.admin,
+    settings: AppIcons.settings,
+    add: AppIcons.add,
+    folder: AppIcons.folder,
+    document: AppIcons.document,
+    refresh: AppIcons.refresh,
+    rotateLeft: AppIcons.rotateLeft,
+    trash: AppIcons.trash,
+    share: AppIcons.share,
+    download: AppIcons.download,
+    sliders: AppIcons.sliders,
+    palette: AppIcons.palette,
+    compose: AppIcons.compose,
+    sparkles: AppIcons.sparkles,
+    info: AppIcons.info,
+    Glyphs.close: AppIcons.close,
+    Glyphs.check: AppIcons.check,
+    Glyphs.chevronForward: AppIcons.chevronForward,
+    Glyphs.chevronBack: AppIcons.chevronBack,
+    Glyphs.more: AppIcons.more,
+    Glyphs.eye: AppIcons.eye,
+    Glyphs.eyeOff: AppIcons.eyeOff,
+    Glyphs.picker: AppIcons.picker,
+  };
 
-  /// GitHub mark used for this repository's link.
-  static const github = Glyph([
-    GlyphPath(
-      'M12 1.935c-5.702 0-10.32 4.621-10.32 10.32 0 4.561 2.957 8.428 7.056 9.791.516.097.705-.222.705-.496 0-.245-.009-.894-.013-1.754-2.871.623-3.476-1.385-3.476-1.385C5.483 17.22 4.804 16.902 4.804 16.902c-.935-.64.072-.627.072-.627 1.036.072 1.581 1.063 1.581 1.063.92 1.578 2.416 1.122 3.006.858.093-.667.359-1.122.654-1.38-2.292-.258-4.701-1.146-4.701-5.1 0-1.127.4-2.047 1.062-2.769-.116-.261-.464-1.31.09-2.731 0 0 .864-.277 2.838 1.058.826-.23 1.703-.343 2.58-.348.877.005 1.754.119 2.58.348 1.961-1.335 2.825-1.058 2.825-1.058.555 1.422.206 2.471.103 2.731.658.722 1.058 1.643 1.058 2.769 0 3.965-2.412 4.838-4.708 5.091.361.31.697.943.697 1.909 0 1.381-.013 2.491-.013 2.826 0 .271.181.593.709.49C19.366 20.679 22.32 16.809 22.32 12.255c0-5.699-4.621-10.32-10.32-10.32',
-      role: GlyphRole.body,
-      solid: true,
-    ),
-  ]);
-
-  static const externalLink = Glyph([
-    GlyphPath('M15 3h6v6', role: GlyphRole.line),
-    GlyphPath('M10 14 21 3', role: GlyphRole.line),
-    GlyphPath(
-      'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6',
-      role: GlyphRole.line,
-    ),
-  ]);
-
-  static const bell = Glyph([
-    GlyphPath(
-      'M6.2 15.8V10.5C6.2 7.3 8.8 4.8 12 4.8C15.2 4.8 17.8 7.3 17.8 10.5V15.8L19.6 17.6H4.4L6.2 15.8Z',
-      role: GlyphRole.line,
-    ),
-    GlyphPath(
-      'M9.8 19.2C10.3 20.2 11.1 20.7 12 20.7C12.9 20.7 13.7 20.2 14.2 19.2',
-      role: GlyphRole.line,
-    ),
-  ]);
+  /// Returns the matching Lucide font [IconData] for a [Glyph], if mapped.
+  static IconData? iconDataFor(Glyph glyph) => _iconDataByGlyph[glyph];
 }
 
-/// A [Glyph] drawn at the app's single icon size, with its ink normalized to
-/// the same optical box as every other icon.
-class AppGlyphIcon extends StatelessWidget implements ListLeadingSpace {
-  const AppGlyphIcon(this.glyph, {super.key, this.fill, this.size, this.color});
+/// Renders a Lucide font [IconData] at the app's unified icon size while
+/// conforming to `prism_ui`'s [ListLeadingSpace] alignment contract.
+class AppIcon extends StatelessWidget implements ListLeadingSpace {
+  const AppIcon(this.icon, {super.key, this.size, this.color});
 
-  final Glyph glyph;
-  final double? fill;
+  final IconData icon;
   final double? size;
   final Color? color;
 
@@ -444,49 +262,33 @@ class AppGlyphIcon extends StatelessWidget implements ListLeadingSpace {
   @override
   Widget build(BuildContext context) {
     final iconTheme = IconTheme.of(context);
-    final color = this.color ?? iconTheme.color!;
+    final resolvedColor = color ?? iconTheme.color;
     final opacity = iconTheme.opacity ?? 1;
     final side = size ?? appIconSize;
-    final icon = SizedBox.square(
+    return SizedBox.square(
       dimension: side,
       child: Center(
-        child: CustomPaint(
-          size: Size.square(side),
-          painter: _AppGlyphPainter(
-            glyph: glyph,
-            fill: fill ?? iconTheme.fill ?? 0,
-            color: color.withValues(alpha: color.a * opacity),
-          ),
+        child: Icon(
+          icon,
+          size: side,
+          color: resolvedColor?.withValues(alpha: resolvedColor.a * opacity),
         ),
       ),
     );
-    if (glyph.matchTextDirection &&
-        Directionality.of(context) == TextDirection.rtl) {
-      return Transform.flip(flipX: true, child: icon);
-    }
-    return icon;
   }
 }
 
-/// Maps each glyph to FlClash's four semantic [GlyphTone] buckets so
-/// [ListLeadingStyle] automatically tints icon tiles identically to FlClash.
+/// Maps each [AppGlyphs] entry to FlClash's four semantic [GlyphTone] buckets
+/// so [ListLeadingStyle] keeps badge tinting consistent.
 final _appGlyphTones = <Glyph, GlyphTone>{
-  AppGlyphs.queue: GlyphTone.data,
   AppGlyphs.folder: GlyphTone.data,
   AppGlyphs.document: GlyphTone.data,
-  AppGlyphs.image: GlyphTone.data,
   AppGlyphs.download: GlyphTone.data,
   AppGlyphs.compose: GlyphTone.data,
-  AppGlyphs.repo: GlyphTone.data,
-  AppGlyphs.bookmark: GlyphTone.data,
-  AppGlyphs.calendar: GlyphTone.data,
   AppGlyphs.sliders: GlyphTone.settings,
   AppGlyphs.palette: GlyphTone.settings,
   AppGlyphs.settings: GlyphTone.settings,
-  AppGlyphs.bell: GlyphTone.settings,
   AppGlyphs.sparkles: GlyphTone.settings,
-  AppGlyphs.key: GlyphTone.settings,
-  AppGlyphs.font: GlyphTone.system,
   AppGlyphs.info: GlyphTone.system,
   AppGlyphs.trash: GlyphTone.system,
   AppGlyphs.admin: GlyphTone.system,
@@ -496,14 +298,13 @@ final _appGlyphTones = <Glyph, GlyphTone>{
 GlyphTone appGlyphToneOf(Glyph glyph) =>
     _appGlyphTones[glyph] ?? GlyphTone.connection;
 
-/// The same filled plate as prism_ui's `GlyphBadge`, drawing the normalized
-/// [AppGlyphIcon] so badge glyphs share the app's icon size. When the user
-/// disables filled list icons in Theme settings ([ListLeadingStyle.toneOf] is
-/// null), it cleanly degrades to a plain monochrome icon just like FlClash.
-class AppGlyphBadge extends StatelessWidget implements ListLeadingSpace {
-  const AppGlyphBadge({super.key, required this.glyph, required this.tone});
+/// Colored rounded badge plate matching `prism_ui`'s `GlyphBadge`, powered by
+/// Lucide font icons. When filled list icons are disabled in Theme settings,
+/// it cleanly degrades to a plain monochrome [AppIcon].
+class AppIconBadge extends StatelessWidget implements ListLeadingSpace {
+  const AppIconBadge({super.key, required this.icon, required this.tone});
 
-  final Glyph glyph;
+  final IconData icon;
   final GlyphTone tone;
 
   @override
@@ -521,8 +322,8 @@ class AppGlyphBadge extends StatelessWidget implements ListLeadingSpace {
   Widget build(BuildContext context) {
     final filled = ListLeadingStyle.maybeOf(context)?.toneOf != null;
     if (!filled) {
-      return AppGlyphIcon(
-        glyph,
+      return AppIcon(
+        icon,
         size: appIconSize,
         color: context.colorScheme.onSurfaceVariant,
       );
@@ -533,193 +334,12 @@ class AppGlyphBadge extends StatelessWidget implements ListLeadingSpace {
       child: SizedBox.square(
         dimension: listBadgeSize,
         child: Center(
-          child: AppGlyphIcon(glyph, size: appIconSize, color: color, fill: 1),
+          child: AppIcon(icon, size: appIconSize, color: color),
         ),
       ),
     );
   }
 }
-
-const _glyphGrid = Rect.fromLTWH(0, 0, Glyph.size, Glyph.size);
-const _glyphCenter = Offset(Glyph.size / 2, Glyph.size / 2);
-const _fillStart = Glyph.strokeWidth / 2;
-const _detailSwap = 0.5;
-const _filledLineWidth = 2.2;
-
-/// Draws a [Glyph] like prism_ui's glyph painter, but scales its geometry so
-/// the ink spans [_normalizedGlyphInk] on the longest side. Stroke widths are
-/// compensated so they keep their original rendered weight.
-class _AppGlyphPainter extends CustomPainter {
-  const _AppGlyphPainter({
-    required this.glyph,
-    required this.fill,
-    required this.color,
-  });
-
-  final Glyph glyph;
-  final double fill;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final opaque = color.withValues(alpha: 1);
-    final (center, scale) = _fitGeometry();
-    final stroke = _stroke(opaque, Glyph.strokeWidth / scale);
-    final lineWidth = lerpDouble(
-      Glyph.strokeWidth,
-      _filledLineWidth,
-      fill.clamp(0, 1),
-    )!;
-    final line = _stroke(opaque, lineWidth / scale);
-    final area = Paint()..color = opaque;
-    Paint paintFor(GlyphShape shape) => shape.solid
-        ? area
-        : shape.role == GlyphRole.line
-        ? line
-        : stroke;
-
-    final cut = fill > _detailSwap;
-    final detailScale = cut
-        ? (fill - _detailSwap) / (1 - _detailSwap)
-        : 1 - fill / _detailSwap;
-    canvas.save();
-    canvas.scale(size.shortestSide / Glyph.size);
-    final cutsDetails =
-        cut &&
-        detailScale > 0 &&
-        glyph.shapes.any((shape) => shape.role == GlyphRole.detail);
-    if (color.a < 1 || cutsDetails) {
-      canvas.saveLayer(
-        _glyphGrid,
-        Paint()..color = Color.fromRGBO(0, 0, 0, color.a),
-      );
-    } else {
-      canvas.save();
-    }
-    canvas
-      ..translate(_glyphCenter.dx, _glyphCenter.dy)
-      ..scale(scale)
-      ..translate(-center.dx, -center.dy);
-    for (final shape in glyph.shapes) {
-      if (shape.role == GlyphRole.body) {
-        _paintFill(canvas, shape.path, opaque);
-      }
-    }
-    if (detailScale > 0) {
-      for (final shape in glyph.shapes) {
-        if (shape.role == GlyphRole.detail) {
-          _paintDetail(canvas, shape, opaque, detailScale, scale, cut: cut);
-        }
-      }
-    }
-    for (final shape in glyph.shapes) {
-      if (shape.role == GlyphRole.line && shape.solid) {
-        _drawScaled(canvas, shape.path, area, lineWidth / Glyph.strokeWidth);
-      } else if (shape.role != GlyphRole.detail) {
-        canvas.drawPath(shape.path, paintFor(shape));
-      }
-    }
-    canvas.restore();
-    canvas.restore();
-  }
-
-  (Offset, double) _fitGeometry() {
-    final lineWidth = lerpDouble(
-      Glyph.strokeWidth,
-      _filledLineWidth,
-      fill.clamp(0, 1),
-    )!;
-    Rect? ink;
-    for (final shape in glyph.shapes) {
-      if (fill > _detailSwap && shape.role == GlyphRole.detail) {
-        continue;
-      }
-      var bounds = shape.path.getBounds();
-      if (!shape.solid) {
-        final width = shape.role == GlyphRole.line
-            ? lineWidth
-            : Glyph.strokeWidth;
-        bounds = bounds.inflate(width / 2);
-      }
-      ink = ink == null ? bounds : ink.expandToInclude(bounds);
-    }
-    if (ink == null || ink.isEmpty) {
-      return (_glyphCenter, 1);
-    }
-    final longest = math.max(ink.width, ink.height);
-    if (longest <= 0) {
-      return (ink.center, 1);
-    }
-    return (ink.center, _normalizedGlyphInk / longest);
-  }
-
-  void _paintFill(Canvas canvas, Path body, Color color) {
-    if (fill <= 0) {
-      return;
-    }
-    if (fill >= 1) {
-      canvas.drawPath(body, Paint()..color = color);
-      return;
-    }
-    final depth = body.getBounds().shortestSide / 2;
-    final reach = _fillStart + (depth - _fillStart) * fill;
-    canvas.save();
-    canvas.clipPath(body);
-    canvas.drawPath(body, _stroke(color, reach * 2));
-    canvas.restore();
-  }
-
-  void _paintDetail(
-    Canvas canvas,
-    GlyphShape detail,
-    Color color,
-    double scale,
-    double geometryScale, {
-    required bool cut,
-  }) {
-    final blendMode = cut ? BlendMode.clear : BlendMode.srcOver;
-    if (!detail.solid) {
-      canvas.drawPath(
-        detail.path,
-        _stroke(color, Glyph.strokeWidth * scale / geometryScale)
-          ..blendMode = blendMode,
-      );
-      return;
-    }
-    _drawScaled(
-      canvas,
-      detail.path,
-      Paint()
-        ..color = color
-        ..blendMode = blendMode,
-      scale,
-    );
-  }
-
-  void _drawScaled(Canvas canvas, Path path, Paint paint, double scale) {
-    final center = path.getBounds().center;
-    canvas.save();
-    canvas
-      ..translate(center.dx, center.dy)
-      ..scale(scale)
-      ..translate(-center.dx, -center.dy);
-    canvas.drawPath(path, paint);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_AppGlyphPainter oldDelegate) =>
-      glyph != oldDelegate.glyph ||
-      fill != oldDelegate.fill ||
-      color != oldDelegate.color;
-}
-
-Paint _stroke(Color color, double width) => Paint()
-  ..color = color
-  ..style = PaintingStyle.stroke
-  ..strokeWidth = width
-  ..strokeCap = StrokeCap.round
-  ..strokeJoin = StrokeJoin.round;
 
 /// Native vector brand icon painted identically to assets/icon.svg and the launcher icon.
 class AppBrandMark extends StatelessWidget {

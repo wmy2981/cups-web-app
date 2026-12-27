@@ -18,6 +18,7 @@ dependencies:
   prism_ui:
     git:
       url: https://github.com/chen08209/prism_ui.git
+  lucide_icons_flutter: ^4.0.5
 
 dev_dependencies:
   flutter_test:

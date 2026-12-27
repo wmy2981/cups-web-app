@@ -20,7 +20,7 @@ This file defines repository conventions, architecture boundaries, verification 
   - `local_storage.dart`: Atomic JSON persistence in app storage directory for servers, theme, last print settings, and print candidate queue.
 - `lib/state/app_controller.dart`: `ChangeNotifier` state coordinator (server profiles, printer state, candidate queue, batch/merged printing, jobs, scan, admin).
 - `lib/ui/`:
-  - `app_glyphs.dart`: Custom 24×24 stroke-based `Glyph` icons and `AppBrandMark` vector painter.
+  - `app_glyphs.dart`: Lucide icon font constants (`AppIcons`), `AppIcon`/`AppIconBadge`, official Lucide SVG `AppGlyphs` for `prism_ui` `Glyph` slots, and `AppBrandMark` vector painter.
   - `app_l10n.dart`: `AppUiLocalizations` implementing `UiLocalizations` (`zh` and `en`).
   - `widgets/common_widgets.dart`: Reusable `prism_ui` helpers (`AppPageScaffold`, `StatusPill`, dialogs, option picker sheet, PDF/image preview sheet).
   - `pages/`: `home_shell.dart`, `print_page.dart`, `jobs_page.dart`, `scan_page.dart`, `admin_page.dart`, `settings_page.dart`, `log_viewer_page.dart` (log viewer sheet with search, level filters, export, open directory, clear).

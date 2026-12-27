@@ -100,24 +100,24 @@ void showAppToast(
 
 enum StatusTone { neutral, accent, success, warning, error }
 
-/// A [TonalButton] whose glyph is drawn at the app's single icon size.
+/// A [TonalButton] whose icon is drawn at the app's single icon size.
 class AppTonalButton extends StatelessWidget {
   const AppTonalButton({
     super.key,
     this.size = TonalButtonSize.section,
-    this.glyph,
+    this.icon,
     required this.label,
     required this.onPressed,
   });
 
   final TonalButtonSize size;
-  final Glyph? glyph;
+  final IconData? icon;
   final String label;
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
-    final glyph = this.glyph;
+    final icon = this.icon;
     final label = Text(this.label);
     return ElasticPress(
       enabled: onPressed != null,
@@ -129,11 +129,11 @@ class AppTonalButton extends StatelessWidget {
         child: TonalButtonTheme(
           grouped: true,
           size: size,
-          child: glyph == null
+          child: icon == null
               ? FilledButton(onPressed: onPressed, child: label)
               : FilledButton.icon(
                   onPressed: onPressed,
-                  icon: AppGlyphIcon(glyph, fill: 1),
+                  icon: AppIcon(icon),
                   label: label,
                 ),
         ),
@@ -402,8 +402,8 @@ class _AppInputListItemState extends State<AppInputListItem> {
       trailing: widget.obscureText
           ? IconButton(
               tooltip: _obscured ? '显示' : '隐藏',
-              icon: AppGlyphIcon(
-                _obscured ? Glyphs.eye : Glyphs.eyeOff,
+              icon: AppIcon(
+                _obscured ? AppIcons.eye : AppIcons.eyeOff,
                 size: 20,
                 color: cs.onSurfaceVariant,
               ),
@@ -524,12 +524,18 @@ class _AppPageScaffoldState extends State<AppPageScaffold> {
   List<Widget> _buildBarActions(BuildContext context) {
     final items = <Widget>[];
     final icons = widget.iconActions;
-    Widget buildIconBtn(IconButtonData data) => AppBarActionButton(
-      data: data,
-      icon: AppGlyphIcon(
-        data.isSelected == true ? (data.selectedGlyph ?? data.glyph) : data.glyph,
-      ),
-    );
+    Widget buildIconBtn(IconButtonData data) {
+      final glyph = data.isSelected == true
+          ? (data.selectedGlyph ?? data.glyph)
+          : data.glyph;
+      final iconData = AppGlyphs.iconDataFor(glyph);
+      return AppBarActionButton(
+        data: data,
+        icon: iconData != null
+            ? AppIcon(iconData)
+            : GlyphIcon(glyph, size: appIconSize),
+      );
+    }
     if (icons.length > 1) {
       items.add(
         TonalButtonGroup(
@@ -565,7 +571,7 @@ class _AppPageScaffoldState extends State<AppPageScaffold> {
             targetBuilder: (open) => IconButton(
               tooltip: UiLocalizations.of(context).more,
               onPressed: open,
-              icon: const BarItemGlyph(child: AppGlyphIcon(Glyphs.more)),
+              icon: const BarItemGlyph(child: AppIcon(AppIcons.more)),
             ),
             popupBuilder: (_) => PopupMenu(items: widget.menuItems),
           ),
@@ -740,7 +746,7 @@ Future<T?> showOptionPickerSheet<T>({
       actions: [
         IconButton(
           onPressed: () => Navigator.of(sheetCtx).pop(),
-          icon: const AppGlyphIcon(Glyphs.close),
+          icon: const AppIcon(AppIcons.close),
           tooltip: '关闭',
         ),
       ],
@@ -756,8 +762,8 @@ Future<T?> showOptionPickerSheet<T>({
                       : null,
                   isSelected: opt.value == selected,
                   trailing: opt.value == selected
-                      ? AppGlyphIcon(
-                          Glyphs.check,
+                      ? AppIcon(
+                          AppIcons.check,
                           color: sheetCtx.colorScheme.primary,
                           size: 20,
                         )
@@ -1151,12 +1157,12 @@ class _MissingFontsInstallSheetState extends State<_MissingFontsInstallSheet> {
         if (widget.canInstall)
           IconButton(
             tooltip: '上传字体',
-            icon: const AppGlyphIcon(AppGlyphs.add),
+            icon: const AppIcon(AppIcons.add),
             onPressed: _busy ? null : _uploadFont,
           ),
         IconButton(
           tooltip: '关闭',
-          icon: const AppGlyphIcon(Glyphs.close),
+          icon: const AppIcon(AppIcons.close),
           onPressed: () => Navigator.of(context).pop(),
         ),
       ],
@@ -1166,7 +1172,7 @@ class _MissingFontsInstallSheetState extends State<_MissingFontsInstallSheet> {
             title: '说明',
             items: const [
               DecorationListItem(
-                leading: AppGlyphIcon(AppGlyphs.info, size: 20),
+                leading: AppIcon(AppIcons.info, size: 20),
                 title: Text('已使用替代字体继续处理'),
                 subtitle: Text('安装推荐的开源替代字体或上传对应 TrueType 字体后，重新打印即可还原排版。'),
               ),
@@ -1178,8 +1184,8 @@ class _MissingFontsInstallSheetState extends State<_MissingFontsInstallSheet> {
             items: [
               for (final s in _suggestions)
                 DecorationListItem(
-                  leading: const AppGlyphBadge(
-                    glyph: AppGlyphs.font,
+                  leading: const AppIconBadge(
+                    icon: AppIcons.font,
                     tone: GlyphTone.system,
                   ),
                   title: Text(s.font),
@@ -1445,7 +1451,7 @@ class _FilePreviewSheetState extends State<_FilePreviewSheet> {
       actions: [
         IconButton(
           tooltip: '关闭',
-          icon: const AppGlyphIcon(Glyphs.close),
+          icon: const AppIcon(AppIcons.close),
           onPressed: () => Navigator.of(context).pop(),
         ),
       ],
@@ -1458,7 +1464,7 @@ class _FilePreviewSheetState extends State<_FilePreviewSheet> {
               runSpacing: 8,
               children: [
                 AppTonalButton(
-                  glyph: AppGlyphs.download,
+                  icon: AppIcons.download,
                   label: '保存',
                   onPressed: () async {
                     AppHaptics.medium();
@@ -1480,7 +1486,7 @@ class _FilePreviewSheetState extends State<_FilePreviewSheet> {
                   },
                 ),
                 AppTonalButton(
-                  glyph: AppGlyphs.share,
+                  icon: AppIcons.share,
                   label: '分享',
                   onPressed: () async {
                     AppHaptics.selection();
@@ -1493,7 +1499,7 @@ class _FilePreviewSheetState extends State<_FilePreviewSheet> {
                   },
                 ),
                 AppTonalButton(
-                  glyph: AppGlyphs.externalLink,
+                  icon: AppIcons.externalLink,
                   label: '打开',
                   onPressed: () async {
                     AppHaptics.selection();
@@ -1507,7 +1513,7 @@ class _FilePreviewSheetState extends State<_FilePreviewSheet> {
                 ),
                 if (_isImage) ...[
                   AppTonalButton(
-                    glyph: AppGlyphs.rotateLeft,
+                    icon: AppIcons.rotateLeft,
                     label: '向左旋转',
                     onPressed: () {
                       AppHaptics.selection();
@@ -1515,7 +1521,7 @@ class _FilePreviewSheetState extends State<_FilePreviewSheet> {
                     },
                   ),
                   AppTonalButton(
-                    glyph: AppGlyphs.rotateRight,
+                    icon: AppIcons.rotateRight,
                     label: '向右旋转',
                     onPressed: () {
                       AppHaptics.selection();
@@ -1526,7 +1532,7 @@ class _FilePreviewSheetState extends State<_FilePreviewSheet> {
                 if (widget.onAddToQueue != null ||
                     widget.onAddToQueueData != null)
                   FilledButton.icon(
-                    icon: const AppGlyphIcon(AppGlyphs.printer),
+                    icon: const AppIcon(AppIcons.printer),
                     label: const Text('加入队列'),
                     onPressed: () async {
                       if (widget.onAddToQueueData != null) {

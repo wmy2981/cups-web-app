@@ -41,7 +41,7 @@ class ThemePage extends StatelessWidget {
               ? [
                   IconButton(
                     tooltip: '关闭',
-                    icon: const AppGlyphIcon(Glyphs.close),
+                    icon: const AppIcon(AppIcons.close),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ]
@@ -418,10 +418,9 @@ class _ColorSwatch extends StatelessWidget {
                 scale: selected ? 1 : 0,
                 duration: _duration,
                 curve: Curves.easeOutBack,
-                child: AppGlyphIcon(
-                  Glyphs.check,
+                child: AppIcon(
+                  AppIcons.check,
                   size: 18,
-                  fill: 1,
                   color: check,
                 ),
               ),
@@ -456,8 +455,8 @@ class _DynamicBadge extends StatelessWidget {
           shape: AppShape.circle,
         ),
         child: Center(
-          child: AppGlyphIcon(
-            AppGlyphs.sparkles,
+          child: AppIcon(
+            AppIcons.sparkles,
             size: size - _gap * 2 - 4,
             color: colorScheme.onSurface,
           ),
@@ -871,7 +870,7 @@ class _ThemeSummary extends StatelessWidget {
                   ),
                   capsule(_bar(colors), floating ? '悬浮底栏' : '固定底栏'),
                   capsule(
-                    const AppGlyphIcon(AppGlyphs.sparkles, size: 16),
+                    const AppIcon(AppIcons.sparkles, size: 16),
                     switch (theme.liquidGlass) {
                       LiquidGlassOption.off => '无玻璃',
                       LiquidGlassOption.standard => '标准玻璃',

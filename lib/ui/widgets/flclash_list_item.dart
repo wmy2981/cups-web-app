@@ -1,6 +1,5 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:prism_ui/icons/icons.dart';
 import 'package:prism_ui/prism_ui.dart';
 
 import '../../services/haptics.dart';
@@ -247,7 +246,7 @@ class FlListItem<T> extends StatelessWidget {
   }
 
   Widget get _pageTrailing =>
-      trailing ?? const AppGlyphIcon(Glyphs.chevronForward);
+      trailing ?? const AppIcon(AppIcons.chevronForward);
 
   Widget _buildRow(
     BuildContext context, {
@@ -340,8 +339,8 @@ class FlListItem<T> extends StatelessWidget {
             trailingInset: chevronInset,
             trailing:
                 trailing ??
-                AppGlyphIcon(
-                  Glyphs.chevronForward,
+                AppIcon(
+                  AppIcons.chevronForward,
                   color: context.colorScheme.onSurface.withValues(alpha: 0.38),
                 ),
           );
@@ -505,7 +504,7 @@ class _OptionsValueButton extends StatelessWidget {
               ),
             ),
           ),
-          const AppGlyphIcon(Glyphs.picker),
+          const AppIcon(AppIcons.picker),
         ],
       ),
     );

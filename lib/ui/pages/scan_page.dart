@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:prism_ui/icons/icons.dart';
 import 'package:prism_ui/prism_ui.dart';
 
 import '../../models/cups_models.dart';
@@ -765,7 +764,7 @@ class _ScanPageState extends State<ScanPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 12,
           children: [
-            AppGlyphIcon(AppGlyphs.scan, color: cs.error),
+            AppIcon(AppIcons.scan, color: cs.error),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -823,8 +822,8 @@ class _ScanPageState extends State<ScanPage> {
                   title: '设备',
                   items: [
                     DecorationListItem(
-                      leading: const AppGlyphBadge(
-                        glyph: AppGlyphs.scan,
+                      leading: const AppIconBadge(
+                        icon: AppIcons.scan,
                         tone: GlyphTone.connection,
                       ),
                       title: Text(
@@ -841,7 +840,7 @@ class _ScanPageState extends State<ScanPage> {
                                   ? StatusTone.success
                                   : StatusTone.error,
                             )
-                          : const AppGlyphIcon(Glyphs.chevronForward),
+                          : const AppIcon(AppIcons.chevronForward),
                       onPressed: c.scanDevices.isEmpty
                           ? () => _loadAll(forceDevices: true)
                           : () async {
@@ -1026,7 +1025,7 @@ class _ScanPageState extends State<ScanPage> {
                                   !(_activeJob?.isActive ?? false)
                               ? _startScan
                               : null,
-                          icon: const AppGlyphIcon(AppGlyphs.scan),
+                          icon: const AppIcon(AppIcons.scan),
                           label: Text(
                             (_activeJob?.isAwaitingPage ?? false)
                                 ? '等待换纸确认…'
@@ -1051,8 +1050,8 @@ class _ScanPageState extends State<ScanPage> {
                     title: '当前任务',
                     items: [
                       DecorationListItem(
-                        leading: const AppGlyphBadge(
-                          glyph: AppGlyphs.scan,
+                        leading: const AppIconBadge(
+                          icon: AppIcons.scan,
                           tone: GlyphTone.connection,
                         ),
                         title: Row(
@@ -1199,7 +1198,7 @@ class _ScanPageState extends State<ScanPage> {
                           spacing: 6,
                           children: [
                             Text('$_limit 条', style: context.listValueStyle),
-                            const AppGlyphIcon(Glyphs.chevronForward),
+                            const AppIcon(AppIcons.chevronForward),
                           ],
                         ),
                         onPressed: () async {
@@ -1227,7 +1226,7 @@ class _ScanPageState extends State<ScanPage> {
                       Expanded(
                         child: FilledButton.icon(
                           onPressed: _applyFilters,
-                          icon: const AppGlyphIcon(AppGlyphs.sliders),
+                          icon: const AppIcon(AppIcons.sliders),
                           label: const Text('查询'),
                         ),
                       ),
@@ -1246,10 +1245,10 @@ class _ScanPageState extends State<ScanPage> {
                     else
                       for (final rec in c.scanRecords)
                         DecorationListItem(
-                          leading: AppGlyphBadge(
-                            glyph: rec.format == 'pdf'
-                                ? AppGlyphs.document
-                                : AppGlyphs.image,
+                          leading: AppIconBadge(
+                            icon: rec.format == 'pdf'
+                                ? AppIcons.document
+                                : AppIcons.image,
                             tone: GlyphTone.data,
                           ),
                           title: Row(
@@ -1302,7 +1301,7 @@ class _ScanPageState extends State<ScanPage> {
                           ),
                           trailing: IconButton(
                             tooltip: '删除',
-                            icon: const AppGlyphIcon(AppGlyphs.trash),
+                            icon: const AppIcon(AppIcons.trash),
                             onPressed: () => _deleteScanRecord(rec),
                           ),
                           onPressed: rec.status == 'succeeded'
