@@ -882,87 +882,120 @@ class AppBrandMark extends StatelessWidget {
 class _BrandMarkPainter extends CustomPainter {
   const _BrandMarkPainter();
 
-  static const _primary = Color(0xFF0A7AFF);
-  static const _sheet = Color(0xFFD6EAFF);
+  static const _gradient = LinearGradient(
+    begin: Alignment.bottomLeft,
+    end: Alignment.topRight,
+    colors: [Color(0xFF3E5BF8), Color(0xFF1F96FF), Color(0xFF5DE2FF)],
+    stops: [0.0, 0.52, 1.0],
+  );
 
   @override
   void paint(Canvas canvas, Size size) {
     final u = size.width / 108.0;
-    final bgRect = Offset.zero & size;
+    final paint = Paint()
+      ..shader = _gradient.createShader(
+        Rect.fromLTRB(10.0 * u, 8.0 * u, 98.0 * u, 100.0 * u),
+      );
 
-    // Minimalist flat background matching assets/icon.svg (viewBox 108x108, rx=24)
-    final rrect = RSuperellipse.fromRectAndRadius(
-      bgRect,
-      Radius.circular(24.0 * u),
-    );
-    canvas.drawRSuperellipse(rrect, Paint()..color = _primary);
-
-    // Top input paper tray (x=38..70, y=28..42, top corners r=4)
+    // Top input paper sheet (x=27.5..80.5, y=6..27)
     canvas.drawRRect(
       RRect.fromLTRBAndCorners(
-        38.0 * u,
-        28.0 * u,
-        70.0 * u,
-        42.0 * u,
-        topLeft: Radius.circular(4.0 * u),
-        topRight: Radius.circular(4.0 * u),
+        27.5 * u,
+        6.0 * u,
+        80.5 * u,
+        27.0 * u,
+        topLeft: Radius.circular(10.0 * u),
+        topRight: Radius.circular(10.0 * u),
+        bottomLeft: Radius.circular(3.5 * u),
+        bottomRight: Radius.circular(3.5 * u),
       ),
-      Paint()..color = _sheet,
+      paint,
     );
 
-    // Flat printer body (x=26..82, y=40..66, rx=8)
-    canvas.drawRRect(
-      RRect.fromLTRBR(
-        26.0 * u,
-        40.0 * u,
-        82.0 * u,
-        66.0 * u,
-        Radius.circular(8.0 * u),
-      ),
-      Paint()..color = const Color(0xFFFFFFFF),
-    );
+    // Printer body with arched output bay and circular status cutout
+    final bodyPath = Path()
+      ..fillType = PathFillType.evenOdd
+      ..moveTo(21.0 * u, 33.0 * u)
+      ..lineTo(87.0 * u, 33.0 * u)
+      ..arcToPoint(
+        Offset(103.0 * u, 49.0 * u),
+        radius: Radius.circular(16.0 * u),
+      )
+      ..lineTo(103.0 * u, 58.0 * u)
+      ..arcToPoint(
+        Offset(89.0 * u, 72.0 * u),
+        radius: Radius.circular(14.0 * u),
+      )
+      ..arcToPoint(
+        Offset(86.0 * u, 69.0 * u),
+        radius: Radius.circular(3.0 * u),
+      )
+      ..lineTo(86.0 * u, 60.0 * u)
+      ..arcToPoint(
+        Offset(80.0 * u, 54.0 * u),
+        radius: Radius.circular(6.0 * u),
+        clockwise: false,
+      )
+      ..lineTo(28.0 * u, 54.0 * u)
+      ..arcToPoint(
+        Offset(22.0 * u, 60.0 * u),
+        radius: Radius.circular(6.0 * u),
+        clockwise: false,
+      )
+      ..lineTo(22.0 * u, 69.0 * u)
+      ..arcToPoint(
+        Offset(19.0 * u, 72.0 * u),
+        radius: Radius.circular(3.0 * u),
+      )
+      ..arcToPoint(
+        Offset(5.0 * u, 58.0 * u),
+        radius: Radius.circular(14.0 * u),
+      )
+      ..lineTo(5.0 * u, 49.0 * u)
+      ..arcToPoint(
+        Offset(21.0 * u, 33.0 * u),
+        radius: Radius.circular(16.0 * u),
+      )
+      ..close()
+      ..addOval(
+        Rect.fromCircle(center: Offset(85.5 * u, 45.5 * u), radius: 4.3 * u),
+      );
+    canvas.drawPath(bodyPath, paint);
 
-    // Status dot (cx=71, cy=50, r=3)
-    canvas.drawCircle(
-      Offset(71.0 * u, 50.0 * u),
-      3.0 * u,
-      Paint()..color = _primary,
-    );
-
-    // Emerging output sheet (x=38..70, y=56..80, bottom corners r=4)
-    canvas.drawRRect(
-      RRect.fromLTRBAndCorners(
-        38.0 * u,
-        56.0 * u,
-        70.0 * u,
-        80.0 * u,
-        bottomLeft: Radius.circular(4.0 * u),
-        bottomRight: Radius.circular(4.0 * u),
-      ),
-      Paint()..color = _sheet,
-    );
-
-    // Minimalist document content bars
-    canvas.drawRRect(
-      RRect.fromLTRBR(
-        45.0 * u,
-        63.0 * u,
-        63.0 * u,
-        66.4 * u,
-        Radius.circular(1.7 * u),
-      ),
-      Paint()..color = _primary,
-    );
-    canvas.drawRRect(
-      RRect.fromLTRBR(
-        45.0 * u,
-        70.0 * u,
-        57.0 * u,
-        73.4 * u,
-        Radius.circular(1.7 * u),
-      ),
-      Paint()..color = _primary,
-    );
+    // Emerging output sheet with two pill text cutouts
+    final outputPath = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRRect(
+        RRect.fromLTRBAndCorners(
+          27.5 * u,
+          60.0 * u,
+          80.5 * u,
+          102.0 * u,
+          topLeft: Radius.circular(4.5 * u),
+          topRight: Radius.circular(4.5 * u),
+          bottomLeft: Radius.circular(11.0 * u),
+          bottomRight: Radius.circular(11.0 * u),
+        ),
+      )
+      ..addRRect(
+        RRect.fromLTRBR(
+          38.5 * u,
+          72.0 * u,
+          69.5 * u,
+          78.5 * u,
+          Radius.circular(3.25 * u),
+        ),
+      )
+      ..addRRect(
+        RRect.fromLTRBR(
+          38.5 * u,
+          84.5 * u,
+          60.5 * u,
+          91.0 * u,
+          Radius.circular(3.25 * u),
+        ),
+      );
+    canvas.drawPath(outputPath, paint);
   }
 
   @override

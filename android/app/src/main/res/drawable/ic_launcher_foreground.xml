@@ -1,30 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Top input sheet -->
-    <path
-        android:fillColor="#FFD6EAFF"
-        android:pathData="M42,28 L66,28 C68.2,28 70,29.8 70,32 L70,42 L38,42 L38,32 C38,29.8 39.8,28 42,28 Z" />
-    <!-- Flat printer body -->
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M34,40 L74,40 C78.4,40 82,43.6 82,48 L82,58 C82,62.4 78.4,66 74,66 L34,66 C29.6,66 26,62.4 26,58 L26,48 C26,43.6 29.6,40 34,40 Z" />
-    <!-- Status dot -->
-    <path
-        android:fillColor="#FF0A7AFF"
-        android:pathData="M71,47 A3,3 0 1,0 71,53 A3,3 0 1,0 71,47 Z" />
-    <!-- Emerging flat output sheet -->
-    <path
-        android:fillColor="#FFD6EAFF"
-        android:pathData="M38,56 L70,56 L70,76 C70,78.2 68.2,80 66,80 L42,80 C39.8,80 38,78.2 38,76 Z" />
-    <!-- Minimal document lines -->
-    <path
-        android:fillColor="#FF0A7AFF"
-        android:pathData="M46.7,63 L61.3,63 C62.24,63 63,63.76 63,64.7 C63,65.64 62.24,66.4 61.3,66.4 L46.7,66.4 C45.76,66.4 45,65.64 45,64.7 C45,63.76 45.76,63 46.7,63 Z" />
-    <path
-        android:fillColor="#FF0A7AFF"
-        android:pathData="M46.7,70 L55.3,70 C56.24,70 57,70.76 57,71.7 C57,72.64 56.24,73.4 55.3,73.4 L46.7,73.4 C45.76,73.4 45,72.64 45,71.7 C45,70.76 45.76,70 46.7,70 Z" />
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.66"
+        android:scaleY="0.66">
+        <path
+            android:fillType="evenOdd"
+            android:pathData="M37.5,6 H70.5 A10,10 0 0,1 80.5,16 V23.5 A3.5,3.5 0 0,1 77,27 H31 A3.5,3.5 0 0,1 27.5,23.5 V16 A10,10 0 0,1 37.5,6 Z M21,33 H87 A16,16 0 0,1 103,49 V58 A14,14 0 0,1 89,72 A3,3 0 0,1 86,69 V60 A6,6 0 0,0 80,54 H28 A6,6 0 0,0 22,60 V69 A3,3 0 0,1 19,72 A14,14 0 0,1 5,58 V49 A16,16 0 0,1 21,33 Z M85.5,41.2 A4.3,4.3 0 1,0 85.5,49.8 A4.3,4.3 0 1,0 85.5,41.2 Z M32,60 H76 A4.5,4.5 0 0,1 80.5,64.5 V91 A11,11 0 0,1 69.5,102 H38.5 A11,11 0 0,1 27.5,91 V64.5 A4.5,4.5 0 0,1 32,60 Z M41.75,72 H66.25 A3.25,3.25 0 0,1 66.25,78.5 H41.75 A3.25,3.25 0 0,1 41.75,72 Z M41.75,84.5 H57.25 A3.25,3.25 0 0,1 57.25,91 H41.75 A3.25,3.25 0 0,1 41.75,84.5 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="10"
+                    android:startY="100"
+                    android:endX="98"
+                    android:endY="8">
+                    <item
+                        android:offset="0.0"
+                        android:color="#FF3E5BF8" />
+                    <item
+                        android:offset="0.52"
+                        android:color="#FF1F96FF" />
+                    <item
+                        android:offset="1.0"
+                        android:color="#FF5DE2FF" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
 </vector>
