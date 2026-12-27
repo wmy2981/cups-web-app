@@ -489,7 +489,7 @@ class _AppPageScaffoldState extends State<AppPageScaffold> {
     super.dispose();
   }
 
-  Widget? _buildLeading(BuildContext context, bool isCompact) {
+  Widget? _buildLeading(BuildContext context, ScaffoldSurface surface) {
     final explicit = widget.leading;
     if (explicit != null) {
       return Center(
@@ -497,7 +497,9 @@ class _AppPageScaffoldState extends State<AppPageScaffold> {
       );
     }
     final route = ModalRoute.of(context);
-    if (!isCompact && route?.impliesAppBarDismissal == true) {
+    if (!surface.isModal &&
+        !surface.isCompact &&
+        route?.impliesAppBarDismissal == true) {
       final useClose = route is PageRoute && route.fullscreenDialog;
       final l10n = UiLocalizations.of(context);
       return Center(
@@ -609,7 +611,7 @@ class _AppPageScaffoldState extends State<AppPageScaffold> {
         listenable: _staticListenable,
         loading: _loadingNotifier,
         builder: (context) {
-          final leading = _buildLeading(context, isCompact);
+          final leading = _buildLeading(context, surface);
           final titleWidget = BarItemPresence.title(child: Text(widget.title));
           return TonalButtonTheme(
             glass: LiquidGlassScope.of(context),

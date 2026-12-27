@@ -32,10 +32,10 @@ class AboutPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = context.colorScheme;
-    final isCompact = context.isInCompactSheet;
+    final showClose = ScaffoldSurface.of(context).isModal;
     return AppPageScaffold(
       title: '关于',
-      actions: isCompact
+      actions: showClose
           ? [
               IconButton(
                 tooltip: '关闭',

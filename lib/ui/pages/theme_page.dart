@@ -34,10 +34,10 @@ class ThemePage extends StatelessWidget {
       listenable: controller,
       builder: (context, _) {
         final theme = controller.themeSettings;
-        final isCompact = context.isInCompactSheet;
+        final showClose = ScaffoldSurface.of(context).isModal;
         return AppPageScaffold(
           title: '外观与主题',
-          actions: isCompact
+          actions: showClose
               ? [
                   IconButton(
                     tooltip: '关闭',

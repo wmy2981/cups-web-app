@@ -1338,5 +1338,79 @@ void main() {
         expect(find.byType(PopupMenu), findsNothing);
       },
     );
+
+    testWidgets(
+      'desktop side sheet shows only close action without redundant back button',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final tmpDir = Directory.systemTemp.createTempSync('cups_web_side_');
+        addTearDown(() => tmpDir.deleteSync(recursive: true));
+
+        final ctrl = AppController(
+          storage: LocalStorageService(overrideDirectory: tmpDir.path),
+        );
+        await tester.pumpWidget(CupsWebApp(controller: ctrl));
+        await tester.pump();
+
+        // Open About side sheet from Settings on desktop layout.
+        await tester.tap(find.text('设置').first);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        await tester.drag(find.byType(ListView).first, const Offset(0, -1400));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        await tester.tap(find.text('CUPS Web'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+
+        expect(find.text('App 仓库'), findsOneWidget);
+        expect(find.byTooltip('关闭'), findsOneWidget);
+        expect(find.byTooltip('返回'), findsNothing);
+        expect(find.byTooltip('Back'), findsNothing);
+
+        await tester.tap(find.byTooltip('关闭'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(find.text('App 仓库'), findsNothing);
+      },
+    );
+
+    testWidgets('scan device selection opens option picker sheet drawer', (
+      tester,
+    ) async {
+      final tmpDir = Directory.systemTemp.createTempSync('cups_web_scan_');
+      addTearDown(() => tmpDir.deleteSync(recursive: true));
+
+      final ctrl = AppController(
+        storage: LocalStorageService(overrideDirectory: tmpDir.path),
+      );
+      ctrl.scanDevices = const [
+        ScanDevice(name: 'airscan:e0:HP', vendor: 'HP', model: 'LaserJet M1136'),
+        ScanDevice(name: 'escl:http://192.168.1.9', vendor: 'Canon', model: 'MF232'),
+      ];
+      await tester.pumpWidget(CupsWebApp(controller: ctrl));
+      await tester.pump();
+
+      await tester.tap(find.text('扫描').first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+
+      await tester.tap(find.text('选择扫描仪'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.byType(PopupMenu), findsNothing);
+      expect(find.text('HP LaserJet M1136'), findsOneWidget);
+      expect(find.text('Canon MF232'), findsOneWidget);
+      expect(find.byTooltip('关闭'), findsOneWidget);
+    });
   });
 }
