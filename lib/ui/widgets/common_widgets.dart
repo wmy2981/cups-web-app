@@ -788,6 +788,60 @@ Future<bool> showMissingFontsDialog({
   return result == true;
 }
 
+/// Option list in a sheet: a bottom sheet on phones and a side panel (drawer)
+/// on desktop. Device selection (printer / scanner) always goes through this
+/// instead of an inline dropdown, as FlClash does for sheet pickers.
+Future<T?> showOptionPickerSheet<T>({
+  required BuildContext context,
+  required String title,
+  required List<({T value, String label, String? subtitle})> options,
+  required T? selected,
+}) {
+  AppHaptics.light();
+  return showSheet<T>(
+    context: context,
+    props: const SheetProps(detents: [0.5, 0.85]),
+    builder: (sheetCtx) => AppPageScaffold(
+      title: title,
+      actions: [
+        if (shouldShowSheetCloseButton(sheetCtx))
+          IconButton(
+            tooltip: '关闭',
+            icon: const AppIcon(AppIcons.close),
+            onPressed: () => Navigator.of(sheetCtx).pop(),
+          ),
+      ],
+      body: AppContentView(
+        children: [
+          generateSection(
+            items: [
+              for (final opt in options)
+                DecorationListItem(
+                  title: Text(opt.label),
+                  subtitle: opt.subtitle != null && opt.subtitle!.isNotEmpty
+                      ? Text(opt.subtitle!)
+                      : null,
+                  isSelected: opt.value == selected,
+                  trailing: opt.value == selected
+                      ? AppIcon(
+                          AppIcons.check,
+                          color: sheetCtx.colorScheme.primary,
+                          size: 20,
+                        )
+                      : null,
+                  onPressed: () {
+                    AppHaptics.selection();
+                    Navigator.of(sheetCtx).pop(opt.value);
+                  },
+                ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 /// Interactive missing-fonts suggestion & one-click open-source font installer
 /// sheet aligned with `hanxi/cups-web` v0.3.x (`/api/fonts/suggest`, `/api/fonts/install`, `/api/fonts/upload`).
 Future<void> showReportedMissingFontsSheet({
@@ -1290,7 +1344,7 @@ class _FilePreviewSheetState extends State<_FilePreviewSheet> {
                     if (!context.mounted) return;
                     showAppToast(
                       context,
-                      saved != null ? '已保存' : '保存失败',
+                      saved != null ? '已保存：$saved' : '保存失败',
                       level: saved != null
                           ? BannerLevel.success
                           : BannerLevel.error,

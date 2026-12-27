@@ -1386,7 +1386,7 @@ void main() {
       },
     );
 
-    testWidgets('scan device selection opens native prism_ui PopupMenu', (
+    testWidgets('scan device selection opens a sheet, never a dropdown', (
       tester,
     ) async {
       final tmpDir = Directory.systemTemp.createTempSync('cups_web_scan_');
@@ -1410,9 +1410,15 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
-      expect(find.byType(PopupMenu), findsOneWidget);
+      expect(find.byType(PopupMenu), findsNothing);
+      expect(find.text('选择扫描仪'), findsWidgets);
       expect(find.text('HP LaserJet M1136'), findsOneWidget);
       expect(find.text('Canon MF232'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('关闭'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.text('Canon MF232'), findsNothing);
     });
 
     testWidgets(

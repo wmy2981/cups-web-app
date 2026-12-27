@@ -159,6 +159,26 @@ class _ScanPageState extends State<ScanPage> {
     }
   }
 
+  /// Opens the scanner list in a sheet (drawer on desktop) and switches to the
+  /// picked device.
+  Future<void> _showScannerPicker() async {
+    final picked = await showOptionPickerSheet<String>(
+      context: context,
+      title: '选择扫描仪',
+      selected: _selectedDevice,
+      options: [
+        for (final d in c.scanDevices)
+          (
+            value: d.name,
+            label: d.displayName,
+            subtitle: d.displayName == d.name ? null : d.name,
+          ),
+      ],
+    );
+    if (picked == null || !mounted || picked == _selectedDevice) return;
+    await _selectDevice(picked);
+  }
+
   Future<void> _selectDevice(String device) async {
     if (!mounted) return;
     setState(() {
@@ -836,69 +856,28 @@ class _ScanPageState extends State<ScanPage> {
                         onPressed: () => _loadAll(forceDevices: true),
                       )
                     else
-                      Builder(
-                        builder: (context) {
-                          PopupOpen? openMenu;
-                          return DecorationListItem(
-                            leading: const AppIconBadge(
-                              icon: AppIcons.scan,
-                              tone: GlyphTone.connection,
-                            ),
-                            title: Text(
-                              selectedDev?.displayName ?? '选择扫描仪',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            subtitle: _probe != null && !_probe!.healthy
-                                ? Text(_probe!.detail)
-                                : null,
-                            trailing: PopupAnchor(
-                              bare: _probe == null,
-                              targetBuilder: (open) {
-                                openMenu = open;
-                                if (_probe != null) {
-                                  return StatusPill(
-                                    label: _probe!.healthy ? '就绪' : '异常',
-                                    tone: _probe!.healthy
-                                        ? StatusTone.success
-                                        : StatusTone.error,
-                                    onPressed: () {
-                                      AppHaptics.selection();
-                                      open();
-                                    },
-                                  );
-                                }
-                                return OptionsValueButton(
-                                  label: selectedDev?.displayName ?? '选择',
-                                  onPressed: () {
-                                    AppHaptics.selection();
-                                    open();
-                                  },
-                                );
-                              },
-                              popupBuilder: (_) => PopupMenu(
-                                items: [
-                                  for (final d in c.scanDevices)
-                                    PopupMenuItem(
-                                      label: d.displayName,
-                                      subtitle: d.displayName == d.name
-                                          ? null
-                                          : d.name,
-                                      checked: d.name == _selectedDevice,
-                                      onPressed: () {
-                                        AppHaptics.selection();
-                                        _selectDevice(d.name);
-                                      },
-                                    ),
-                                ],
-                              ),
-                            ),
-                            onPressed: () {
-                              AppHaptics.selection();
-                              openMenu?.call();
-                            },
-                          );
-                        },
+                      DecorationListItem(
+                        leading: const AppIconBadge(
+                          icon: AppIcons.scan,
+                          tone: GlyphTone.connection,
+                        ),
+                        title: Text(
+                          selectedDev?.displayName ?? '选择扫描仪',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: _probe != null && !_probe!.healthy
+                            ? Text(_probe!.detail)
+                            : null,
+                        trailing: _probe != null
+                            ? StatusPill(
+                                label: _probe!.healthy ? '就绪' : '异常',
+                                tone: _probe!.healthy
+                                    ? StatusTone.success
+                                    : StatusTone.error,
+                              )
+                            : const AppIcon(AppIcons.chevronForward),
+                        onPressed: _showScannerPicker,
                       ),
                   ],
                 ),

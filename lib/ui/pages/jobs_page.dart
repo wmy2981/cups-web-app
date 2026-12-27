@@ -566,7 +566,7 @@ class _JobsPageState extends State<JobsPage> {
       if (!mounted) return;
       if (saved != null) {
         AppHaptics.success();
-        showAppToast(context, '已保存：${dl.filename}', level: BannerLevel.success);
+        showAppToast(context, '已保存：$saved', level: BannerLevel.success);
       } else {
         AppHaptics.error();
         showAppToast(context, '保存失败', level: BannerLevel.error);
@@ -2031,17 +2031,42 @@ class _PrintSettingsEditorState extends State<_PrintSettingsEditor> {
         ),
       );
     }
-    final byVal = {for (final o in options) o.value: o};
-    final selected = s.printerUri.isEmpty ? options.first.value : s.printerUri;
-    return FlListItem<String>.options(
+    final current = s.printerUri.isEmpty ? options.first.value : s.printerUri;
+    return DecorationListItem(
       title: const Text('打印机'),
-      options: [for (final o in options) o.value],
-      value: selected,
-      textBuilder: (v) => byVal[v]?.label ?? _printerLabel(widget.printers, v),
-      valueTextBuilder: (_) => _printerLabel(widget.printers, s.printerUri),
-      subtitleBuilder: (v) => byVal[v]?.subtitle,
-      onChanged: (picked) {
-        if (!mounted || picked == s.printerUri) return;
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 4,
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 180),
+            child: Text(
+              _printerLabel(widget.printers, s.printerUri),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.listValueStyle,
+            ),
+          ),
+          const AppIcon(AppIcons.chevronForward),
+        ],
+      ),
+      onPressed: () async {
+        final opts = _printerOptions();
+        if (opts.isEmpty) {
+          showAppToast(
+            context,
+            '暂无可用打印机，请先在服务器添加打印机',
+            level: BannerLevel.warning,
+          );
+          return;
+        }
+        final picked = await showOptionPickerSheet<String>(
+          context: context,
+          title: '选择打印机',
+          selected: current,
+          options: opts,
+        );
+        if (picked == null || !mounted || picked == s.printerUri) return;
         final resetPaper = s.paperSize.startsWith('custom:');
         _update(
           s.copyWith(

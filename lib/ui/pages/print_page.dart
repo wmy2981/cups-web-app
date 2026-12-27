@@ -835,6 +835,33 @@ class _PrintPageState extends State<PrintPage> {
     }
   }
 
+  /// Opens the printer list in a sheet (drawer on desktop) and applies the
+  /// picked device.
+  Future<void> _showPrinterPicker() async {
+    if (c.printers.isEmpty) {
+      await _refreshPrintersOrToast();
+      return;
+    }
+    final picked = await showOptionPickerSheet<String>(
+      context: context,
+      title: '选择打印机',
+      selected: c.printSettings.printerUri,
+      options: [
+        for (final p in c.printers)
+          (
+            value: p.uri,
+            label: p.displayName,
+            subtitle: [
+              if (p.makeAndModel.isNotEmpty) p.makeAndModel,
+              if (p.location.isNotEmpty) p.location,
+            ].join(' · '),
+          ),
+      ],
+    );
+    if (picked == null || !mounted) return;
+    _selectPrinter(picked);
+  }
+
   Future<void> _showPrinterInfoSheet() async {
     final info = c.selectedPrinterInfo;
     if (info == null) return;
@@ -1097,37 +1124,23 @@ class _PrintPageState extends State<PrintPage> {
                         onPressed: _refreshPrintersOrToast,
                       )
                     else
-                      FlListItem<String>.options(
+                      DecorationListItem(
                         leading: const AppIconBadge(
                           icon: AppIcons.printer,
                           tone: GlyphTone.connection,
                         ),
-                        title: const Text('设备'),
+                        title: Text(
+                          activePrinter?.displayName ?? '选择打印机',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                         subtitle: Text(
                           c.selectedPrinterInfo != null
                               ? '${_printerStateLabel(c.selectedPrinterInfo!.state)} · 排队 ${c.selectedPrinterInfo!.queuedJobs}'
                               : (c.connectionError ?? c.activeServer!.name),
                         ),
-                        options: [for (final p in c.printers) p.uri],
-                        value: activePrinter?.uri ?? c.printers.first.uri,
-                        textBuilder: (uri) =>
-                            c.printers
-                                .where((p) => p.uri == uri)
-                                .firstOrNull
-                                ?.displayName ??
-                            uri,
-                        subtitleBuilder: (uri) {
-                          final p = c.printers
-                              .where((e) => e.uri == uri)
-                              .firstOrNull;
-                          if (p == null) return null;
-                          final detail = [
-                            if (p.makeAndModel.isNotEmpty) p.makeAndModel,
-                            if (p.location.isNotEmpty) p.location,
-                          ].join(' · ');
-                          return detail.isEmpty ? null : detail;
-                        },
-                        onChanged: _selectPrinter,
+                        trailing: const AppIcon(AppIcons.chevronForward),
+                        onPressed: _showPrinterPicker,
                       ),
                     DecorationListItem(
                       leading: const AppIconBadge(
