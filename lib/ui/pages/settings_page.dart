@@ -16,7 +16,7 @@ import 'about_page.dart';
 import 'log_viewer_page.dart';
 import 'theme_page.dart';
 
-const String _appVersion = 'v0.6.1';
+const String _appVersion = 'v0.6.2';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key, required this.controller});
