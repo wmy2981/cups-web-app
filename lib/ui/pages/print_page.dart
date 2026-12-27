@@ -817,7 +817,6 @@ class _PrintPageState extends State<PrintPage> {
         body: AppContentView(
           children: [
             generateSection(
-              atTop: true,
               title: '状态',
               items: [
                 DecorationListItem(
@@ -998,15 +997,15 @@ class _PrintPageState extends State<PrintPage> {
         return AppPageScaffold(
           title: '打印',
           loading: c.loading || _busyAction || c.isPrintingQueue,
-          actions: [
-            IconButton(
+          iconActions: [
+            IconButtonData(
+              glyph: AppGlyphs.add,
               tooltip: '添加文件',
-              icon: const AppGlyphIcon(AppGlyphs.add),
               onPressed: c.pickFilesToQueue,
             ),
-            IconButton(
+            IconButtonData(
+              glyph: AppGlyphs.refresh,
               tooltip: '刷新',
-              icon: const AppGlyphIcon(AppGlyphs.refresh),
               onPressed: () {
                 AppHaptics.light();
                 c.refreshServerOverview();
@@ -1021,7 +1020,6 @@ class _PrintPageState extends State<PrintPage> {
             children: [
               if (c.activeServer == null)
                 generateSection(
-                  atTop: true,
                   title: '服务器',
                   items: [
                     DecorationListItem(
@@ -1037,7 +1035,6 @@ class _PrintPageState extends State<PrintPage> {
                 )
               else
                 generateSection(
-                  atTop: true,
                   title: '打印机',
                   actions: [
                     if (c.selectedPrinterInfo != null)
@@ -1565,7 +1562,6 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
             body: AppContentView(
               children: [
                 generateSection(
-                  atTop: true,
                   title: '基础',
                   items: [
                     DecorationListItem(
@@ -2544,7 +2540,6 @@ class _PrintPresetsSheetState extends State<_PrintPresetsSheet> {
         body: AppContentView(
           children: [
             generateSection(
-              atTop: true,
               items: [
                 if (c.isGuest) ...[
                   const DecorationListItem(
@@ -2765,7 +2760,6 @@ class _TextPrintSheetState extends State<_TextPrintSheet> {
       body: AppContentView(
         children: [
           generateSection(
-            atTop: true,
             items: [
               AppInputListItem(
                 label: '标题',
@@ -2977,7 +2971,6 @@ class _IdCardComposeSheetState extends State<_IdCardComposeSheet> {
             ),
           ),
           generateSection(
-            atTop: true,
             title: '证件图片',
             items: [
               Builder(
@@ -3120,7 +3113,6 @@ class _InvoiceComposeSheetState extends State<_InvoiceComposeSheet> {
       body: AppContentView(
         children: [
           generateSection(
-            atTop: true,
             title: '已选发票 (${_files.length})',
             items: [
               if (_files.isEmpty)

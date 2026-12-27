@@ -1,11 +1,14 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/prism_ui.dart';
 
+import '../../models/server_profile.dart';
 import '../../services/haptics.dart';
 import '../../services/native_bridge.dart';
 import '../../state/app_controller.dart';
@@ -16,6 +19,10 @@ import 'print_page.dart';
 import 'scan_page.dart';
 import 'settings_page.dart';
 
+const _maxMobileWidth = 600.0;
+const _maxLaptopWidth = 840.0;
+const _restingDelta = 0.001;
+
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key, required this.controller});
 
@@ -25,52 +32,15 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell>
-    with SingleTickerProviderStateMixin {
+class _HomeShellState extends State<HomeShell> {
   int _selectedIndex = 0;
-  int? _previousIndex;
-  final Set<int> _mountedTabs = {0};
   final Map<int, Widget> _tabCache = {};
+  late PageController _pageController;
+  final _switching = ValueNotifier<bool>(false);
+  List<int>? _order;
+  int _slide = 0;
+  List<int> _lastVisibleTabs = const [0, 1, 2, 4];
   StreamSubscription<List<NativeFileInfo>>? _dropSubscription;
-
-  late final AnimationController _tabAnim = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 210),
-    value: 1.0,
-  );
-
-  // Sequential fade-through curves: outgoing fades out completely before
-  // incoming fades in with a crisp subtle scale, preventing double-AppBar
-  // ghosting while keeping every tab's State and scroll position intact.
-  late final Animation<double> _outgoingOpacity = Tween<double>(
-    begin: 1.0,
-    end: 0.0,
-  ).animate(
-    CurvedAnimation(
-      parent: _tabAnim,
-      curve: const Interval(0.0, 0.34, curve: Curves.easeOut),
-    ),
-  );
-
-  late final Animation<double> _incomingOpacity = Tween<double>(
-    begin: 0.0,
-    end: 1.0,
-  ).animate(
-    CurvedAnimation(
-      parent: _tabAnim,
-      curve: const Interval(0.30, 1.0, curve: Curves.easeOutCubic),
-    ),
-  );
-
-  late final Animation<double> _incomingScale = Tween<double>(
-    begin: 0.985,
-    end: 1.0,
-  ).animate(
-    CurvedAnimation(
-      parent: _tabAnim,
-      curve: const Interval(0.30, 1.0, curve: Curves.easeOutCubic),
-    ),
-  );
 
   static const _destinations = [
     NavigationDockDestination(glyph: AppGlyphs.printer, label: '打印'),
@@ -91,7 +61,10 @@ class _HomeShellState extends State<HomeShell>
   @override
   void initState() {
     super.initState();
-    _tabAnim.addStatusListener(_handleAnimStatus);
+    _lastVisibleTabs = _visibleTabIndices();
+    _pageController = PageController(
+      initialPage: math.max(0, _lastVisibleTabs.indexOf(_selectedIndex)),
+    );
     widget.controller.addListener(_handleControllerChange);
     widget.controller.onBanner = (message, level) {
       if (!mounted) return;
@@ -108,18 +81,12 @@ class _HomeShellState extends State<HomeShell>
   @override
   void dispose() {
     _dropSubscription?.cancel();
-    _tabAnim.removeStatusListener(_handleAnimStatus);
-    _tabAnim.dispose();
+    _pageController.dispose();
+    _switching.dispose();
     widget.controller.removeListener(_handleControllerChange);
     widget.controller.onBanner = null;
     widget.controller.onShortcutAction = null;
     super.dispose();
-  }
-
-  void _handleAnimStatus(AnimationStatus status) {
-    if (status == AnimationStatus.completed && _previousIndex != null) {
-      setState(() => _previousIndex = null);
-    }
   }
 
   void _handleShortcut(String action) {
@@ -154,28 +121,85 @@ class _HomeShellState extends State<HomeShell>
   void _handleControllerChange() {
     if (!mounted) return;
     final visible = _visibleTabIndices();
+    final tabsChanged = !listEquals(visible, _lastVisibleTabs);
+    _lastVisibleTabs = visible;
     if (!visible.contains(_selectedIndex)) {
-      setState(() {
-        _selectedIndex = visible.first;
-        _previousIndex = null;
-        _tabAnim.value = 1.0;
-      });
+      _selectedIndex = visible.first;
+      _order = null;
+      _switching.value = false;
+      if (_pageController.hasClients) {
+        _pageController.jumpToPage(0);
+      }
+      setState(() {});
+    } else if (tabsChanged) {
+      _order = null;
+      _switching.value = false;
+      final pageIndex = visible.indexOf(_selectedIndex);
+      if (_pageController.hasClients && pageIndex >= 0) {
+        _pageController.jumpToPage(pageIndex);
+      }
+      setState(() {});
     }
   }
 
-  void _selectTab(int index, {bool haptic = true}) {
-    if (_selectedIndex == index) return;
+  Future<void> _selectTab(int targetTabId, {bool haptic = true}) async {
+    if (!mounted || _selectedIndex == targetTabId) return;
+    final visible = _visibleTabIndices();
+    final targetPage = visible.indexOf(targetTabId);
+    if (targetPage == -1) return;
     if (haptic) AppHaptics.selection();
+
+    final isDesktop =
+        !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
+    final isMobile = !isDesktop && ViewScope.isMobileOf(context);
+    final fade =
+        widget.controller.themeSettings.tabAnimation == TabAnimationOption.fade;
     final disableAnim = context.disableAnimations;
-    setState(() {
-      _previousIndex = disableAnim ? null : _selectedIndex;
-      _selectedIndex = index;
-      _mountedTabs.add(index);
-    });
-    if (disableAnim) {
-      _tabAnim.value = 1.0;
-    } else {
-      _tabAnim.forward(from: 0.0);
+
+    final slide = ++_slide;
+    final page = _pageController.hasClients
+        ? _pageController.page?.round() ?? targetPage
+        : targetPage;
+    final current = _order?[page] ?? page;
+    if (_order != null) {
+      setState(() => _order = null);
+      if (_pageController.hasClients) {
+        _pageController.jumpToPage(current);
+      }
+    }
+
+    setState(() => _selectedIndex = targetTabId);
+
+    if (!isMobile || disableAnim || !_pageController.hasClients) {
+      _switching.value = false;
+      if (_pageController.hasClients) {
+        _pageController.jumpToPage(targetPage);
+      }
+      return;
+    }
+
+    // FlClash's adjacent-swap trick so distant tabs cross-fade / slide directly
+    // without building or painting intermediate pages along the way.
+    if ((targetPage - current).abs() > 1) {
+      final adjacent = targetPage > current ? targetPage - 1 : targetPage + 1;
+      setState(() {
+        _order = List.generate(visible.length, (i) => i)
+          ..[adjacent] = current
+          ..[current] = adjacent;
+      });
+      _pageController.jumpToPage(adjacent);
+    }
+
+    _switching.value = true;
+    await _pageController.animateToPage(
+      targetPage,
+      duration: fade ? fadeTabDuration : kTabScrollDuration,
+      curve: fade ? fadeTabCurve : Curves.easeOut,
+    );
+    if (!mounted || slide != _slide) return;
+    _switching.value = false;
+    if (_order != null) {
+      setState(() => _order = null);
     }
   }
 
@@ -213,95 +237,194 @@ class _HomeShellState extends State<HomeShell>
     return ListenableBuilder(
       listenable: widget.controller,
       builder: (context, _) {
+        final theme = widget.controller.themeSettings;
+        final width = MediaQuery.sizeOf(context).width;
         final isDesktop =
             !kIsWeb &&
             (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
-        final useSidebar = isDesktop || !ViewScope.isMobileOf(context);
-        final canExpand = MediaQuery.sizeOf(context).width >= 760;
-        final dockInset = useSidebar ? 0.0 : NavigationDock.insetOf(context);
+        final hasSidebar = isDesktop || width > _maxMobileWidth;
+        final canExpand = width > _maxLaptopWidth || (isDesktop && width >= 760);
+        final floatingBar = theme.floatingNavigationBar;
+        final fade = theme.tabAnimation == TabAnimationOption.fade;
         final isLtr = Directionality.of(context) == TextDirection.ltr;
+
         final visibleTabs = _visibleTabIndices();
-        final dockIndex = math.max(0, visibleTabs.indexOf(_selectedIndex));
+        final currentIndex = math.max(0, visibleTabs.indexOf(_selectedIndex));
         final dockDestinations = [
           for (final index in visibleTabs) _destinations[index],
         ];
         final sidebarDestinations = [
           for (final index in visibleTabs) _sidebarDestinations[index],
         ];
-        void selectDockTab(int index) {
-          if (index < 0 || index >= visibleTabs.length) return;
-          _selectTab(visibleTabs[index]);
+        void selectByPosition(int pos) {
+          if (pos < 0 || pos >= visibleTabs.length) return;
+          _selectTab(visibleTabs[pos]);
         }
 
-        final pageStack = BottomInsetScope(
-          inset: dockInset,
-          child: Stack(
-            fit: StackFit.expand,
+        final pageView = PageView.builder(
+          controller: _pageController,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: visibleTabs.length,
+          findChildIndexCallback: (key) {
+            if (key is! ValueKey<int>) return null;
+            final index = visibleTabs.indexOf(key.value);
+            if (index == -1) return null;
+            return _order?.indexOf(index) ?? index;
+          },
+          itemBuilder: (context, position) {
+            final logicalPos = _order?[position] ?? position;
+            final tabId = visibleTabs[logicalPos];
+            final isActive = tabId == _selectedIndex;
+            final view = KeepScope(
+              key: ValueKey('keep_$tabId'),
+              child: PageFocusScope(
+                child: PageActivityScope(
+                  isActive: isActive,
+                  child: TickerMode(
+                    enabled: isActive,
+                    child: ExcludeFocus(
+                      excluding: !isActive,
+                      child: KeyboardInsetHold(child: _tabWidget(tabId)),
+                    ),
+                  ),
+                ),
+              ),
+            );
+            return _FadeTabPage(
+              key: ValueKey<int>(tabId),
+              controller: _pageController,
+              switching: _switching,
+              position: position,
+              enabled: fade,
+              child: view,
+            );
+          },
+        );
+
+        final showBottomBar = !hasSidebar;
+        final bodyShell = Surface(
+          color: SurfaceLevel.page.colorOf(context.colorScheme),
+          child: Column(
             children: [
-              for (var i = 0; i < _destinations.length; i++)
-                if (_mountedTabs.contains(i)) _buildTabLayer(i),
+              Expanded(
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: FocusTraversalGroup(
+                        policy: PageTraversalPolicy(),
+                        child: BottomInsetScope(
+                          inset: showBottomBar && floatingBar
+                              ? NavigationDock.insetOf(context)
+                              : 0,
+                          child: MediaQuery.removePadding(
+                            removeTop: false,
+                            removeBottom: showBottomBar,
+                            removeLeft: showBottomBar,
+                            removeRight: showBottomBar,
+                            context: context,
+                            child: pageView,
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (showBottomBar && floatingBar)
+                      PositionedDirectional(
+                        start: 0,
+                        end: 0,
+                        bottom: 0,
+                        child: AnimatedVisibility.bottomNavigation(
+                          visible: true,
+                          child: BarItemPresence.held(
+                            child: MediaQuery.removePadding(
+                              removeTop: true,
+                              removeBottom: false,
+                              removeLeft: true,
+                              removeRight: true,
+                              context: context,
+                              child: NavigationDock(
+                                destinations: dockDestinations,
+                                selectedIndex: currentIndex,
+                                onSelected: selectByPosition,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (showBottomBar && !floatingBar)
+                AnimatedVisibility.bottomNavigation(
+                  visible: true,
+                  child: MediaQuery.removePadding(
+                    removeTop: true,
+                    removeBottom: false,
+                    removeLeft: true,
+                    removeRight: true,
+                    context: context,
+                    child: NavigationBar(
+                      destinations: [
+                        for (final (i, dest) in dockDestinations.indexed)
+                          NavigationDestination(
+                            icon: AppGlyphIcon(
+                              dest.glyph,
+                              fill: i == currentIndex ? 1 : 0,
+                            ),
+                            label: dest.label,
+                          ),
+                      ],
+                      selectedIndex: currentIndex,
+                      onDestinationSelected: selectByPosition,
+                    ),
+                  ),
+                ),
             ],
           ),
         );
 
-        if (useSidebar) {
-          return Surface(
-            color: SurfaceLevel.page.colorOf(context.colorScheme),
-            child: Row(
-              children: [
-                Surface(
-                  color: context.colorScheme.chromeSurface,
-                  shape: BorderDirectional(
-                    end: Divider.createBorderSide(context),
-                  ),
-                  child: MediaQuery.removePadding(
-                    context: context,
-                    removeLeft: !isLtr,
-                    removeRight: isLtr,
-                    child: Builder(
-                      builder: (context) {
-                        final expanded =
-                            canExpand &&
-                            widget.controller.themeSettings.sidebarExpanded;
-                        return NavigationSidebar(
-                          destinations: sidebarDestinations,
-                          selectedIndex: dockIndex,
-                          expanded: expanded,
-                          onSelected: selectDockTab,
-                          onToggle: canExpand
-                              ? () {
-                                  AppHaptics.selection();
-                                  final theme = widget.controller.themeSettings;
-                                  widget.controller.updateTheme(
-                                    theme.copyWith(
-                                      sidebarExpanded: !theme.sidebarExpanded,
-                                    ),
-                                  );
-                                }
-                              : null,
-                        );
-                      },
+        return Container(
+          color: SurfaceLevel.page.colorOf(context.colorScheme),
+          child: Row(
+            children: [
+              if (hasSidebar)
+                AnimatedVisibility.sidebar(
+                  visible: true,
+                  child: Surface(
+                    color: context.colorScheme.chromeSurface,
+                    shape: BorderDirectional(
+                      end: Divider.createBorderSide(context),
+                    ),
+                    child: MediaQuery.removePadding(
+                      context: context,
+                      removeLeft: !isLtr,
+                      removeRight: isLtr,
+                      child: NavigationSidebar(
+                        destinations: sidebarDestinations,
+                        selectedIndex: currentIndex,
+                        expanded: canExpand && theme.sidebarExpanded,
+                        onSelected: selectByPosition,
+                        onToggle: canExpand
+                            ? () {
+                                AppHaptics.selection();
+                                widget.controller.updateTheme(
+                                  theme.copyWith(
+                                    sidebarExpanded: !theme.sidebarExpanded,
+                                  ),
+                                );
+                              }
+                            : null,
+                      ),
                     ),
                   ),
                 ),
-                Expanded(child: pageStack),
-              ],
-            ),
-          );
-        }
-
-        return Surface(
-          color: SurfaceLevel.page.colorOf(context.colorScheme),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              pageStack,
-              Align(
-                alignment: Alignment.bottomCenter,
-                child: NavigationDock(
-                  destinations: dockDestinations,
-                  selectedIndex: dockIndex,
-                  onSelected: selectDockTab,
+              Expanded(
+                child: ClipRect(
+                  child: MediaQuery.removePadding(
+                    context: context,
+                    removeLeft: hasSidebar && isLtr,
+                    removeRight: hasSidebar && !isLtr,
+                    child: bodyShell,
+                  ),
                 ),
               ),
             ],
@@ -310,50 +433,143 @@ class _HomeShellState extends State<HomeShell>
       },
     );
   }
+}
 
-  Widget _buildTabLayer(int index) {
-    final isCurrent = index == _selectedIndex;
-    final isOutgoing = index == _previousIndex;
-    final visible = isCurrent || isOutgoing;
+/// Direct port of FlClash's `_FadeTabPage` + `FadeSnapshotPainter`
+/// (`lib/pages/home.dart`): supports both slide and in-place snapshot fade
+/// transitions and hosts [LiquidGlassHost] per tab.
+class _FadeTabPage extends StatefulWidget {
+  const _FadeTabPage({
+    super.key,
+    required this.controller,
+    required this.switching,
+    required this.position,
+    required this.enabled,
+    required this.child,
+  });
 
-    final Animation<double> opacity;
-    final Animation<double> scale;
-    if (isCurrent) {
-      opacity = _previousIndex == null
-          ? kAlwaysCompleteAnimation
-          : _incomingOpacity;
-      scale = _previousIndex == null
-          ? kAlwaysCompleteAnimation
-          : _incomingScale;
-    } else if (isOutgoing) {
-      opacity = _outgoingOpacity;
-      scale = kAlwaysCompleteAnimation;
-    } else {
-      opacity = kAlwaysDismissedAnimation;
-      scale = kAlwaysCompleteAnimation;
+  final PageController controller;
+  final ValueListenable<bool> switching;
+  final int position;
+  final bool enabled;
+  final Widget child;
+
+  @override
+  State<_FadeTabPage> createState() => _FadeTabPageState();
+}
+
+class _FadeSnapshotPainter extends SnapshotPainter {
+  double _opacity = 1;
+  final _layer = LayerHandle<OpacityLayer>();
+
+  double get opacity => _opacity;
+
+  set opacity(double value) {
+    if (_opacity == value) return;
+    _opacity = value;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _layer.layer = null;
+    super.dispose();
+  }
+
+  @override
+  void paintSnapshot(
+    PaintingContext context,
+    Offset offset,
+    Size size,
+    ui.Image image,
+    Size sourceSize,
+    double pixelRatio,
+  ) {
+    _layer.layer = null;
+    final alpha = ui.Color.getAlphaFromOpacity(_opacity);
+    if (alpha == 0) return;
+    final src = Rect.fromLTWH(0, 0, sourceSize.width, sourceSize.height);
+    final paint = Paint()
+      ..filterQuality = FilterQuality.medium
+      ..color = ui.Color.fromARGB(alpha, 0, 0, 0);
+    context.canvas.drawImageRect(image, src, offset & size, paint);
+  }
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset offset,
+    Size size,
+    PaintingContextCallback painter,
+  ) {
+    final alpha = ui.Color.getAlphaFromOpacity(_opacity);
+    if (alpha == 0) {
+      _layer.layer = null;
+      return;
     }
+    if (alpha == 255) {
+      _layer.layer = null;
+      painter(context, offset);
+      return;
+    }
+    _layer.layer = context.pushOpacity(
+      offset,
+      alpha,
+      painter,
+      oldLayer: _layer.layer,
+    );
+  }
 
-    // Keep widget tree structure strictly invariant so tabs never remount or
-    // lose scroll position across transitions.
-    return Offstage(
-      key: ValueKey('tab_layer_$index'),
-      offstage: !visible,
-      child: TickerMode(
-        enabled: isCurrent,
-        child: IgnorePointer(
-          ignoring: !isCurrent,
-          child: ExcludeSemantics(
-            excluding: !isCurrent,
-            child: RepaintBoundary(
-              child: FadeTransition(
-                opacity: opacity,
-                child: ScaleTransition(
-                  scale: scale,
-                  child: _tabWidget(index),
-                ),
-              ),
-            ),
-          ),
+  @override
+  bool shouldRepaint(_FadeSnapshotPainter oldPainter) =>
+      oldPainter._opacity != _opacity;
+}
+
+class _FadeTabPageState extends State<_FadeTabPage> {
+  final _snapshot = SnapshotController();
+  final _painter = _FadeSnapshotPainter();
+
+  @override
+  void dispose() {
+    _painter.dispose();
+    _snapshot.dispose();
+    super.dispose();
+  }
+
+  double get _delta {
+    final controller = widget.controller;
+    if (!controller.hasClients) return 0;
+    final metrics = controller.position;
+    if (!metrics.hasContentDimensions || metrics.viewportDimension == 0) {
+      return 0;
+    }
+    final page = metrics.pixels / metrics.viewportDimension;
+    return (widget.position - page).clamp(-1.0, 1.0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: Listenable.merge([widget.controller, widget.switching]),
+      builder: (_, child) {
+        final offset = _delta;
+        _snapshot.allowSnapshotting =
+            widget.switching.value || offset.abs() > _restingDelta;
+        final delta = widget.enabled ? offset : 0.0;
+        _painter.opacity = 1 - delta.abs();
+        return FractionalTranslation(
+          translation: Offset(-delta, 0),
+          child: child,
+        );
+      },
+      child: SnapshotWidget(
+        controller: _snapshot,
+        painter: _painter,
+        mode: SnapshotMode.permissive,
+        autoresize: true,
+        child: LiquidGlassHost(
+          enabled: LiquidGlassScope.of(context),
+          child: widget.child,
         ),
       ),
     );

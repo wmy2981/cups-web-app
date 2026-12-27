@@ -11,7 +11,10 @@ import '../../services/native_bridge.dart';
 import '../../state/app_controller.dart';
 import '../app_glyphs.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/flclash_list_item.dart';
+import 'about_page.dart';
 import 'log_viewer_page.dart';
+import 'theme_page.dart';
 
 const String _appRepoUrl = 'https://github.com/wmy2981/cups-web-app';
 const String _upstreamRepoUrl = 'https://github.com/hanxi/cups-web';
@@ -150,10 +153,10 @@ class _SettingsPageState extends State<SettingsPage>
 
         return AppPageScaffold(
           title: '设置',
-          actions: [
-            IconButton(
+          iconActions: [
+            IconButtonData(
+              glyph: AppGlyphs.add,
               tooltip: '添加服务器',
-              icon: const AppGlyphIcon(AppGlyphs.add),
               onPressed: () => _openServerEditor(context),
             ),
           ],
@@ -161,18 +164,17 @@ class _SettingsPageState extends State<SettingsPage>
             children: [
               // Servers
               generateSection(
-                atTop: true,
                 title: '服务器',
                 items: [
                   if (controller.servers.isEmpty)
-                    DecorationListItem(
+                    FlListItem(
                       leading: const AppGlyphBadge(
                         glyph: AppGlyphs.server,
                         tone: GlyphTone.connection,
                       ),
                       title: const Text('添加服务器'),
                       trailing: const AppGlyphIcon(Glyphs.chevronForward),
-                      onPressed: () => _openServerEditor(context),
+                      onTap: () => _openServerEditor(context),
                     )
                   else ...[
                     for (final server in controller.servers)
@@ -205,9 +207,7 @@ class _SettingsPageState extends State<SettingsPage>
                               ),
                             IconButton(
                               tooltip: '编辑',
-                              icon: const AppGlyphIcon(
-                                AppGlyphs.sliders,
-                                                              ),
+                              icon: const AppGlyphIcon(AppGlyphs.sliders),
                               onPressed: () => _openServerEditor(
                                 context,
                                 existing: server,
@@ -220,185 +220,73 @@ class _SettingsPageState extends State<SettingsPage>
                           controller.selectServer(server.id);
                         },
                       ),
-                    DecorationListItem(
+                    FlListItem(
                       leading: const AppGlyphIcon(AppGlyphs.add, size: 20),
                       title: const Text('添加服务器'),
                       trailing: const AppGlyphIcon(Glyphs.chevronForward),
-                      onPressed: () => _openServerEditor(context),
+                      onTap: () => _openServerEditor(context),
                     ),
                   ],
                 ],
               ),
 
-              // Appearance with sliding theme switcher
-              const ListHeader(title: '外观'),
-              Padding(
-                padding: const EdgeInsets.only(
-                  top: 2,
-                  bottom: segmentedControlOverhangY + 4,
-                ),
-                child: SegmentedControl<ThemeMode>(
-                  value: theme.themeMode,
-                  segments: const [
-                    (ThemeMode.system, '跟随系统'),
-                    (ThemeMode.light, '浅色'),
-                    (ThemeMode.dark, '深色'),
-                  ],
-                  onChanged: (mode) {
-                    AppHaptics.selection();
-                    controller.updateTheme(theme.copyWith(themeMode: mode));
-                  },
-                ),
-              ),
-              generateGroup([
-                Builder(
-                  builder: (rowContext) => DecorationListItem(
-                    title: const Text('液态玻璃'),
-                    trailing: Text(
-                      switch (theme.liquidGlass) {
-                        LiquidGlassOption.off => '关闭',
-                        LiquidGlassOption.standard => '标准',
-                        LiquidGlassOption.ultra => '高精',
-                      },
-                      style: context.listValueStyle,
+              // Appearance (FlClash Theme Studio + quick controls)
+              generateSection(
+                title: '外观',
+                items: [
+                  FlListItem.open(
+                    leading: const AppGlyphBadge(
+                      glyph: AppGlyphs.palette,
+                      tone: GlyphTone.settings,
                     ),
-                    onPressed: () async {
-                      final picked =
-                          await showDropdownPicker<LiquidGlassOption>(
-                            context: rowContext,
-                            selected: theme.liquidGlass,
-                            options: const [
-                              (
-                                value: LiquidGlassOption.off,
-                                label: '关闭',
-                                subtitle: null,
-                              ),
-                              (
-                                value: LiquidGlassOption.standard,
-                                label: '标准',
-                                subtitle: null,
-                              ),
-                              (
-                                value: LiquidGlassOption.ultra,
-                                label: '高精',
-                                subtitle: null,
-                              ),
-                            ],
-                          );
-                      if (picked != null) {
-                        await controller.updateTheme(
-                          theme.copyWith(liquidGlass: picked),
-                        );
-                      }
-                    },
+                    title: const Text('外观与主题'),
+                    subtitle: Text(
+                      '${_themeModeLabel(theme.themeMode)} · ${colorStyleLabel(theme.colorStyle)}'
+                      ' · ${theme.floatingNavigationBar ? '悬浮底栏' : '固定底栏'}',
+                    ),
+                    builder: (_) => ThemePage(controller: controller),
                   ),
-                ),
-                DecorationListItem(
-                  title: const Text('动态取色'),
-                  trailing: Switch(
+                  FlListItem<LiquidGlassOption>.options(
+                    title: const Text('液态玻璃'),
+                    options: LiquidGlassOption.values,
+                    value: theme.liquidGlass,
+                    textBuilder: (v) => switch (v) {
+                      LiquidGlassOption.off => '关闭',
+                      LiquidGlassOption.standard => '标准',
+                      LiquidGlassOption.ultra => '高精',
+                    },
+                    onChanged: (picked) => controller.updateTheme(
+                      theme.copyWith(liquidGlass: picked),
+                    ),
+                  ),
+                  FlListItem.toggle(
+                    title: const Text('动态取色'),
                     value: theme.useDynamicColor,
                     onChanged: (v) async {
-                      AppHaptics.selection();
                       await controller.updateTheme(
                         theme.copyWith(useDynamicColor: v),
                       );
                       if (v) await controller.refreshDynamicSeedColor();
                     },
                   ),
-                ),
-                Builder(
-                  builder: (rowContext) => DecorationListItem(
+                  FlListItem<ColorStyle>.options(
                     title: const Text('色彩风格'),
-                    trailing: Text(
-                      _colorStyleLabel(theme.colorStyle),
-                      style: context.listValueStyle,
+                    options: ColorStyle.values,
+                    value: theme.colorStyle,
+                    textBuilder: colorStyleLabel,
+                    onChanged: (picked) => controller.updateTheme(
+                      theme.copyWith(colorStyle: picked),
                     ),
-                    onPressed: () async {
-                      final picked = await showDropdownPicker<ColorStyle>(
-                        context: rowContext,
-                        selected: theme.colorStyle,
-                        options: const [
-                          (value: ColorStyle.vivid, label: '鲜明', subtitle: null),
-                          (value: ColorStyle.tinted, label: '浸润', subtitle: null),
-                          (value: ColorStyle.soft, label: '柔和', subtitle: null),
-                          (
-                            value: ColorStyle.monochrome,
-                            label: '单色',
-                            subtitle: null,
-                          ),
-                        ],
-                      );
-                      if (picked != null) {
-                        await controller.updateTheme(
-                          theme.copyWith(colorStyle: picked),
-                        );
-                      }
-                    },
                   ),
-                ),
-                DecorationListItem(
-                  title: const Text('纯黑背景'),
-                  trailing: Switch(
+                  FlListItem.toggle(
+                    title: const Text('纯黑背景'),
                     value: theme.pureBlackDark,
-                    onChanged: (v) {
-                      AppHaptics.selection();
-                      controller.updateTheme(
-                        theme.copyWith(pureBlackDark: v),
-                      );
-                    },
-                  ),
-                ),
-                DecorationListItem(
-                  title: const Text('主题色'),
-                  subtitle: Padding(
-                    padding: const EdgeInsets.only(top: 10, bottom: 4),
-                    child: Wrap(
-                      spacing: 10,
-                      runSpacing: 10,
-                      children: [
-                        for (final swatch in presetSeedColors)
-                          PressRegion(
-                            onTap: () {
-                              AppHaptics.selection();
-                              controller.updateTheme(
-                                theme.copyWith(
-                                  seedColorValue: swatch.color,
-                                  useDynamicColor: false,
-                                ),
-                              );
-                            },
-                            child: Container(
-                              width: 30,
-                              height: 30,
-                              decoration: BoxDecoration(
-                                color: Color(swatch.color),
-                                shape: BoxShape.circle,
-                                border:
-                                    !theme.useDynamicColor &&
-                                        theme.seedColorValue == swatch.color
-                                    ? Border.all(
-                                        color: cs.onSurface,
-                                        width: 2.5,
-                                      )
-                                    : null,
-                              ),
-                              child:
-                                  !theme.useDynamicColor &&
-                                      theme.seedColorValue == swatch.color
-                                  ? const Center(
-                                      child: AppGlyphIcon(
-                                        Glyphs.check,
-                                        color: Colors.white,
-                                      ),
-                                    )
-                                  : null,
-                            ),
-                          ),
-                      ],
+                    onChanged: (v) => controller.updateTheme(
+                      theme.copyWith(pureBlackDark: v),
                     ),
                   ),
-                ),
-              ]),
+                ],
+              ),
 
               // Notifications
               generateSection(
@@ -573,36 +461,44 @@ class _SettingsPageState extends State<SettingsPage>
                 title: '关于',
                 last: true,
                 items: [
-                  const DecorationListItem(
-                    title: Text('CUPS Web'),
-                    trailing: StatusPill(
-                      label: _appVersion,
-                      tone: StatusTone.accent,
+                  FlListItem.open(
+                    leading: const AppGlyphBadge(
+                      glyph: AppGlyphs.info,
+                      tone: GlyphTone.system,
                     ),
+                    title: const Text('CUPS Web'),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 6,
+                      children: const [
+                        StatusPill(
+                          label: _appVersion,
+                          tone: StatusTone.accent,
+                        ),
+                        AppGlyphIcon(Glyphs.chevronForward),
+                      ],
+                    ),
+                    builder: (_) => const AboutPage(version: _appVersion),
                   ),
-                  DecorationListItem(
+                  FlListItem(
                     leading: const AppGlyphBadge(
                       glyph: AppGlyphs.github,
                       tone: GlyphTone.connection,
                     ),
                     title: const Text('App 仓库'),
                     subtitle: const Text('wmy2981/cups-web-app'),
-                    trailing: const AppGlyphIcon(
-                      AppGlyphs.externalLink,
-                                          ),
-                    onPressed: () => _openRepo(context, _appRepoUrl),
+                    trailing: const AppGlyphIcon(AppGlyphs.externalLink),
+                    onTap: () => _openRepo(context, _appRepoUrl),
                   ),
-                  DecorationListItem(
+                  FlListItem(
                     leading: const AppGlyphBadge(
                       glyph: AppGlyphs.repo,
                       tone: GlyphTone.data,
                     ),
                     title: const Text('上游项目'),
                     subtitle: const Text('hanxi/cups-web'),
-                    trailing: const AppGlyphIcon(
-                      AppGlyphs.externalLink,
-                                          ),
-                    onPressed: () => _openRepo(context, _upstreamRepoUrl),
+                    trailing: const AppGlyphIcon(AppGlyphs.externalLink),
+                    onTap: () => _openRepo(context, _upstreamRepoUrl),
                   ),
                 ],
               ),
@@ -613,11 +509,10 @@ class _SettingsPageState extends State<SettingsPage>
     );
   }
 
-  String _colorStyleLabel(ColorStyle style) => switch (style) {
-    ColorStyle.vivid => '鲜明',
-    ColorStyle.tinted => '浸润',
-    ColorStyle.soft => '柔和',
-    ColorStyle.monochrome => '单色',
+  String _themeModeLabel(ThemeMode mode) => switch (mode) {
+    ThemeMode.system => '跟随系统',
+    ThemeMode.light => '浅色',
+    ThemeMode.dark => '深色',
   };
 
   bool get _isDesktopPlatform => switch (defaultTargetPlatform) {
@@ -750,7 +645,6 @@ class _ServerEditorSheetState extends State<_ServerEditorSheet> {
       body: AppContentView(
         children: [
           generateSection(
-            atTop: true,
             items: [
               AppInputListItem(
                 label: '名称',

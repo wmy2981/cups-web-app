@@ -22,6 +22,18 @@ enum LiquidGlassOption {
   }
 }
 
+enum TabAnimationOption {
+  slide,
+  fade;
+
+  static TabAnimationOption fromName(String? name) {
+    return TabAnimationOption.values.firstWhere(
+      (e) => e.name == name,
+      orElse: () => TabAnimationOption.slide,
+    );
+  }
+}
+
 class ThemeSettings {
   const ThemeSettings({
     this.themeMode = ThemeMode.system,
@@ -32,6 +44,9 @@ class ThemeSettings {
     this.pureBlackDark = false,
     this.hapticEnabled = true,
     this.sidebarExpanded = true,
+    this.floatingNavigationBar = true,
+    this.tabAnimation = TabAnimationOption.slide,
+    this.filledPrefixIcons = true,
   });
 
   final ThemeMode themeMode;
@@ -42,6 +57,9 @@ class ThemeSettings {
   final bool pureBlackDark;
   final bool hapticEnabled;
   final bool sidebarExpanded;
+  final bool floatingNavigationBar;
+  final TabAnimationOption tabAnimation;
+  final bool filledPrefixIcons;
 
   Color get seedColor => Color(seedColorValue);
 
@@ -54,6 +72,9 @@ class ThemeSettings {
     bool? pureBlackDark,
     bool? hapticEnabled,
     bool? sidebarExpanded,
+    bool? floatingNavigationBar,
+    TabAnimationOption? tabAnimation,
+    bool? filledPrefixIcons,
   }) {
     return ThemeSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -64,6 +85,10 @@ class ThemeSettings {
       pureBlackDark: pureBlackDark ?? this.pureBlackDark,
       hapticEnabled: hapticEnabled ?? this.hapticEnabled,
       sidebarExpanded: sidebarExpanded ?? this.sidebarExpanded,
+      floatingNavigationBar:
+          floatingNavigationBar ?? this.floatingNavigationBar,
+      tabAnimation: tabAnimation ?? this.tabAnimation,
+      filledPrefixIcons: filledPrefixIcons ?? this.filledPrefixIcons,
     );
   }
 
@@ -76,6 +101,9 @@ class ThemeSettings {
     'pureBlackDark': pureBlackDark,
     'hapticEnabled': hapticEnabled,
     'sidebarExpanded': sidebarExpanded,
+    'floatingNavigationBar': floatingNavigationBar,
+    'tabAnimation': tabAnimation.name,
+    'filledPrefixIcons': filledPrefixIcons,
   };
 
   factory ThemeSettings.fromJson(Map<String, dynamic>? json) {
@@ -95,6 +123,11 @@ class ThemeSettings {
       pureBlackDark: json['pureBlackDark'] as bool? ?? false,
       hapticEnabled: json['hapticEnabled'] as bool? ?? true,
       sidebarExpanded: json['sidebarExpanded'] as bool? ?? true,
+      floatingNavigationBar: json['floatingNavigationBar'] as bool? ?? true,
+      tabAnimation: TabAnimationOption.fromName(
+        json['tabAnimation'] as String?,
+      ),
+      filledPrefixIcons: json['filledPrefixIcons'] as bool? ?? true,
     );
   }
 }

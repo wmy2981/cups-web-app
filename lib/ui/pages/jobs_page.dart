@@ -950,18 +950,18 @@ class _JobsPageState extends State<JobsPage> {
         return AppPageScaffold(
           title: '任务',
           loading: _busy,
-          actions: [
+          iconActions: [
             if (effectiveTab == _JobsTab.scheduled &&
                 scheduledEnabled &&
                 c.activeServer != null)
-              IconButton(
+              IconButtonData(
+                glyph: AppGlyphs.add,
                 tooltip: '新建定时任务',
-                icon: const AppGlyphIcon(AppGlyphs.add),
                 onPressed: () => _openScheduledTaskSheet(),
               ),
-            IconButton(
+            IconButtonData(
+              glyph: AppGlyphs.refresh,
               tooltip: '刷新',
-              icon: const AppGlyphIcon(AppGlyphs.refresh),
               onPressed: () {
                 AppHaptics.light();
                 _refreshCurrentTab();
@@ -1022,7 +1022,6 @@ class _JobsPageState extends State<JobsPage> {
 
   Widget _buildActiveJobs() {
     return generateSection(
-      atTop: true,
       title: c.cupsJobs.isEmpty ? null : '进行中 (${c.cupsJobs.length})',
       items: [
         if (c.cupsJobs.isEmpty)
@@ -1080,7 +1079,6 @@ class _JobsPageState extends State<JobsPage> {
       children: [
         if (c.isAdmin) ...[
           generateSection(
-            atTop: true,
             items: [
               DecorationListItem(
                 title: const Text('全部用户记录'),
@@ -1098,7 +1096,6 @@ class _JobsPageState extends State<JobsPage> {
           ),
         ],
         generateSection(
-          atTop: !c.isAdmin,
           last: true,
           title: '筛选',
           footer: c.isAdmin && !_adminAllRecords
@@ -1202,7 +1199,6 @@ class _JobsPageState extends State<JobsPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         generateSection(
-          atTop: true,
           items: [
             DecorationListItem(
               leading: const AppGlyphBadge(
@@ -1634,7 +1630,6 @@ class _RecordDetailSheet extends StatelessWidget {
       body: AppContentView(
         children: [
           generateSection(
-            atTop: true,
             title: '打印参数',
             items: [
               for (final row in rows) _DetailRow(label: row.$1, value: row.$2),
@@ -1754,7 +1749,6 @@ class _ReprintSheetState extends State<_ReprintSheet> {
       body: AppContentView(
         children: [
           generateSection(
-            atTop: true,
             items: [
               DecorationListItem(
                 leading: const AppGlyphBadge(
@@ -1953,7 +1947,6 @@ class _PrintSettingsEditorState extends State<_PrintSettingsEditor> {
         (opts != null && opts.qualities.isNotEmpty) ||
         s.driverOptions.quality != null;
     return generateSection(
-      atTop: false,
       last: widget.last,
       title: widget.sectionTitle,
       actions: [
@@ -3186,7 +3179,6 @@ class _ScheduledTaskSheetState extends State<_ScheduledTaskSheet> {
               ),
             ),
           generateSection(
-            atTop: editing != null,
             title: editing == null ? null : '任务',
             items: [
               if (editing != null)

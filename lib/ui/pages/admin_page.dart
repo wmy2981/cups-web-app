@@ -287,10 +287,10 @@ class _AdminPageState extends State<AdminPage> {
         return AppPageScaffold(
           title: '管理',
           loading: _busy,
-          actions: [
-            IconButton(
+          iconActions: [
+            IconButtonData(
+              glyph: AppGlyphs.refresh,
               tooltip: '刷新',
-              icon: const AppGlyphIcon(AppGlyphs.refresh),
               onPressed: () {
                 AppHaptics.light();
                 _refresh();
@@ -305,12 +305,10 @@ class _AdminPageState extends State<AdminPage> {
             children: [
               if (c.activeServer == null)
                 generateSection(
-                  atTop: true,
                   items: const [DecorationListItem(title: Text('未连接服务器'))],
                 )
               else ...[
                 generateSection(
-                  atTop: true,
                   title: '账户',
                   items: [
                     DecorationListItem(
@@ -587,7 +585,6 @@ class _AdminApiKeysSheetState extends State<_AdminApiKeysSheet> {
         body: AppContentView(
           children: [
             generateSection(
-              atTop: true,
               title: '说明',
               items: [
                 const DecorationListItem(
@@ -929,7 +926,6 @@ class _AdminUsersSheetState extends State<_AdminUsersSheet> {
         body: AppContentView(
           children: [
             generateSection(
-              atTop: true,
               items: [
                 for (final user in c.adminUsers)
                   DecorationListItem(
@@ -1109,7 +1105,6 @@ class _AdminSettingsSheetState extends State<_AdminSettingsSheet> {
       body: AppContentView(
         children: [
           generateSection(
-            atTop: true,
             title: '常规',
             items: [
               DecorationListItem(
@@ -1877,7 +1872,6 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
     if (!localDevices) {
       children.add(
         generateSection(
-          atTop: true,
           title: '提示',
           items: const [
             DecorationListItem(
@@ -1891,7 +1885,6 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
     } else {
       children.add(
         generateSection(
-          atTop: true,
           title: '操作',
           items: [
             DecorationListItem(
@@ -2355,7 +2348,6 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
 
     children.add(
       generateSection(
-        atTop: true,
         title: '设备',
         items: [
           DecorationListItem(
@@ -2834,7 +2826,6 @@ class _AdminFontsSheetState extends State<_AdminFontsSheet> {
           body: AppContentView(
             children: [
               generateSection(
-                atTop: true,
                 title: '字体目录',
                 items: [
                   DecorationListItem(
@@ -3134,7 +3125,6 @@ class _AdminSmbPrinterSheetState extends State<_AdminSmbPrinterSheet> {
       body: AppContentView(
         children: [
           generateSection(
-            atTop: true,
             title: '连接信息',
             items: [
               AppInputListItem(
@@ -3339,7 +3329,6 @@ class _AdminDocumentComponentSheetState
           body: AppContentView(
             children: [
               generateSection(
-                atTop: true,
                 title: '组件状态',
                 items: [
                   DecorationListItem(

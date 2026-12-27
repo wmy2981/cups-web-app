@@ -468,8 +468,38 @@ class AppGlyphIcon extends StatelessWidget implements ListLeadingSpace {
   }
 }
 
+/// Maps each glyph to FlClash's four semantic [GlyphTone] buckets so
+/// [ListLeadingStyle] automatically tints icon tiles identically to FlClash.
+final _appGlyphTones = <Glyph, GlyphTone>{
+  AppGlyphs.queue: GlyphTone.data,
+  AppGlyphs.folder: GlyphTone.data,
+  AppGlyphs.document: GlyphTone.data,
+  AppGlyphs.image: GlyphTone.data,
+  AppGlyphs.download: GlyphTone.data,
+  AppGlyphs.compose: GlyphTone.data,
+  AppGlyphs.repo: GlyphTone.data,
+  AppGlyphs.bookmark: GlyphTone.data,
+  AppGlyphs.calendar: GlyphTone.data,
+  AppGlyphs.sliders: GlyphTone.settings,
+  AppGlyphs.palette: GlyphTone.settings,
+  AppGlyphs.settings: GlyphTone.settings,
+  AppGlyphs.bell: GlyphTone.settings,
+  AppGlyphs.sparkles: GlyphTone.settings,
+  AppGlyphs.key: GlyphTone.settings,
+  AppGlyphs.font: GlyphTone.system,
+  AppGlyphs.info: GlyphTone.system,
+  AppGlyphs.trash: GlyphTone.system,
+  AppGlyphs.admin: GlyphTone.system,
+  AppGlyphs.history: GlyphTone.system,
+};
+
+GlyphTone appGlyphToneOf(Glyph glyph) =>
+    _appGlyphTones[glyph] ?? GlyphTone.connection;
+
 /// The same filled plate as prism_ui's `GlyphBadge`, drawing the normalized
-/// [AppGlyphIcon] so badge glyphs share the app's icon size.
+/// [AppGlyphIcon] so badge glyphs share the app's icon size. When the user
+/// disables filled list icons in Theme settings ([ListLeadingStyle.toneOf] is
+/// null), it cleanly degrades to a plain monochrome icon just like FlClash.
 class AppGlyphBadge extends StatelessWidget implements ListLeadingSpace {
   const AppGlyphBadge({super.key, required this.glyph, required this.tone});
 
@@ -477,11 +507,26 @@ class AppGlyphBadge extends StatelessWidget implements ListLeadingSpace {
   final GlyphTone tone;
 
   @override
-  ListLeadingFit leadingFitIn(BuildContext context) =>
-      const ListLeadingFit.badge();
+  ListLeadingFit leadingFitIn(BuildContext context) {
+    final filled = ListLeadingStyle.maybeOf(context)?.toneOf != null;
+    if (!filled) {
+      return ListLeadingFit.ink(
+        listLeadingGlyphInkInset * appIconSize / Glyph.size,
+      );
+    }
+    return const ListLeadingFit.badge();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final filled = ListLeadingStyle.maybeOf(context)?.toneOf != null;
+    if (!filled) {
+      return AppGlyphIcon(
+        glyph,
+        size: appIconSize,
+        color: context.colorScheme.onSurfaceVariant,
+      );
+    }
     final (plate, color) = context.colorScheme.glyphFills.of(tone);
     return DecoratedBox(
       decoration: ShapeDecoration(color: plate, shape: AppShape.sm),

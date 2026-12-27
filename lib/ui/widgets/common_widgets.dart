@@ -212,6 +212,16 @@ class AppContentView extends StatefulWidget {
 
 class _AppContentViewState extends State<AppContentView> {
   bool _pullRefreshing = false;
+  ScrollController? _ownedController;
+
+  ScrollController get _controller =>
+      widget.controller ?? (_ownedController ??= ScrollController());
+
+  @override
+  void dispose() {
+    _ownedController?.dispose();
+    super.dispose();
+  }
 
   Future<void> _handlePullRefresh() async {
     final cb = widget.onRefresh;
@@ -226,8 +236,7 @@ class _AppContentViewState extends State<AppContentView> {
 
   @override
   Widget build(BuildContext context) {
-    final compact = context.isInCompactSheet;
-    final top = context.contentTopPadding + (compact ? 6.0 : 12.0);
+    final top = context.contentTopPadding;
     final padding = context.listInsets.page(
       top: top,
       bottom: widget.bottom + context.bottomInset,
@@ -235,31 +244,32 @@ class _AppContentViewState extends State<AppContentView> {
     final isDesktop =
         !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
     final enablePullRefresh = widget.onRefresh != null && !isDesktop;
-    final list = ListView(
-      controller: widget.controller,
-      physics: enablePullRefresh
-          ? const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics())
-          : (isDesktop
-                ? const ClampingScrollPhysics()
-                : const BouncingScrollPhysics()),
-      padding: padding,
-      children: widget.children,
-    );
 
     if (!enablePullRefresh) {
       return ScrollConfiguration(
         behavior: const AppScrollBehavior(),
-        child: list,
+        child: ListView(
+          controller: widget.controller,
+          physics: isDesktop
+              ? const ClampingScrollPhysics()
+              : const BouncingScrollPhysics(),
+          padding: padding,
+          children: widget.children,
+        ),
       );
     }
 
     return ScrollConfiguration(
       behavior: const AppScrollBehavior(),
-      child: PullRefresh(
+      child: RefreshScrollView(
+        controller: _controller,
+        padding: padding,
+        semanticChildCount: widget.children.length,
+        bounces: true,
         refreshing: _pullRefreshing,
         onRefresh: _handlePullRefresh,
-        semanticLabel: '刷新',
-        child: list,
+        label: '刷新',
+        sliver: SliverList.list(children: widget.children),
       ),
     );
   }
@@ -397,21 +407,27 @@ class AppPageScaffold extends StatefulWidget {
     required this.title,
     required this.body,
     this.actions = const [],
+    this.iconActions = const [],
+    this.menuItems = const [],
     this.leading,
     this.loading = false,
     this.foot,
     this.footInset = 0,
     this.headerBuilder,
+    this.backgroundColor,
   });
 
   final String title;
   final Widget body;
   final List<Widget> actions;
+  final List<IconButtonData> iconActions;
+  final List<PopupMenuItem> menuItems;
   final Widget? leading;
   final bool loading;
   final Widget? foot;
   final double footInset;
   final Widget? Function(BuildContext context)? headerBuilder;
+  final Color? backgroundColor;
 
   @override
   State<AppPageScaffold> createState() => _AppPageScaffoldState();
@@ -422,49 +438,182 @@ class _AppPageScaffoldState extends State<AppPageScaffold> {
   late final ValueNotifier<bool> _loadingNotifier = ValueNotifier<bool>(
     widget.loading,
   );
+  SheetCover? _cover;
+
+  bool get _inSheet => ScaffoldSurface.of(context).isModal;
+
+  void _syncLoading([AnimationStatus? _]) {
+    _loadingNotifier.value =
+        widget.loading && !_inSheet && (_cover?.isDismissed ?? true);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final cover = sheetCoverOf(context);
+    if (!identical(cover, _cover)) {
+      _cover?.removeStatusListener(_syncLoading);
+      _cover = cover..addStatusListener(_syncLoading);
+    }
+    _syncLoading();
+  }
 
   @override
   void didUpdateWidget(covariant AppPageScaffold oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.loading != widget.loading) {
-      _loadingNotifier.value = widget.loading;
+      _syncLoading();
     }
   }
 
   @override
   void dispose() {
+    _cover?.removeStatusListener(_syncLoading);
     _loadingNotifier.dispose();
     super.dispose();
   }
 
+  Widget? _buildLeading(BuildContext context, bool isCompact) {
+    final explicit = widget.leading;
+    if (explicit != null) {
+      return Center(
+        child: BarItemPresence(child: ElasticPress(child: explicit)),
+      );
+    }
+    final route = ModalRoute.of(context);
+    if (!isCompact && route?.impliesAppBarDismissal == true) {
+      final useClose = route is PageRoute && route.fullscreenDialog;
+      final l10n = UiLocalizations.of(context);
+      return Center(
+        child: BarItemPresence(
+          child: ElasticPress(
+            child: AppBarActionButton(
+              data: IconButtonData(
+                glyph: useClose
+                    ? Glyphs.close
+                    : Glyphs.backFor(defaultTargetPlatform),
+                tooltip: useClose ? l10n.close : l10n.back,
+                onPressed: () => Navigator.maybePop(context),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    return null;
+  }
+
+  List<Widget> _buildBarActions(BuildContext context) {
+    final items = <Widget>[];
+    final icons = widget.iconActions;
+    Widget buildIconBtn(IconButtonData data) => AppBarActionButton(
+      data: data,
+      icon: AppGlyphIcon(
+        data.isSelected == true ? (data.selectedGlyph ?? data.glyph) : data.glyph,
+      ),
+    );
+    if (icons.length > 1) {
+      items.add(
+        TonalButtonGroup(
+          children: [for (final data in icons.take(2)) buildIconBtn(data)],
+        ),
+      );
+      for (final data in icons.skip(2)) {
+        items.add(
+          ElasticPress(
+            enabled: !data.isLoading &&
+                (data.onPressed != null || data.menuItems != null),
+            child: buildIconBtn(data),
+          ),
+        );
+      }
+    } else if (icons.length == 1) {
+      final data = icons.first;
+      items.add(
+        ElasticPress(
+          enabled: !data.isLoading &&
+              (data.onPressed != null || data.menuItems != null),
+          child: buildIconBtn(data),
+        ),
+      );
+    }
+    for (final action in widget.actions) {
+      items.add(ElasticPress(child: action));
+    }
+    if (widget.menuItems.isNotEmpty) {
+      items.add(
+        ElasticPress(
+          child: PopupAnchor(
+            targetBuilder: (open) => IconButton(
+              tooltip: UiLocalizations.of(context).more,
+              onPressed: open,
+              icon: const BarItemGlyph(child: AppGlyphIcon(Glyphs.more)),
+            ),
+            popupBuilder: (_) => PopupMenu(items: widget.menuItems),
+          ),
+        ),
+      );
+    }
+    if (items.isEmpty) return const <Widget>[];
+    final uncovered = ReverseAnimation(sheetCoverOf(context));
+    final spaced = genActions(items, edge: AppBarActionEdge.container);
+    return [
+      for (final action in spaced)
+        action is SizedBox || action is ActionEdgeGap
+            ? action
+            : BarItemPresence(
+                child: FadeTransition(opacity: uncovered, child: action),
+              ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
-    final compact = context.isInCompactSheet;
-    final titleStyle = compact
-        ? AppTextStyle.title3
-              .of(context, emphasized: true)
-              .copyWith(color: context.colorScheme.onSurface)
-        : AppTextStyle.pageTitle
-              .of(context, emphasized: true)
-              .copyWith(color: context.colorScheme.onSurface);
-    final spacedActions = widget.actions.isEmpty
-        ? const <Widget>[]
-        : genActions(widget.actions, edge: AppBarActionEdge.icon);
+    final surface = ScaffoldSurface.of(context);
+    final isCompact = surface.isCompact;
+    final isMobileView = ViewScope.isMobileOf(context);
+    final pushed =
+        !surface.isModal &&
+        isMobileView &&
+        ModalRoute.of(context)?.impliesAppBarDismissal == true;
+    final compactTitle = isCompact || pushed;
+    final titleStyle = compactTitle
+        ? AppTextStyle.headline.of(context)
+        : AppTextStyle.pageTitle.of(context);
+    final titleEndInset = appBarActionInset(
+      context,
+      isCompactBar(context, isMobileView),
+    );
 
     return PrismScaffold(
+      backgroundColor: widget.backgroundColor,
       bar: ScaffoldBar(
-        isCompact: compact,
+        isCompact: isCompact,
+        backgroundColor: widget.backgroundColor,
         listenable: _staticListenable,
         loading: _loadingNotifier,
-        builder: (context) => AppBar(
-          toolbarHeight: compact ? sheetToolbarHeight : pageToolbarHeight,
-          titleSpacing: compact
-              ? appBarActionInset(context, true)
-              : ListInsets.of(context).margin,
-          leading: widget.leading,
-          title: Text(widget.title, style: titleStyle),
-          actions: spacedActions,
-        ),
+        builder: (context) {
+          final leading = _buildLeading(context, isCompact);
+          final titleWidget = BarItemPresence.title(child: Text(widget.title));
+          return TonalButtonTheme(
+            glass: LiquidGlassScope.of(context),
+            child: AppBar(
+              clipBehavior: Clip.none,
+              toolbarHeight: isCompact ? sheetToolbarHeight : null,
+              centerTitle: isCompact,
+              titleTextStyle: titleStyle,
+              leading: leading,
+              titleSpacing: leading == null ? null : 0,
+              title: leading == null || isCompact
+                  ? titleWidget
+                  : Padding(
+                      padding: EdgeInsetsDirectional.only(end: titleEndInset),
+                      child: titleWidget,
+                    ),
+              actions: _buildBarActions(context),
+            ),
+          );
+        },
       ),
       headerBuilder: widget.headerBuilder,
       foot: widget.foot,
@@ -580,7 +729,6 @@ Future<T?> showOptionPickerSheet<T>({
       body: AppContentView(
         children: [
           generateSection(
-            atTop: true,
             items: [
               for (final opt in options)
                 DecorationListItem(
@@ -997,7 +1145,6 @@ class _MissingFontsInstallSheetState extends State<_MissingFontsInstallSheet> {
       body: AppContentView(
         children: [
           generateSection(
-            atTop: true,
             title: '说明',
             items: const [
               DecorationListItem(

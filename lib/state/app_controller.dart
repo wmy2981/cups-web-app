@@ -149,6 +149,8 @@ class AppController extends ChangeNotifier {
     return user.role == 'guest' || user.username.toLowerCase() == 'guest';
   }
 
+  final Map<Brightness, ({Object key, ThemeData theme})> _themeCache = {};
+
   Color get effectiveSeedColor {
     if (themeSettings.useDynamicColor && systemDynamicSeedColor != null) {
       return systemDynamicSeedColor!;
@@ -156,16 +158,37 @@ class AppController extends ChangeNotifier {
     return themeSettings.seedColor;
   }
 
-  ThemeData buildTheme(Brightness brightness) {
+  ColorScheme buildColorScheme(
+    Brightness brightness, {
+    bool? pureBlackOverride,
+    Color? seedOverride,
+    ColorStyle? styleOverride,
+  }) {
     var scheme = ColorScheme.fromSeed(
-      seedColor: effectiveSeedColor,
+      seedColor: seedOverride ?? effectiveSeedColor,
       brightness: brightness,
-      style: themeSettings.colorStyle,
+      style: styleOverride ?? themeSettings.colorStyle,
     );
-    if (brightness == Brightness.dark && themeSettings.pureBlackDark) {
+    final pureBlack = pureBlackOverride ?? themeSettings.pureBlackDark;
+    if (brightness == Brightness.dark && pureBlack) {
       scheme = scheme.toPureBlack(true);
     }
-    return ThemeData(colorScheme: scheme);
+    return scheme;
+  }
+
+  ThemeData buildTheme(Brightness brightness) {
+    final key = (
+      effectiveSeedColor.toARGB32(),
+      themeSettings.colorStyle,
+      brightness == Brightness.dark && themeSettings.pureBlackDark,
+    );
+    final cached = _themeCache[brightness];
+    if (cached != null && cached.key == key) {
+      return cached.theme;
+    }
+    final theme = ThemeData(colorScheme: buildColorScheme(brightness));
+    _themeCache[brightness] = (key: key, theme: theme);
+    return theme;
   }
 
   int get pendingQueueCount =>

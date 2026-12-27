@@ -807,10 +807,10 @@ class _ScanPageState extends State<ScanPage> {
         return AppPageScaffold(
           title: '扫描',
           loading: _busy || (_activeJob?.isRunning ?? false) || (_activeJob?.isFinalizing ?? false),
-          actions: [
-            IconButton(
+          iconActions: [
+            IconButtonData(
+              glyph: AppGlyphs.refresh,
               tooltip: '刷新',
-              icon: const AppGlyphIcon(AppGlyphs.refresh),
               onPressed: _handleRefresh,
             ),
           ],
@@ -820,7 +820,6 @@ class _ScanPageState extends State<ScanPage> {
               if (!localDevicesEnabled) _buildUnsupportedNotice(context),
               if (localDevicesEnabled) ...[
                 generateSection(
-                  atTop: true,
                   title: '设备',
                   items: [
                     Builder(

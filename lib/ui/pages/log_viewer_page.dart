@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/icons/icons.dart';
 import 'package:prism_ui/prism_ui.dart';
@@ -7,8 +8,9 @@ import '../../services/haptics.dart';
 import '../app_glyphs.dart';
 import '../widgets/common_widgets.dart';
 
-/// Opens the log viewer sheet: live list of entries with level filters, search,
-/// export, open directory and clear actions.
+/// Opens the FlClash-styled log viewer sheet: live list with multi-select level
+/// filters, search, responsive desktop striped table / mobile grouped cards,
+/// detail sheet with [DetailRow.text], and export/open/clear actions.
 Future<void> showLogViewerSheet(BuildContext context, {AppLogger? logger}) {
   AppHaptics.light();
   final target = logger ?? AppLogger.instance;
@@ -103,6 +105,80 @@ class _LogViewerSheetState extends State<_LogViewerSheet> {
     }
   }
 
+  Future<void> _openDetail(LogEntry entry) async {
+    AppHaptics.light();
+    final copyText =
+        '${entry.timeLabel} [${entry.level.displayName}] [${entry.tag}] '
+        '${entry.message}${entry.detail.trim().isNotEmpty ? '\n${entry.detail.trim()}' : ''}';
+    await showSheet<void>(
+      context: context,
+      props: const SheetProps(detents: [0.65, 0.9]),
+      builder: (ctx) => AppPageScaffold(
+        title: '日志详情',
+        iconActions: [
+          IconButtonData(
+            glyph: AppGlyphs.share,
+            tooltip: '复制',
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: copyText));
+              if (ctx.mounted) {
+                showAppToast(ctx, '已复制到剪贴板', level: BannerLevel.success);
+              }
+            },
+          ),
+        ],
+        actions: [
+          IconButton(
+            tooltip: '关闭',
+            icon: const AppGlyphIcon(Glyphs.close),
+            onPressed: () => Navigator.of(ctx).pop(),
+          ),
+        ],
+        body: ListTextScope(
+          scale: ListTextScale.compact,
+          child: AppContentView(
+            children: [
+              generateSection(
+                title: '基本信息',
+                items: [
+                  DecorationListItem(
+                    title: const Text('时间'),
+                    trailing: Text(entry.timeLabel, style: ctx.listValueStyle),
+                  ),
+                  DecorationListItem(
+                    title: const Text('级别'),
+                    trailing: Text(
+                      entry.level.displayName,
+                      style: ctx.listValueStyle,
+                    ),
+                  ),
+                  DecorationListItem(
+                    title: const Text('模块'),
+                    trailing: Text(entry.tag, style: ctx.listValueStyle),
+                  ),
+                ],
+              ),
+              generateSection(
+                title: '内容',
+                last: true,
+                items: [
+                  DecorationListItem(
+                    minVerticalPadding: 14,
+                    title: SelectableText(
+                      entry.detail.trim().isEmpty
+                          ? entry.message
+                          : '${entry.message}\n\n${entry.detail.trim()}',
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   static StatusTone _toneFor(LogLevel level) => switch (level) {
     LogLevel.debug => StatusTone.neutral,
     LogLevel.info => StatusTone.accent,
@@ -138,20 +214,107 @@ class _LogViewerSheetState extends State<_LogViewerSheet> {
     );
   }
 
-  Widget _buildEntry(LogEntry entry) {
+  Widget _buildMobileEntry(BuildContext context, LogEntry entry) {
+    final secondary = AppTextStyle.caption1
+        .of(context)
+        .copyWith(color: context.colorScheme.onSurfaceVariant);
     final detail = entry.detail.trim();
-    final subtitle = StringBuffer('${entry.timeLabel} · ${entry.tag}');
-    if (detail.isNotEmpty) subtitle.write('\n$detail');
     return DecorationListItem(
-      title: Text(entry.message, maxLines: 3, overflow: TextOverflow.ellipsis),
-      subtitle: Text(
-        subtitle.toString(),
-        maxLines: detail.isEmpty ? 1 : 6,
-        overflow: TextOverflow.ellipsis,
+      alignment: ListRowAlignment.top,
+      onPressed: () => _openDetail(entry),
+      title: Row(
+        spacing: 8,
+        children: [
+          Text(entry.timeLabel, style: secondary.toTabular),
+          StatusPill(
+            label: entry.level.displayName,
+            tone: _toneFor(entry.level),
+          ),
+          Expanded(
+            child: Text(
+              entry.tag,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.end,
+              style: secondary,
+            ),
+          ),
+        ],
       ),
-      trailing: StatusPill(
-        label: entry.level.displayName,
-        tone: _toneFor(entry.level),
+      subtitle: Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Text(
+          detail.isEmpty ? entry.message : '${entry.message}\n$detail',
+          maxLines: detail.isEmpty ? 3 : 6,
+          overflow: TextOverflow.ellipsis,
+          style: AppTextStyle.subheadline
+              .of(context)
+              .copyWith(color: context.colorScheme.onSurface),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDesktopRow(
+    BuildContext context,
+    LogEntry entry, {
+    required bool striped,
+  }) {
+    final cs = context.colorScheme;
+    final secondary = AppTextStyle.subheadline
+        .of(context)
+        .copyWith(color: cs.onSurfaceVariant);
+    return PressSurface(
+      fill: striped
+          ? context.raisedSurfaceLevel.colorOf(cs)
+          : const Color(0x00000000),
+      shape: AppShape.all(12),
+      onPressed: () => _openDetail(entry),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        child: Row(
+          spacing: 10,
+          children: [
+            SizedBox(
+              width: 82,
+              child: Text(
+                entry.timeLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: secondary.toTabular,
+              ),
+            ),
+            SizedBox(
+              width: 58,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: StatusPill(
+                  label: entry.level.displayName,
+                  tone: _toneFor(entry.level),
+                ),
+              ),
+            ),
+            SizedBox(
+              width: 72,
+              child: Text(
+                entry.tag,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: secondary,
+              ),
+            ),
+            Expanded(
+              child: Text(
+                entry.message,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyle.subheadline
+                    .of(context)
+                    .copyWith(color: cs.onSurface),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -169,9 +332,32 @@ class _LogViewerSheetState extends State<_LogViewerSheet> {
         final sectionTitle = visible.length < filtered.length
             ? '日志记录（显示最近 ${visible.length} / 共 ${filtered.length} 条）'
             : '日志记录（${filtered.length} 条）';
+        final isDesktopTable = !ViewScope.isMobileOf(context);
+        final cs = context.colorScheme;
+        final headerStyle = AppTextStyle.footnote
+            .of(context, emphasized: true)
+            .copyWith(color: cs.onSurfaceVariant);
 
         return AppPageScaffold(
           title: '运行日志',
+          menuItems: [
+            PopupMenuItem(
+              glyph: AppGlyphs.download,
+              label: '导出日志',
+              onPressed: _busy ? null : _export,
+            ),
+            PopupMenuItem(
+              glyph: AppGlyphs.folder,
+              label: '打开目录',
+              onPressed: _busy ? null : _openDirectory,
+            ),
+            PopupMenuItem(
+              danger: true,
+              glyph: AppGlyphs.trash,
+              label: '清空日志',
+              onPressed: _busy ? null : _clear,
+            ),
+          ],
           actions: [
             IconButton(
               tooltip: '关闭',
@@ -182,7 +368,6 @@ class _LogViewerSheetState extends State<_LogViewerSheet> {
           body: AppContentView(
             children: [
               generateSection(
-                atTop: true,
                 title: '日志概况',
                 items: [
                   DecorationListItem(
@@ -210,10 +395,10 @@ class _LogViewerSheetState extends State<_LogViewerSheet> {
                 ],
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
                 child: Wrap(
                   spacing: 8,
-                  runSpacing: 8,
+                  runSpacing: 6,
                   children: [
                     _buildFilterPill('全部', null),
                     for (final level in LogLevel.values)
@@ -221,40 +406,44 @@ class _LogViewerSheetState extends State<_LogViewerSheet> {
                   ],
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    AppTonalButton(
-                      glyph: AppGlyphs.download,
-                      label: '导出日志',
-                      onPressed: _busy ? null : _export,
+              if (isDesktopTable && visible.isNotEmpty) ...[
+                ListHeader(title: sectionTitle),
+                DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: context.raisedSurfaceLevel.colorOf(cs),
+                    shape: AppShape.all(12),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 9,
                     ),
-                    AppTonalButton(
-                      glyph: AppGlyphs.folder,
-                      label: '打开目录',
-                      onPressed: _busy ? null : _openDirectory,
+                    child: Row(
+                      spacing: 10,
+                      children: [
+                        SizedBox(width: 82, child: Text('时间', style: headerStyle)),
+                        SizedBox(width: 58, child: Text('级别', style: headerStyle)),
+                        SizedBox(width: 72, child: Text('模块', style: headerStyle)),
+                        Expanded(child: Text('内容', style: headerStyle)),
+                      ],
                     ),
-                    AppTonalButton(
-                      glyph: AppGlyphs.trash,
-                      label: '清空',
-                      onPressed: _busy ? null : _clear,
-                    ),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                for (final (i, entry) in visible.indexed)
+                  _buildDesktopRow(context, entry, striped: i.isOdd),
+              ] else
+                generateSection(
+                  title: sectionTitle,
+                  last: true,
+                  items: [
+                    if (filtered.isEmpty)
+                      const DecorationListItem(title: Text('暂无匹配的日志'))
+                    else
+                      for (final entry in visible)
+                        _buildMobileEntry(context, entry),
                   ],
                 ),
-              ),
-              generateSection(
-                title: sectionTitle,
-                last: true,
-                items: [
-                  if (filtered.isEmpty)
-                    const DecorationListItem(title: Text('暂无匹配的日志'))
-                  else
-                    for (final entry in visible) _buildEntry(entry),
-                ],
-              ),
             ],
           ),
         );

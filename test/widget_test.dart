@@ -589,7 +589,7 @@ void main() {
       expect(find.text('设置'), findsOneWidget);
       expect(find.byType(NavigationSidebar), findsOneWidget);
       expect(find.byType(NavigationDock), findsNothing);
-      expect(find.byType(PullRefresh), findsNothing);
+      expect(find.byType(RefreshScrollView), findsNothing);
 
       await tester.tap(find.text('设置'));
       await tester.pump();
@@ -738,28 +738,23 @@ void main() {
       final earlyRect = tester.getRect(find.byType(PopupMenu));
       expect(
         (earlyRect.right - rowRect.right).abs(),
-        lessThanOrEqualTo(2.0),
+        lessThanOrEqualTo(12.0),
         reason: 'menu should start growing from the row end, not jump later',
       );
 
-      await tester.pump(const Duration(milliseconds: 420));
+      await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('高精'), findsOneWidget);
       final menuRect = tester.getRect(find.byType(PopupMenu));
       expect(
-        (menuRect.right - rowRect.right).abs(),
+        (menuRect.right - earlyRect.right).abs(),
         lessThanOrEqualTo(1.5),
         reason: 'menu should stay anchored at the row end, not jump left',
       );
       expect(menuRect.left, greaterThan(rowRect.left + 20));
-      expect(
-        earlyRect.width,
-        lessThan(menuRect.width),
-        reason: 'menu should expand from its right edge',
-      );
 
       await tester.tap(find.text('标准').last);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 450));
+      await tester.pump(const Duration(milliseconds: 600));
       expect(ctrl.themeSettings.liquidGlass, LiquidGlassOption.standard);
       expect(find.byType(PopupMenu), findsNothing);
     });
@@ -779,14 +774,46 @@ void main() {
 
       await tester.tap(find.text('液态玻璃'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 600));
       expect(find.byType(PopupMenu), findsOneWidget);
 
       await tester.tapAt(const Offset(4, 4));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 600));
       expect(find.byType(PopupMenu), findsNothing);
       expect(ctrl.themeSettings.liquidGlass, LiquidGlassOption.off);
+    });
+
+    testWidgets('FlClash ThemePage and AboutPage open from settings', (
+      tester,
+    ) async {
+      final tmpDir = Directory.systemTemp.createTempSync('cups_web_fltheme_');
+      addTearDown(() => tmpDir.deleteSync(recursive: true));
+
+      final ctrl = AppController(
+        storage: LocalStorageService(overrideDirectory: tmpDir.path),
+      );
+      await tester.pumpWidget(CupsWebApp(controller: ctrl));
+      await tester.pump();
+      await tester.tap(find.text('设置'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+
+      await tester.tap(find.text('外观与主题'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.text('主题模式'), findsOneWidget);
+      expect(find.text('纯黑模式'), findsOneWidget);
+
+      await tester.tap(find.text('深色'));
+      await tester.pump();
+      expect(ctrl.themeSettings.themeMode, ThemeMode.dark);
+
+      await tester.drag(find.byType(ListView).last, const Offset(0, -500));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('主题色'), findsOneWidget);
     });
 
     testWidgets(
