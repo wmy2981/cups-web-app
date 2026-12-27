@@ -50,6 +50,7 @@ UninstallDisplayName={#MyAppName}
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+ShowLanguageDialog=no
 CloseApplications=yes
 RestartApplications=no
 #if MyAppArch == "arm64"
@@ -61,20 +62,12 @@ ArchitecturesInstallIn64BitMode=x64compatible
 #endif
 
 [Languages]
-#ifdef HasZhCN
-Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
-#endif
-Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "chinesesimplified"; MessagesFile: "ChineseSimplified.isl"
 
 [CustomMessages]
-english.LaunchProgram=Launch {#MyAppName}
-english.CreateDesktopShortcut=Create a desktop shortcut
-english.KeepUserDataPrompt=Do you want to keep your user data (server profiles, theme settings, and print queue)?%n%n• Click "Yes" to keep user data in %APPDATA%\CUPS Web for future reinstalls.%n• Click "No" to permanently delete all user data.
-#ifdef HasZhCN
-chinesesimplified.LaunchProgram=启动 {#MyAppName}
+chinesesimplified.LaunchApp=启动 {#MyAppName}
 chinesesimplified.CreateDesktopShortcut=创建桌面快捷方式
 chinesesimplified.KeepUserDataPrompt=是否保留您的用户数据（服务器配置、主题设置与打印队列）？%n%n• 点击「是」：保留 %APPDATA%\CUPS Web 中的数据，下次安装可直接使用%n• 点击「否」：彻底清除所有用户数据
-#endif
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopShortcut}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
@@ -87,7 +80,7 @@ Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; AppUserM
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon; AppUserModelID: "{#MyAppAumid}"
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent
 
 [Code]
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

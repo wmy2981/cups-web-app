@@ -228,8 +228,6 @@ jobs:
             $iscc = $isccCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
           }
           if (-not $iscc) { throw "ISCC.exe not found after installation" }
-          $innoDir = Split-Path $iscc -Parent
-          $zhIsl = Join-Path $innoDir "Languages\ChineseSimplified.isl"
           $sourceDir = (Resolve-Path "build/windows/$arch/runner/Release").Path
           $outputDir = (Resolve-Path "staged-windows").Path
           $isccArgs = @(
@@ -237,12 +235,9 @@ jobs:
             "/DMyAppArch=$arch",
             "/DMySourceDir=$sourceDir",
             "/DMyOutputDir=$outputDir",
-            "/DMyOutputBaseFilename=cups-web-app-$tag-windows-$arch-setup"
+            "/DMyOutputBaseFilename=cups-web-app-$tag-windows-$arch-setup",
+            "windows/installer/cups_web_app.iss"
           )
-          if (Test-Path $zhIsl) {
-            $isccArgs += "/DHasZhCN=1"
-          }
-          $isccArgs += "windows/installer/cups_web_app.iss"
           & $iscc @isccArgs
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
           Get-Item "staged-windows/cups-web-app-$tag-windows-$arch-setup.exe"
