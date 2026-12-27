@@ -12,6 +12,7 @@ import '../../models/cups_models.dart';
 import '../../services/cups_api_client.dart';
 import '../../services/haptics.dart';
 import '../../services/native_bridge.dart';
+import '../../state/app_controller.dart';
 import '../app_glyphs.dart';
 
 String formatBytes(int bytes) {
@@ -659,6 +660,23 @@ class _AppPageScaffoldState extends State<AppPageScaffold> {
       body: widget.body,
     );
   }
+}
+
+/// Asks the user to confirm before a print job is actually submitted,
+/// honoring the "打印确认" setting (on by default). Flows that already
+/// confirm on their own skip this. Returns `true` when printing may proceed.
+Future<bool> confirmPrintSubmission(
+  BuildContext context, {
+  required AppController controller,
+  String message = '确定提交打印任务吗？',
+}) async {
+  if (!controller.themeSettings.confirmBeforePrint) return true;
+  return showConfirmDialog(
+    context: context,
+    title: '确认打印',
+    message: message,
+    confirmLabel: '打印',
+  );
 }
 
 Future<bool> showConfirmDialog({

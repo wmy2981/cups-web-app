@@ -252,6 +252,27 @@ class _SettingsPageState extends State<SettingsPage>
                 ],
               ),
 
+              // Printing
+              generateSection(
+                title: '打印',
+                items: [
+                  FlListItem.toggle(
+                    leading: const AppIconBadge(
+                      icon: AppIcons.printer,
+                      tone: GlyphTone.connection,
+                    ),
+                    title: const Text('打印确认'),
+                    subtitle: const Text('提交打印任务前弹窗确认'),
+                    value: theme.confirmBeforePrint,
+                    onChanged: (v) async {
+                      await controller.updateTheme(
+                        theme.copyWith(confirmBeforePrint: v),
+                      );
+                    },
+                  ),
+                ],
+              ),
+
               // Notifications
               generateSection(
                 title: '通知',
@@ -400,56 +421,11 @@ class _SettingsPageState extends State<SettingsPage>
                 ],
               ),
 
-              // About & Release Update Check
+              // About (update check lives on the About page)
               generateSection(
                 title: '关于',
                 last: true,
                 items: [
-                  FlListItem(
-                    leading: const AppIconBadge(
-                      icon: AppIcons.download,
-                      tone: GlyphTone.connection,
-                    ),
-                    title: Text(
-                      controller.appUpdateInfo?.hasUpdate == true
-                          ? '发现新版本'
-                          : '检查更新',
-                    ),
-                    subtitle: Text(
-                      controller.checkingAppUpdate
-                          ? '正在检测 GitHub Release…'
-                          : controller.appUpdateInfo != null
-                          ? (controller.appUpdateInfo!.hasUpdate
-                                ? '最新版本 ${controller.appUpdateInfo!.latestVersion}（当前 $appCurrentVersion）'
-                                : '当前已是最新版本（$appCurrentVersion）')
-                          : (controller.appUpdateError != null
-                                ? '${controller.appUpdateError}（点击重试）'
-                                : '基于 GitHub Release 检测 App 更新'),
-                    ),
-                    trailing: controller.checkingAppUpdate
-                        ? const ActivityIndicator(size: 18)
-                        : controller.appUpdateInfo?.hasUpdate == true
-                        ? StatusPill(
-                            label: controller.appUpdateInfo!.latestVersion,
-                            tone: StatusTone.accent,
-                          )
-                        : controller.appUpdateInfo != null
-                        ? const StatusPill(
-                            label: '最新',
-                            tone: StatusTone.success,
-                          )
-                        : const AppIcon(AppIcons.refresh),
-                    onTap: controller.checkingAppUpdate
-                        ? null
-                        : () {
-                            final info = controller.appUpdateInfo;
-                            if (info != null && info.hasUpdate) {
-                              showAppUpdateDialog(context, info);
-                            } else {
-                              runAppUpdateCheck(context, controller);
-                            }
-                          },
-                  ),
                   FlListItem.open(
                     leading: const AppIconBadge(
                       icon: AppIcons.info,

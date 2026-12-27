@@ -1721,6 +1721,13 @@ class _ReprintSheetState extends State<_ReprintSheet> {
       showAppToast(context, '请先选择打印机', level: BannerLevel.warning);
       return;
     }
+    if (!await confirmPrintSubmission(
+      context,
+      controller: c,
+      message: '确定重新打印「${widget.record.filename}」吗？',
+    )) {
+      return;
+    }
     setState(() => _submitting = true);
     try {
       final res = await client.reprintRecord(

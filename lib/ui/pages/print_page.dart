@@ -313,6 +313,16 @@ class _PrintPageState extends State<PrintPage> {
 
   Future<void> _handlePrintAll() async {
     AppHaptics.medium();
+    final printer = c.selectedPrinterInfo?.name ?? '';
+    if (!await confirmPrintSubmission(
+      context,
+      controller: c,
+      message:
+          '将${c.queue.length > 1 ? '依次提交 ${c.queue.length} 个文件' : '提交当前队列'}'
+          '${printer.isEmpty ? '' : '到「$printer」'}进行打印，确定继续吗？',
+    ) || !mounted) {
+      return;
+    }
     final res = await c.printAllPending();
     if (!mounted) return;
     if (res.preprocessStatus.isNotEmpty) {
@@ -350,6 +360,16 @@ class _PrintPageState extends State<PrintPage> {
 
   Future<void> _handlePrintSingle(QueuedFileItem item) async {
     AppHaptics.medium();
+    final printer = c.selectedPrinterInfo?.name ?? '';
+    if (!await confirmPrintSubmission(
+      context,
+      controller: c,
+      message:
+          '确定打印「${item.filename}」'
+          '${printer.isEmpty ? '' : '（$printer）'}吗？',
+    ) || !mounted) {
+      return;
+    }
     try {
       final res = await c.printSingleItem(item);
       if (!mounted) return;
@@ -2626,6 +2646,16 @@ class _TextPrintSheetState extends State<_TextPrintSheet> {
     if (c.printSettings.printerUri.isEmpty) {
       showAppToast(context, '请先选择打印机', level: BannerLevel.warning);
       return;
+    }
+    if (!allowFontFallback) {
+      // The font-fallback retry already went through the missing-fonts dialog.
+      if (!await confirmPrintSubmission(
+        context,
+        controller: c,
+        message: '确定立即打印这段文本吗？',
+      ) || !mounted) {
+        return;
+      }
     }
     final client = c.api;
     if (client == null) return;

@@ -12,6 +12,7 @@ import '../widgets/flclash_list_item.dart';
 const String _aboutAppRepoUrl = 'https://github.com/wmy2981/cups-web-app';
 const String _aboutUpstreamRepoUrl = 'https://github.com/hanxi/cups-web';
 const String _aboutPrismUiUrl = 'https://github.com/chen08209/prism_ui';
+const String _aboutDonateUrl = 'https://afdian.com/a/wmy2981';
 
 /// Shows an update result dialog with release notes and a download button.
 Future<void> showAppUpdateDialog(
@@ -282,7 +283,27 @@ class AboutPage extends StatelessWidget {
           ],
           const SizedBox(height: 20),
           generateSection(
-            title: '更多',
+            title: '支持',
+            items: [
+              FlListItem(
+                leading: const AppIconBadge(
+                  icon: AppIcons.donate,
+                  tone: GlyphTone.connection,
+                ),
+                title: const Text('捐赠'),
+                subtitle: const Text(
+                  'afdian.com/a/wmy2981',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                trailing: const AppIcon(AppIcons.externalLink),
+                onTap: () => _openUrl(context, _aboutDonateUrl),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+         generateSection(
+           title: '更多',
             last: true,
             items: [
               FlListItem(

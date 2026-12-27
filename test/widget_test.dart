@@ -35,12 +35,24 @@ void main() {
       expect(defaults.useDynamicColor, isTrue);
       expect(defaults.themeMode, ThemeMode.system);
       expect(defaults.hapticEnabled, isTrue);
+      expect(defaults.confirmBeforePrint, isTrue);
 
       final roundTripped = ThemeSettings.fromJson(defaults.toJson());
       expect(roundTripped.liquidGlass, LiquidGlassOption.off);
       expect(roundTripped.useDynamicColor, isTrue);
       expect(roundTripped.themeMode, ThemeMode.system);
       expect(roundTripped.colorStyle, defaults.colorStyle);
+      expect(
+        ThemeSettings.fromJson(
+          defaults.copyWith(confirmBeforePrint: false).toJson(),
+        ).confirmBeforePrint,
+        isFalse,
+      );
+      expect(
+        ThemeSettings.fromJson(const {'hapticEnabled': false}).confirmBeforePrint,
+        isTrue,
+        reason: 'older stored settings fall back to confirmation on',
+      );
 
       const notifDefaults = NotificationSettings();
       expect(notifDefaults.enabled, isTrue);
@@ -720,6 +732,12 @@ void main() {
       await tester.tap(find.text('CUPS Web'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('捐赠'), findsOneWidget);
+      expect(find.text('检查更新'), findsOneWidget);
+
+      await tester.drag(find.byType(ListView).last, const Offset(0, -600));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('App 仓库'), findsOneWidget);
       expect(find.text('上游项目'), findsOneWidget);
     });
@@ -1341,6 +1359,61 @@ void main() {
         expect(find.byType(PopupMenu), findsNothing);
       },
     );
+
+    testWidgets('print confirmation dialog honors the print confirm setting', (
+      tester,
+    ) async {
+      final tmpDir = Directory.systemTemp.createTempSync('cups_web_pconfirm_');
+      addTearDown(() => tmpDir.deleteSync(recursive: true));
+
+      final samplePdf = File('${tmpDir.path}/contract.pdf')
+        ..writeAsBytesSync([0x25, 0x50, 0x44, 0x46]);
+      final ctrl = AppController(
+        storage: LocalStorageService(overrideDirectory: tmpDir.path),
+      );
+      ctrl.addNativeFilesToQueue([
+        NativeFileInfo(
+          path: samplePdf.path,
+          filename: 'contract.pdf',
+          mimeType: 'application/pdf',
+          sizeBytes: 4,
+          source: 'picker',
+        ),
+      ]);
+
+      await tester.pumpWidget(CupsWebApp(controller: ctrl));
+      await tester.pump();
+
+      Future<void> tapPrintNow() async {
+        await tester.tap(find.text('contract.pdf'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.tap(find.text('立即打印'));
+        await tester.pump();
+        // The menu runs its exit animation before invoking the item callback.
+        await tester.pump(const Duration(milliseconds: 600));
+        await tester.pump(const Duration(milliseconds: 600));
+      }
+
+      // On by default: the job must not be submitted until confirmed.
+      await tapPrintNow();
+      expect(find.text('确认打印'), findsOneWidget);
+      expect(find.text('取消'), findsOneWidget);
+
+      await tester.tap(find.text('取消'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('确认打印'), findsNothing);
+      expect(ctrl.queue, hasLength(1));
+
+      // Turned off: no dialog at all.
+      // Set directly: updateTheme persists via real async IO, which FakeAsync
+      // cannot drive to completion.
+      ctrl.themeSettings = ctrl.themeSettings.copyWith(confirmBeforePrint: false);
+      await tester.pump();
+      await tapPrintNow();
+      expect(find.text('确认打印'), findsNothing);
+    });
 
     testWidgets(
       'desktop side sheet shows only close action without redundant back button',

@@ -42,6 +42,7 @@ abstract final class AppIcons {
   static const IconData repo = LucideIcons.gitBranch;
   static const IconData github = LucideIcons.folderGit2;
   static const IconData externalLink = LucideIcons.externalLink;
+  static const IconData donate = LucideIcons.heart;
   static const IconData bell = LucideIcons.bell;
 
   // Common UI chrome controls aligned with Lucide.

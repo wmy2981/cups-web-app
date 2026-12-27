@@ -43,6 +43,7 @@ class ThemeSettings {
     this.liquidGlass = LiquidGlassOption.off,
     this.pureBlackDark = false,
     this.hapticEnabled = true,
+    this.confirmBeforePrint = true,
     this.sidebarExpanded = true,
     this.floatingNavigationBar = true,
     this.tabAnimation = TabAnimationOption.slide,
@@ -56,6 +57,8 @@ class ThemeSettings {
   final LiquidGlassOption liquidGlass;
   final bool pureBlackDark;
   final bool hapticEnabled;
+  /// Ask for confirmation in a dialog before a print job is submitted.
+  final bool confirmBeforePrint;
   final bool sidebarExpanded;
   final bool floatingNavigationBar;
   final TabAnimationOption tabAnimation;
@@ -71,6 +74,7 @@ class ThemeSettings {
     LiquidGlassOption? liquidGlass,
     bool? pureBlackDark,
     bool? hapticEnabled,
+    bool? confirmBeforePrint,
     bool? sidebarExpanded,
     bool? floatingNavigationBar,
     TabAnimationOption? tabAnimation,
@@ -84,6 +88,7 @@ class ThemeSettings {
       liquidGlass: liquidGlass ?? this.liquidGlass,
       pureBlackDark: pureBlackDark ?? this.pureBlackDark,
       hapticEnabled: hapticEnabled ?? this.hapticEnabled,
+      confirmBeforePrint: confirmBeforePrint ?? this.confirmBeforePrint,
       sidebarExpanded: sidebarExpanded ?? this.sidebarExpanded,
       floatingNavigationBar:
           floatingNavigationBar ?? this.floatingNavigationBar,
@@ -100,6 +105,7 @@ class ThemeSettings {
     'liquidGlass': liquidGlass.name,
     'pureBlackDark': pureBlackDark,
     'hapticEnabled': hapticEnabled,
+    'confirmBeforePrint': confirmBeforePrint,
     'sidebarExpanded': sidebarExpanded,
     'floatingNavigationBar': floatingNavigationBar,
     'tabAnimation': tabAnimation.name,
@@ -122,6 +128,7 @@ class ThemeSettings {
       liquidGlass: LiquidGlassOption.fromName(json['liquidGlass'] as String?),
       pureBlackDark: json['pureBlackDark'] as bool? ?? false,
       hapticEnabled: json['hapticEnabled'] as bool? ?? true,
+      confirmBeforePrint: json['confirmBeforePrint'] as bool? ?? true,
       sidebarExpanded: json['sidebarExpanded'] as bool? ?? true,
       floatingNavigationBar: json['floatingNavigationBar'] as bool? ?? true,
       tabAnimation: TabAnimationOption.fromName(
