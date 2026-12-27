@@ -47,16 +47,24 @@ final class _OptionsAction<T> extends _FlListItemAction {
   const _OptionsAction({
     required this.options,
     required this.textBuilder,
+    this.valueTextBuilder,
+    this.subtitleBuilder,
     required this.value,
     required this.onChanged,
     required this.sectionStarts,
+    this.maxVisibleItems,
+    required this.enabled,
   });
 
   final List<T> options;
   final T value;
   final String Function(T value) textBuilder;
+  final String Function(T value)? valueTextBuilder;
+  final String? Function(T value)? subtitleBuilder;
   final ValueChanged<T> onChanged;
   final Set<T> sectionStarts;
+  final int? maxVisibleItems;
+  final bool enabled;
 }
 
 final class _InputAction extends _FlListItemAction {
@@ -137,8 +145,12 @@ class FlListItem<T> extends StatelessWidget {
     required List<T> options,
     required T value,
     required String Function(T value) textBuilder,
+    String Function(T value)? valueTextBuilder,
+    String? Function(T value)? subtitleBuilder,
     required ValueChanged<T> onChanged,
     Set<T> sectionStarts = const {},
+    int? maxVisibleItems,
+    bool enabled = true,
     this.horizontalTitleGap,
     this.minTileHeight,
     this.minVerticalPadding,
@@ -148,8 +160,12 @@ class FlListItem<T> extends StatelessWidget {
          options: options,
          value: value,
          textBuilder: textBuilder,
+         valueTextBuilder: valueTextBuilder,
+         subtitleBuilder: subtitleBuilder,
          onChanged: onChanged,
          sectionStarts: sectionStarts,
+         maxVisibleItems: maxVisibleItems,
+         enabled: enabled,
        ),
        trailing = null,
        onTap = null;
@@ -386,6 +402,30 @@ class FlListItem<T> extends StatelessWidget {
         );
       case final _OptionsAction options:
         final optionsDelegate = options as _OptionsAction<T>;
+        final displayLabel =
+            (optionsDelegate.valueTextBuilder ?? optionsDelegate.textBuilder)(
+              optionsDelegate.value,
+            );
+        if (!optionsDelegate.enabled || optionsDelegate.options.isEmpty) {
+          return _buildRow(
+            context,
+            position: position,
+            trailingInset: OptionsValueButton.endInset,
+            trailing: OptionsValueButton(
+              label: displayLabel,
+              onPressed: null,
+            ),
+          );
+        }
+        final hasSubtitles =
+            optionsDelegate.subtitleBuilder != null &&
+            optionsDelegate.options.any((o) {
+              final s = optionsDelegate.subtitleBuilder!(o);
+              return s != null && s.isNotEmpty;
+            });
+        final effectiveMaxVisible =
+            optionsDelegate.maxVisibleItems ??
+            (!hasSubtitles && optionsDelegate.options.length > 8 ? 8 : null);
         PopupOpen? openMenu;
         return _buildRow(
           context,
@@ -394,13 +434,13 @@ class FlListItem<T> extends StatelessWidget {
             AppHaptics.selection();
             openMenu?.call();
           },
-          trailingInset: _OptionsValueButton.endInset,
+          trailingInset: OptionsValueButton.endInset,
           trailing: PopupAnchor(
             bare: true,
             targetBuilder: (open) {
               openMenu = open;
-              return _OptionsValueButton(
-                label: optionsDelegate.textBuilder(optionsDelegate.value),
+              return OptionsValueButton(
+                label: displayLabel,
                 onPressed: () {
                   AppHaptics.selection();
                   open();
@@ -408,10 +448,12 @@ class FlListItem<T> extends StatelessWidget {
               );
             },
             popupBuilder: (_) => PopupMenu(
+              maxVisibleItems: effectiveMaxVisible,
               items: [
                 for (final option in optionsDelegate.options)
                   PopupMenuItem(
                     label: optionsDelegate.textBuilder(option),
+                    subtitle: optionsDelegate.subtitleBuilder?.call(option),
                     checked: option == optionsDelegate.value,
                     section: optionsDelegate.sectionStarts.contains(option)
                         ? const PopupMenuSection()
@@ -471,14 +513,22 @@ class FlListItem<T> extends StatelessWidget {
 
 const _optionsValueMaxWidth = 160.0;
 
-class _OptionsValueButton extends StatelessWidget {
-  const _OptionsValueButton({required this.label, required this.onPressed});
+/// Native prism_ui inline dropdown trigger matching `FlListItem.options`
+/// (Settings > Appearance > Color Style). Reusable inside dialogs and rows.
+class OptionsValueButton extends StatelessWidget {
+  const OptionsValueButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.maxWidth = _optionsValueMaxWidth,
+  });
 
   static const _padding = 8.0;
   static const endInset = _padding + 5.7;
 
   final String label;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
+  final double maxWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -495,9 +545,7 @@ class _OptionsValueButton extends StatelessWidget {
         children: [
           Flexible(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: _optionsValueMaxWidth,
-              ),
+              constraints: BoxConstraints(maxWidth: maxWidth),
               child: PopupValueText(
                 label,
                 alignment: AlignmentDirectional.centerEnd,

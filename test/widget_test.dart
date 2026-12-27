@@ -9,15 +9,18 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:prism_ui/icons/icons.dart';
 import 'package:prism_ui/prism_ui.dart';
 
 import 'package:cups_web_app/main.dart';
 import 'package:cups_web_app/models/cups_models.dart';
 import 'package:cups_web_app/models/server_profile.dart';
 import 'package:cups_web_app/services/app_logger.dart';
+import 'package:cups_web_app/services/app_update_service.dart';
 import 'package:cups_web_app/services/cups_api_client.dart';
 import 'package:cups_web_app/services/local_storage.dart';
 import 'package:cups_web_app/services/native_bridge.dart';
+import 'package:cups_web_app/services/supported_files.dart';
 import 'package:cups_web_app/state/app_controller.dart';
 import 'package:cups_web_app/ui/app_glyphs.dart';
 import 'package:cups_web_app/ui/app_l10n.dart';
@@ -1383,7 +1386,7 @@ void main() {
       },
     );
 
-    testWidgets('scan device selection opens option picker sheet drawer', (
+    testWidgets('scan device selection opens native prism_ui PopupMenu', (
       tester,
     ) async {
       final tmpDir = Directory.systemTemp.createTempSync('cups_web_scan_');
@@ -1405,12 +1408,226 @@ void main() {
 
       await tester.tap(find.text('选择扫描仪'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 500));
 
-      expect(find.byType(PopupMenu), findsNothing);
+      expect(find.byType(PopupMenu), findsOneWidget);
       expect(find.text('HP LaserJet M1136'), findsOneWidget);
       expect(find.text('Canon MF232'), findsOneWidget);
-      expect(find.byTooltip('关闭'), findsOneWidget);
+    });
+
+    testWidgets(
+      'mobile bottom sheet hides close button and relies on swipe dismissal',
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final tmpDir = Directory.systemTemp.createTempSync('cups_web_mobile_sheet_');
+        addTearDown(() => tmpDir.deleteSync(recursive: true));
+
+        final ctrl = AppController(
+          storage: LocalStorageService(overrideDirectory: tmpDir.path),
+        );
+        await tester.pumpWidget(CupsWebApp(controller: ctrl));
+        await tester.pump();
+
+        // Switch to Settings and open Add Server bottom sheet on mobile.
+        await tester.tap(find.text('设置').first);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        await tester.tap(find.byTooltip('添加服务器'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 450));
+
+        expect(find.text('添加服务器'), findsWidgets);
+        expect(find.byTooltip('关闭'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'floating mobile dock updates glyph fill state on tab change',
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final tmpDir = Directory.systemTemp.createTempSync('cups_web_dock_fill_');
+        addTearDown(() => tmpDir.deleteSync(recursive: true));
+
+        final ctrl = AppController(
+          storage: LocalStorageService(overrideDirectory: tmpDir.path),
+        );
+        await tester.pumpWidget(CupsWebApp(controller: ctrl));
+        await tester.pump();
+
+        NavigationDock dock() =>
+            tester.widget<NavigationDock>(find.byType(NavigationDock));
+
+        bool hasBody(Glyph g) =>
+            g.shapes.any((s) => s.role == GlyphRole.body);
+
+        // Initially tab 0 (打印) is filled and others are outlined.
+        expect(hasBody(dock().destinations[0].glyph), isTrue);
+        expect(hasBody(dock().destinations[1].glyph), isFalse);
+        expect(hasBody(dock().destinations[2].glyph), isFalse);
+        expect(hasBody(dock().destinations[3].glyph), isFalse);
+
+        // Switch to 设置 tab.
+        await tester.tap(find.text('设置').first);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        expect(hasBody(dock().destinations[0].glyph), isFalse);
+        expect(hasBody(dock().destinations.last.glyph), isTrue);
+      },
+    );
+  });
+
+  group('SupportedPrintFiles upstream alignment', () {
+    test('accepts upstream-supported printable formats and rejects unknown ones', () {
+      for (final name in const [
+        'invoice.pdf',
+        'receipt.OFD',
+        'report.doc',
+        'report.docx',
+        'sheet.xls',
+        'sheet.xlsx',
+        'deck.ppt',
+        'deck.pptx',
+        'photo.jpg',
+        'photo.JPEG',
+        'scan.png',
+        'anim.gif',
+        'pic.webp',
+        'pic.heic',
+        'notes.txt',
+        'readme.md',
+        'page.html',
+      ]) {
+        expect(
+          SupportedPrintFiles.isPrintable(filename: name),
+          isTrue,
+          reason: '$name should be accepted',
+        );
+      }
+
+      for (final name in const [
+        'archive.zip',
+        'installer.apk',
+        'movie.mp4',
+        'music.mp3',
+        'program.exe',
+        'raw.bin',
+        'database.sqlite',
+      ]) {
+        expect(
+          SupportedPrintFiles.isPrintable(filename: name),
+          isFalse,
+          reason: '$name should be rejected',
+        );
+      }
+
+      // Extensionless files fall back to MIME type.
+      expect(
+        SupportedPrintFiles.isPrintable(
+          filename: 'document',
+          mimeType: 'application/pdf',
+        ),
+        isTrue,
+      );
+      expect(
+        SupportedPrintFiles.isPrintable(
+          filename: 'blob',
+          mimeType: 'application/octet-stream',
+        ),
+        isFalse,
+      );
+    });
+
+    test('AppController filters unsupported files before adding to queue', () {
+      final tmpDir = Directory.systemTemp.createTempSync('cups_web_filter_');
+      addTearDown(() => tmpDir.deleteSync(recursive: true));
+
+      final ctrl = AppController(
+        storage: LocalStorageService(overrideDirectory: tmpDir.path),
+      );
+      final banners = <String>[];
+      ctrl.onBanner = (msg, _) => banners.add(msg);
+
+      ctrl.addNativeFilesToQueue(const [
+        NativeFileInfo(path: '/tmp/a.pdf', filename: 'a.pdf'),
+        NativeFileInfo(path: '/tmp/b.apk', filename: 'b.apk'),
+      ], notifyBanner: true);
+
+      expect(ctrl.queue, hasLength(1));
+      expect(ctrl.queue.single.filename, 'a.pdf');
+      expect(banners.last, contains('b.apk'));
+
+      ctrl.addNativeFilesToQueue(const [
+        NativeFileInfo(path: '/tmp/c.zip', filename: 'c.zip'),
+      ], notifyBanner: true);
+
+      expect(ctrl.queue, hasLength(1));
+      expect(banners.last, contains('不支持的文件格式'));
+    });
+  });
+
+  group('AppUpdateService GitHub Release check', () {
+    test('compareSemVer handles v-prefix, build metadata and prereleases', () {
+      expect(compareSemVer('v0.6.4', 'v0.6.3'), greaterThan(0));
+      expect(compareSemVer('v0.6.3', '0.6.3+14'), 0);
+      expect(compareSemVer('v0.6.3', 'v0.7.0'), lessThan(0));
+      expect(compareSemVer('v1.0.0', 'v1.0.0-rc.1'), greaterThan(0));
+      expect(compareSemVer('v1.0.0-beta.2', 'v1.0.0-beta.1'), greaterThan(0));
+    });
+
+    test('detects newer and up-to-date GitHub releases', () async {
+      final newerClient = MockClient((req) async {
+        expect(req.url.toString(), appLatestReleaseApiUrl);
+        return http.Response(
+          jsonEncode({
+            'tag_name': 'v0.7.0',
+            'name': 'v0.7.0',
+            'html_url': 'https://github.com/wmy2981/cups-web-app/releases/tag/v0.7.0',
+            'body': '新增自动更新检测',
+            'published_at': '2026-12-28T08:00:00Z',
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+
+      final newer = await AppUpdateService.checkLatestRelease(
+        httpClient: newerClient,
+        currentVersion: 'v0.6.3',
+      );
+      expect(newer.hasUpdate, isTrue);
+      expect(newer.latestVersion, 'v0.7.0');
+      expect(newer.releaseNotes, '新增自动更新检测');
+
+      final sameClient = MockClient(
+        (_) async => http.Response(
+          jsonEncode({
+            'tag_name': 'v0.6.3',
+            'html_url': 'https://github.com/wmy2981/cups-web-app/releases/tag/v0.6.3',
+          }),
+          200,
+        ),
+      );
+      final same = await AppUpdateService.checkLatestRelease(
+        httpClient: sameClient,
+        currentVersion: 'v0.6.3',
+      );
+      expect(same.hasUpdate, isFalse);
     });
   });
 }

@@ -250,6 +250,7 @@ class NativeBridge {
   Future<List<NativeFileInfo>> pickFiles({
     bool allowMultiple = true,
     List<String> mimeTypes = const ['*/*'],
+    List<String>? allowedExtensions,
   }) async {
     try {
       final result = await _methodChannel.invokeMethod<List<dynamic>>(
@@ -265,7 +266,10 @@ class NativeBridge {
       }
     } on MissingPluginException {
       if (_isWindows) {
-        return _pickFilesWindows(allowMultiple: allowMultiple);
+        return _pickFilesWindows(
+          allowMultiple: allowMultiple,
+          allowedExtensions: allowedExtensions,
+        );
       }
     }
     return const [];
@@ -710,14 +714,16 @@ class NativeBridge {
 
   Future<List<NativeFileInfo>> _pickFilesWindows({
     required bool allowMultiple,
+    List<String>? allowedExtensions,
   }) async {
+    final filter = _buildWindowsFilter(allowedExtensions);
     final script =
         '''
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 Add-Type -AssemblyName System.Windows.Forms
 \$dlg = New-Object System.Windows.Forms.OpenFileDialog
 \$dlg.Multiselect = \$${allowMultiple ? 'true' : 'false'}
-\$dlg.Filter = 'All Files (*.*)|*.*|PDF (*.pdf)|*.pdf|Images (*.png;*.jpg;*.jpeg;*.webp)|*.png;*.jpg;*.jpeg;*.webp|Documents (*.doc;*.docx;*.xls;*.xlsx;*.ppt;*.pptx;*.txt)|*.doc;*.docx;*.xls;*.xlsx;*.ppt;*.pptx;*.txt'
+\$dlg.Filter = '$filter'
 if (\$dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
   foreach (\$f in \$dlg.FileNames) { [Console]::WriteLine(\$f) }
 }
@@ -809,20 +815,43 @@ if (\$dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
     }
   }
 
+  String _buildWindowsFilter(List<String>? allowedExtensions) {
+    if (allowedExtensions != null && allowedExtensions.isNotEmpty) {
+      final clean = [
+        for (final raw in allowedExtensions)
+          raw.trim().toLowerCase().replaceFirst(RegExp(r'^\.+'), ''),
+      ].where((e) => RegExp(r'^[a-z0-9]+$').hasMatch(e)).toSet().toList();
+      if (clean.isNotEmpty) {
+        final pattern = clean.map((e) => '*.$e').join(';');
+        return 'Supported Files ($pattern)|$pattern';
+      }
+    }
+    return 'Supported Files (*.pdf;*.ofd;*.doc;*.docx;*.xls;*.xlsx;*.ppt;*.pptx;*.jpg;*.jpeg;*.png;*.gif;*.webp;*.bmp;*.tif;*.tiff;*.heic;*.heif;*.txt;*.md;*.html;*.htm)|*.pdf;*.ofd;*.doc;*.docx;*.xls;*.xlsx;*.ppt;*.pptx;*.jpg;*.jpeg;*.png;*.gif;*.webp;*.bmp;*.tif;*.tiff;*.heic;*.heif;*.txt;*.md;*.html;*.htm|All Files (*.*)|*.*';
+  }
+
   String _guessMimeType(String path) {
     final ext = p.extension(path).toLowerCase();
     return switch (ext) {
       '.pdf' => 'application/pdf',
+      '.ofd' => 'application/ofd',
       '.png' => 'image/png',
       '.jpg' || '.jpeg' => 'image/jpeg',
       '.webp' => 'image/webp',
       '.gif' => 'image/gif',
       '.bmp' => 'image/bmp',
+      '.tif' || '.tiff' => 'image/tiff',
+      '.heic' => 'image/heic',
+      '.heif' => 'image/heif',
       '.txt' => 'text/plain',
+      '.md' => 'text/markdown',
+      '.html' || '.htm' => 'text/html',
+      '.doc' => 'application/msword',
       '.docx' =>
         'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      '.xls' => 'application/vnd.ms-excel',
       '.xlsx' =>
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      '.ppt' => 'application/vnd.ms-powerpoint',
       '.pptx' =>
         'application/vnd.openxmlformats-officedocument.presentationml.presentation',
       _ => 'application/octet-stream',

@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:prism_ui/prism_ui.dart';
 
 import '../../models/server_profile.dart';
+import '../../services/app_update_service.dart';
 import '../../services/haptics.dart';
 import '../../services/native_bridge.dart';
 import '../../state/app_controller.dart';
@@ -14,8 +15,6 @@ import '../widgets/flclash_list_item.dart';
 import 'about_page.dart';
 import 'log_viewer_page.dart';
 import 'theme_page.dart';
-
-const String _appVersion = 'v0.6.3';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key, required this.controller});
@@ -401,11 +400,56 @@ class _SettingsPageState extends State<SettingsPage>
                 ],
               ),
 
-              // About (repository links live inside AboutPage)
+              // About & Release Update Check
               generateSection(
                 title: '关于',
                 last: true,
                 items: [
+                  FlListItem(
+                    leading: const AppIconBadge(
+                      icon: AppIcons.download,
+                      tone: GlyphTone.connection,
+                    ),
+                    title: Text(
+                      controller.appUpdateInfo?.hasUpdate == true
+                          ? '发现新版本'
+                          : '检查更新',
+                    ),
+                    subtitle: Text(
+                      controller.checkingAppUpdate
+                          ? '正在检测 GitHub Release…'
+                          : controller.appUpdateInfo != null
+                          ? (controller.appUpdateInfo!.hasUpdate
+                                ? '最新版本 ${controller.appUpdateInfo!.latestVersion}（当前 $appCurrentVersion）'
+                                : '当前已是最新版本（$appCurrentVersion）')
+                          : (controller.appUpdateError != null
+                                ? '${controller.appUpdateError}（点击重试）'
+                                : '基于 GitHub Release 检测 App 更新'),
+                    ),
+                    trailing: controller.checkingAppUpdate
+                        ? const ActivityIndicator(size: 18)
+                        : controller.appUpdateInfo?.hasUpdate == true
+                        ? StatusPill(
+                            label: controller.appUpdateInfo!.latestVersion,
+                            tone: StatusTone.accent,
+                          )
+                        : controller.appUpdateInfo != null
+                        ? const StatusPill(
+                            label: '最新',
+                            tone: StatusTone.success,
+                          )
+                        : const AppIcon(AppIcons.refresh),
+                    onTap: controller.checkingAppUpdate
+                        ? null
+                        : () {
+                            final info = controller.appUpdateInfo;
+                            if (info != null && info.hasUpdate) {
+                              showAppUpdateDialog(context, info);
+                            } else {
+                              runAppUpdateCheck(context, controller);
+                            }
+                          },
+                  ),
                   FlListItem.open(
                     leading: const AppIconBadge(
                       icon: AppIcons.info,
@@ -415,15 +459,20 @@ class _SettingsPageState extends State<SettingsPage>
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       spacing: 6,
-                      children: const [
+                      children: [
                         StatusPill(
-                          label: _appVersion,
+                          label: controller.appUpdateInfo?.hasUpdate == true
+                              ? '${controller.appUpdateInfo!.latestVersion} 可用'
+                              : appCurrentVersion,
                           tone: StatusTone.accent,
                         ),
-                        AppIcon(AppIcons.chevronForward),
+                        const AppIcon(AppIcons.chevronForward),
                       ],
                     ),
-                    builder: (_) => const AboutPage(version: _appVersion),
+                    builder: (_) => AboutPage(
+                      controller: controller,
+                      version: appCurrentVersion,
+                    ),
                   ),
                 ],
               ),
@@ -561,11 +610,12 @@ class _ServerEditorSheetState extends State<_ServerEditorSheet> {
       title: widget.existing == null ? '添加服务器' : '编辑服务器',
       loading: _testing,
       actions: [
-        IconButton(
-          tooltip: '关闭',
-          icon: const AppIcon(AppIcons.close),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
+        if (shouldShowSheetCloseButton(context))
+          IconButton(
+            tooltip: '关闭',
+            icon: const AppIcon(AppIcons.close),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
       ],
       body: AppContentView(
         children: [

@@ -127,11 +127,12 @@ class _LogViewerSheetState extends State<_LogViewerSheet> {
           ),
         ],
         actions: [
-          IconButton(
-            tooltip: '关闭',
-            icon: const AppIcon(AppIcons.close),
-            onPressed: () => Navigator.of(ctx).pop(),
-          ),
+          if (shouldShowSheetCloseButton(ctx))
+            IconButton(
+              tooltip: '关闭',
+              icon: const AppIcon(AppIcons.close),
+              onPressed: () => Navigator.of(ctx).pop(),
+            ),
         ],
         body: ListTextScope(
           scale: ListTextScale.compact,
@@ -358,11 +359,12 @@ class _LogViewerSheetState extends State<_LogViewerSheet> {
             ),
           ],
           actions: [
-            IconButton(
-              tooltip: '关闭',
-              icon: const AppIcon(AppIcons.close),
-              onPressed: () => Navigator.of(context).pop(),
-            ),
+            if (shouldShowSheetCloseButton(context))
+              IconButton(
+                tooltip: '关闭',
+                icon: const AppIcon(AppIcons.close),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
           ],
           body: AppContentView(
             children: [

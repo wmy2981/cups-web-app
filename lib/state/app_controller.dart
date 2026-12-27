@@ -8,10 +8,12 @@ import 'package:prism_ui/prism_ui.dart';
 import '../models/cups_models.dart';
 import '../models/server_profile.dart';
 import '../services/app_logger.dart';
+import '../services/app_update_service.dart';
 import '../services/cups_api_client.dart';
 import '../services/haptics.dart';
 import '../services/local_storage.dart';
 import '../services/native_bridge.dart';
+import '../services/supported_files.dart';
 
 typedef BannerCallback = void Function(String message, BannerLevel level);
 
@@ -37,9 +39,11 @@ class AppController extends ChangeNotifier {
   AppController({
     LocalStorageService? storage,
     CupsApiClient Function(ServerProfile)? clientFactory,
+    Future<AppUpdateInfo> Function()? appUpdateChecker,
     AppLogger? logger,
   }) : _storage = storage ?? LocalStorageService(),
-       _logger = logger ?? AppLogger.instance {
+       _logger = logger ?? AppLogger.instance,
+       _appUpdateChecker = appUpdateChecker {
     _clientFactory =
         clientFactory ??
         ((p) => CupsApiClient(profile: p, logger: _logger));
@@ -48,6 +52,7 @@ class AppController extends ChangeNotifier {
   final LocalStorageService _storage;
   final AppLogger _logger;
   late final CupsApiClient Function(ServerProfile) _clientFactory;
+  final Future<AppUpdateInfo> Function()? _appUpdateChecker;
 
   AppLogger get logger => _logger;
 
@@ -124,6 +129,11 @@ class AppController extends ChangeNotifier {
   List<CatalogFont> fontCatalog = [];
   DocumentComponentStatus? documentComponent;
   List<ApiKeyEntry> apiKeys = [];
+
+  // App release update check (GitHub Releases)
+  AppUpdateInfo? appUpdateInfo;
+  bool checkingAppUpdate = false;
+  String? appUpdateError;
 
   int _idCounter = 0;
 
@@ -653,6 +663,29 @@ class AppController extends ChangeNotifier {
     await refreshServerOverview();
   }
 
+  Future<AppUpdateInfo?> checkAppUpdate({bool silent = false}) async {
+    if (checkingAppUpdate) return appUpdateInfo;
+    checkingAppUpdate = true;
+    if (!silent) appUpdateError = null;
+    notifyListeners();
+    try {
+      final info = await (_appUpdateChecker != null
+          ? _appUpdateChecker()
+          : AppUpdateService.checkLatestRelease(logger: _logger));
+      appUpdateInfo = info;
+      appUpdateError = null;
+      return info;
+    } catch (e) {
+      final msg = e.toString();
+      _logger.warn('UPDATE', '应用更新检测失败：$msg');
+      if (!silent) appUpdateError = msg;
+      return null;
+    } finally {
+      checkingAppUpdate = false;
+      notifyListeners();
+    }
+  }
+
   Future<void> refreshServerOverview({bool silent = false}) async {
     final client = api;
     final profile = activeServer;
@@ -790,8 +823,35 @@ class AppController extends ChangeNotifier {
     bool notifyBanner = false,
   }) {
     if (files.isEmpty) return;
+    final partitioned = SupportedPrintFiles.partitionPrintable(files);
+    final accepted = partitioned.accepted;
+    final rejected = partitioned.rejected;
+    if (rejected.isNotEmpty) {
+      final names = SupportedPrintFiles.formatRejectedNames(rejected);
+      _logger.warn('QUEUE', '已忽略不支持的文件：$names');
+      // Remove temporary private copies created by share/open-with intake.
+      for (final f in rejected) {
+        if (f.source == 'share' || f.source == 'view') {
+          try {
+            final file = File(f.path);
+            if (file.existsSync()) file.deleteSync();
+          } catch (_) {}
+        }
+      }
+    }
+    if (accepted.isEmpty) {
+      if (notifyBanner && rejected.isNotEmpty) {
+        AppHaptics.warning();
+        final names = SupportedPrintFiles.formatRejectedNames(rejected);
+        _banner(
+          '不支持的文件格式：$names（仅支持${SupportedPrintFiles.printableFormatsHint}）',
+          BannerLevel.warning,
+        );
+      }
+      return;
+    }
     final added = <QueuedFileItem>[];
-    for (final f in files) {
+    for (final f in accepted) {
       final item = QueuedFileItem(
         id: 'q_${DateTime.now().microsecondsSinceEpoch}_${_idCounter++}',
         path: f.path,
@@ -811,11 +871,20 @@ class AppController extends ChangeNotifier {
     notifyListeners();
     _persist();
     if (notifyBanner) {
-      AppHaptics.success();
-      final msg = added.length == 1
-          ? '已加入队列：${added.first.filename}'
-          : '已加入 ${added.length} 个文件';
-      _banner(msg, BannerLevel.success);
+      if (rejected.isNotEmpty) {
+        AppHaptics.warning();
+        final names = SupportedPrintFiles.formatRejectedNames(rejected);
+        _banner(
+          '已加入 ${added.length} 个文件，已忽略不支持的文件：$names',
+          BannerLevel.warning,
+        );
+      } else {
+        AppHaptics.success();
+        final msg = added.length == 1
+            ? '已加入队列：${added.first.filename}'
+            : '已加入 ${added.length} 个文件';
+        _banner(msg, BannerLevel.success);
+      }
     }
   }
 
@@ -846,7 +915,11 @@ class AppController extends ChangeNotifier {
 
   Future<void> pickFilesToQueue() async {
     AppHaptics.selection();
-    final files = await NativeBridge.instance.pickFiles(allowMultiple: true);
+    final files = await NativeBridge.instance.pickFiles(
+      allowMultiple: true,
+      mimeTypes: SupportedPrintFiles.printablePickerMimeTypes,
+      allowedExtensions: SupportedPrintFiles.printableExtensionsList,
+    );
     if (files.isNotEmpty) {
       addNativeFilesToQueue(files, notifyBanner: true);
     }

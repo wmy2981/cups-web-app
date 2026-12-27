@@ -60,12 +60,12 @@ abstract final class AppIcons {
 /// `SidebarDestination`, `PopupMenuItem`, `IconButtonData`, and `Info`).
 abstract final class AppGlyphs {
   static const printer = Glyph([
-    GlyphPath(
-      'M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2',
-      role: GlyphRole.line,
-    ),
     GlyphPath('M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6', role: GlyphRole.line),
-    GlyphBox(6, 14, 18, 22, 1),
+    GlyphPath(
+      'M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2v-4H6z',
+    ),
+    GlyphCircle(18, 12, 0.85, role: GlyphRole.detail, solid: true),
+    GlyphBox(6, 14, 18, 22, 1, role: GlyphRole.line),
   ]);
 
   static const history = Glyph([
@@ -78,7 +78,8 @@ abstract final class AppGlyphs {
     GlyphPath('M17 3h2a2 2 0 0 1 2 2v2', role: GlyphRole.line),
     GlyphPath('M21 17v2a2 2 0 0 1-2 2h-2', role: GlyphRole.line),
     GlyphPath('M7 21H5a2 2 0 0 1-2-2v-2', role: GlyphRole.line),
-    GlyphPath('M7 12h10', role: GlyphRole.line),
+    GlyphBox(6.5, 6.5, 17.5, 17.5, 1.8),
+    GlyphPath('M8.5 12h7', role: GlyphRole.detail),
   ]);
 
   static const admin = Glyph([
@@ -98,9 +99,8 @@ abstract final class AppGlyphs {
       ' 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915'
       ' 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831'
       'A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915Z',
-      role: GlyphRole.line,
     ),
-    GlyphCircle(12, 12, 3, role: GlyphRole.line),
+    GlyphCircle(12, 12, 3, role: GlyphRole.detail),
   ]);
 
   static const add = Glyph([
@@ -243,6 +243,41 @@ abstract final class AppGlyphs {
 
   /// Returns the matching Lucide font [IconData] for a [Glyph], if mapped.
   static IconData? iconDataFor(Glyph glyph) => _iconDataByGlyph[glyph];
+
+  static final Map<Glyph, Glyph> _outlinedCache = {};
+
+  /// Returns a line-only variant of [glyph] so surfaces that always paint with
+  /// `fill: 1` (such as prism_ui's [NavigationDock]) can render unselected
+  /// destinations in their outlined state while selected destinations fill.
+  static Glyph outlinedOf(Glyph glyph) {
+    return _outlinedCache.putIfAbsent(glyph, () {
+      return Glyph(
+        [
+          for (final shape in glyph.shapes) _asLineShape(shape),
+        ],
+        matchTextDirection: glyph.matchTextDirection,
+      );
+    });
+  }
+
+  static GlyphShape _asLineShape(GlyphShape shape) {
+    if (shape.role == GlyphRole.line) return shape;
+    return switch (shape) {
+      GlyphBox(:final left, :final top, :final right, :final bottom, :final radius) =>
+        GlyphBox(left, top, right, bottom, radius, role: GlyphRole.line),
+      GlyphCircle(:final x, :final y, :final radius, :final solid) =>
+        GlyphCircle(x, y, radius, role: GlyphRole.line, solid: solid),
+      GlyphOval(:final left, :final top, :final right, :final bottom) =>
+        GlyphOval(left, top, right, bottom, role: GlyphRole.line),
+      GlyphArc(:final x, :final y, :final radius, :final start, :final sweep) =>
+        GlyphArc(x, y, radius, start, sweep, role: GlyphRole.line),
+      GlyphPath(:final data, :final solid) =>
+        GlyphPath(data, role: GlyphRole.line, solid: solid),
+      GlyphPolyline(:final vertices, :final closed) =>
+        GlyphPolyline(vertices, closed: closed, role: GlyphRole.line),
+      GlyphLink() => shape,
+    };
+  }
 }
 
 /// Renders a Lucide font [IconData] at the app's unified icon size while

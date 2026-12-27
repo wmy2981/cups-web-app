@@ -6,6 +6,25 @@
 
 ## [未发布]
 
+## [0.7.0] - 2026-12-27
+
+### 新增
+
+- **应用更新检查**：新增基于 GitHub Release 的客户端版本检测（`AppUpdateService`），支持语义化版本比较；设置页「关于」分组与关于页新增「检查更新」入口，发现新版本时弹窗展示发布时间与更新说明并支持一键前往下载，同时在版本徽标中提示可用更新。
+- **文件格式统一校验与过滤**：新增 `SupportedPrintFiles` 统一定义打印（PDF、OFD、Office、图片、纯文本）、发票与字体上传支持的文件格式；文件选择器支持按 MIME 类型与扩展名过滤（含 Windows 选择器筛选器），分享与打开方式入队时自动剔除不支持的文件、清理临时副本并给出提示。
+- **Android 独立通知图标与圆形启动图标**：新增专用单色通知小图标 `ic_notification.xml` 并应用于通知推送；补齐各分辨率 `ic_launcher_round.png` 圆形图标。
+
+### 优化与变更
+
+- **全应用菜单与选择器全面原生化**：移除旧版自定义下拉菜单路由，打印、任务、扫描、管理与预置等页面的选择器与行操作菜单统一改用 `prism_ui` 原生 `FlListItem.options`、`PopupAnchor` 与 `PopupMenu`（新增可复用的 `OptionsValueButton`，支持副标题、超长列表滚动与禁用态），交互体验与液态玻璃形变动画保持一致。
+- **证件拼版选图入口优化**：证件正反面选择改为直接提供文件选择与拍照入口，减少多余嵌套操作。
+- **底部导航栏图标双态**：新增 `AppGlyphs.outlinedOf`，移动端底部悬浮导航栏未选中项显示描边图标，选中项显示实心图标。
+- **Android 启动图标与快捷方式图标刷新**：优化自适应图标前景、单色层、各分辨率应用图标及长按快捷方式图标。
+
+### 修复
+
+- **抽屉关闭按钮冗余**：统一使用 `shouldShowSheetCloseButton` 判断关闭按钮显示时机，避免桌面端侧面板与非模态抽屉出现重复关闭入口。
+
 ## [0.6.3] - 2026-12-27
 
 ### 优化与变更
@@ -221,7 +240,10 @@
 - **主题与图标**：基于 `prism_ui` 构建，支持可配置主题样式（默认关闭液态玻璃、开启动态取色、深浅色跟随系统、开启触觉反馈），并配备自定义原生矢量图标与 Android 自适应图标。
 - **自动化工程流程**：配置 GitHub Actions CI 检查与基于语义化版本标签的多架构 Android APK 自动发行工作流。
 
-[未发布]: https://github.com/wmy2981/cups-web-app/compare/v0.6.1...HEAD
+[未发布]: https://github.com/wmy2981/cups-web-app/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/wmy2981/cups-web-app/compare/v0.6.3...v0.7.0
+[0.6.3]: https://github.com/wmy2981/cups-web-app/compare/v0.6.2...v0.6.3
+[0.6.2]: https://github.com/wmy2981/cups-web-app/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/wmy2981/cups-web-app/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/wmy2981/cups-web-app/compare/v0.5.3...v0.6.0
 [0.5.3]: https://github.com/wmy2981/cups-web-app/compare/v0.5.2...v0.5.3

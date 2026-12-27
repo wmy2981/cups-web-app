@@ -243,7 +243,7 @@ class _HomeShellState extends State<HomeShell> {
         final isDesktop =
             !kIsWeb &&
             (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
-        final hasSidebar = isDesktop || width > _maxMobileWidth;
+        final hasSidebar = width > _maxMobileWidth;
         final canExpand = width > _maxLaptopWidth || (isDesktop && width >= 760);
         final floatingBar = theme.floatingNavigationBar;
         final fade = theme.tabAnimation == TabAnimationOption.fade;
@@ -252,6 +252,15 @@ class _HomeShellState extends State<HomeShell> {
         final visibleTabs = _visibleTabIndices();
         final currentIndex = math.max(0, visibleTabs.indexOf(_selectedIndex));
         final dockDestinations = [
+          for (final (pos, index) in visibleTabs.indexed)
+            NavigationDockDestination(
+              glyph: pos == currentIndex
+                  ? _destinations[index].glyph
+                  : AppGlyphs.outlinedOf(_destinations[index].glyph),
+              label: _destinations[index].label,
+            ),
+        ];
+        final barDestinations = [
           for (final index in visibleTabs) _destinations[index],
         ];
         final sidebarDestinations = [
@@ -365,7 +374,7 @@ class _HomeShellState extends State<HomeShell> {
                     context: context,
                     child: NavigationBar(
                       destinations: [
-                        for (final (i, dest) in dockDestinations.indexed)
+                        for (final (i, dest) in barDestinations.indexed)
                           NavigationDestination(
                             icon: GlyphIcon(
                               dest.glyph,

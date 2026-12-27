@@ -10,6 +10,7 @@ import '../../services/native_bridge.dart';
 import '../../state/app_controller.dart';
 import '../app_glyphs.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/flclash_list_item.dart';
 
 typedef _UserFormData = ({
   String username,
@@ -575,11 +576,12 @@ class _AdminApiKeysSheetState extends State<_AdminApiKeysSheet> {
             icon: const AppIcon(AppIcons.refresh),
             onPressed: _refresh,
           ),
-          IconButton(
-            tooltip: '关闭',
-            icon: const AppIcon(AppIcons.close),
-            onPressed: () => Navigator.of(context).pop(),
-          ),
+          if (shouldShowSheetCloseButton(context))
+            IconButton(
+              tooltip: '关闭',
+              icon: const AppIcon(AppIcons.close),
+              onPressed: () => Navigator.of(context).pop(),
+            ),
         ],
         body: AppContentView(
           children: [
@@ -730,38 +732,48 @@ class _AdminUsersSheetState extends State<_AdminUsersSheet> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Builder(
-                          builder: (btnCtx) => AppTonalButton(
-                            label: protected
-                                ? '管理员'
-                                : (role == 'admin' ? '管理员' : '成员'),
-                            onPressed: protected
-                                ? null
-                                : () async {
-                                    final picked =
-                                        await showDropdownPicker<String>(
-                                          context: btnCtx,
-                                          options: const [
-                                            (
-                                              value: 'user',
-                                              label: '成员',
-                                              subtitle: '可打印、扫描并查看自己的任务',
-                                            ),
-                                            (
-                                              value: 'admin',
-                                              label: '管理员',
-                                              subtitle: '可管理用户、驱动、字体与系统配置',
-                                            ),
-                                          ],
-                                          selected: role,
-                                        );
-                                    if (picked != null && ctx.mounted) {
-                                      setDlgState(() => role = picked);
-                                    }
+                        alignment: Alignment.centerRight,
+                        child: protected
+                            ? const OptionsValueButton(
+                                label: '管理员',
+                                onPressed: null,
+                              )
+                            : PopupAnchor(
+                                bare: true,
+                                targetBuilder: (open) => OptionsValueButton(
+                                  label: role == 'admin' ? '管理员' : '成员',
+                                  onPressed: () {
+                                    AppHaptics.selection();
+                                    open();
                                   },
-                          ),
-                        ),
+                                ),
+                                popupBuilder: (_) => PopupMenu(
+                                  items: [
+                                    PopupMenuItem(
+                                      label: '成员',
+                                      subtitle: '可打印、扫描并查看自己的任务',
+                                      checked: role == 'user',
+                                      onPressed: () {
+                                        AppHaptics.selection();
+                                        if (ctx.mounted) {
+                                          setDlgState(() => role = 'user');
+                                        }
+                                      },
+                                    ),
+                                    PopupMenuItem(
+                                      label: '管理员',
+                                      subtitle: '可管理用户、驱动、字体与系统配置',
+                                      checked: role == 'admin',
+                                      onPressed: () {
+                                        AppHaptics.selection();
+                                        if (ctx.mounted) {
+                                          setDlgState(() => role = 'admin');
+                                        }
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              ),
                       ),
                     ),
                   ],
@@ -916,11 +928,12 @@ class _AdminUsersSheetState extends State<_AdminUsersSheet> {
             icon: const AppIcon(AppIcons.add),
             onPressed: _busy ? null : _createUser,
           ),
-          IconButton(
-            tooltip: '关闭',
-            icon: const AppIcon(AppIcons.close),
-            onPressed: () => Navigator.of(context).pop(),
-          ),
+          if (shouldShowSheetCloseButton(context))
+            IconButton(
+              tooltip: '关闭',
+              icon: const AppIcon(AppIcons.close),
+              onPressed: () => Navigator.of(context).pop(),
+            ),
         ],
         body: AppContentView(
           children: [
@@ -1095,11 +1108,12 @@ class _AdminSettingsSheetState extends State<_AdminSettingsSheet> {
           icon: const AppIcon(AppIcons.check),
           onPressed: _save,
         ),
-        IconButton(
-          tooltip: '关闭',
-          icon: const AppIcon(AppIcons.close),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
+        if (shouldShowSheetCloseButton(context))
+          IconButton(
+            tooltip: '关闭',
+            icon: const AppIcon(AppIcons.close),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
       ],
       body: AppContentView(
         children: [
@@ -2316,11 +2330,12 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
       title: '驱动与打印机',
       loading: _busy || jobRunning,
       actions: [
-        IconButton(
-          tooltip: '关闭',
-          icon: const AppIcon(AppIcons.close),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
+        if (shouldShowSheetCloseButton(context))
+          IconButton(
+            tooltip: '关闭',
+            icon: const AppIcon(AppIcons.close),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
       ],
       body: AppContentView(children: children),
     );
@@ -2633,11 +2648,12 @@ class _AdminDriversSheetState extends State<_AdminDriversSheet> {
         onPressed: _closePicker,
       ),
       actions: [
-        IconButton(
-          tooltip: '关闭',
-          icon: const AppIcon(AppIcons.close),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
+        if (shouldShowSheetCloseButton(context))
+          IconButton(
+            tooltip: '关闭',
+            icon: const AppIcon(AppIcons.close),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
       ],
       body: AppContentView(children: children),
     );
@@ -2675,7 +2691,10 @@ class _AdminFontsSheetState extends State<_AdminFontsSheet> {
   }
 
   Future<void> _uploadFonts() async {
-    final files = await NativeBridge.instance.pickFiles(allowMultiple: true);
+    final files = await NativeBridge.instance.pickFiles(
+      allowMultiple: true,
+      allowedExtensions: const ['ttf', 'ttc', 'otf'],
+    );
     if (files.isEmpty || !mounted) return;
     const allowed = {'ttf', 'ttc', 'otf'};
     for (final f in files) {
@@ -2816,11 +2835,12 @@ class _AdminFontsSheetState extends State<_AdminFontsSheet> {
               icon: const AppIcon(AppIcons.refresh),
               onPressed: _busy ? null : _refreshCache,
             ),
-            IconButton(
-              tooltip: '关闭',
-              icon: const AppIcon(AppIcons.close),
-              onPressed: () => Navigator.of(context).pop(),
-            ),
+            if (shouldShowSheetCloseButton(context))
+              IconButton(
+                tooltip: '关闭',
+                icon: const AppIcon(AppIcons.close),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
           ],
           body: AppContentView(
             children: [
@@ -3115,11 +3135,12 @@ class _AdminSmbPrinterSheetState extends State<_AdminSmbPrinterSheet> {
       title: 'Windows 共享打印机 (SMB)',
       loading: _busy || _searching,
       actions: [
-        IconButton(
-          tooltip: '关闭',
-          icon: const AppIcon(AppIcons.close),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
+        if (shouldShowSheetCloseButton(context))
+          IconButton(
+            tooltip: '关闭',
+            icon: const AppIcon(AppIcons.close),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
       ],
       body: AppContentView(
         children: [
@@ -3319,11 +3340,12 @@ class _AdminDocumentComponentSheetState
           title: '浏览器文档转换组件',
           loading: _busy,
           actions: [
-            IconButton(
-              tooltip: '关闭',
-              icon: const AppIcon(AppIcons.close),
-              onPressed: () => Navigator.of(context).pop(),
-            ),
+            if (shouldShowSheetCloseButton(context))
+              IconButton(
+                tooltip: '关闭',
+                icon: const AppIcon(AppIcons.close),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
           ],
           body: AppContentView(
             children: [

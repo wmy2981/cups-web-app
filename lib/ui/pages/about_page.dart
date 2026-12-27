@@ -1,8 +1,10 @@
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/prism_ui.dart';
 
+import '../../services/app_update_service.dart';
 import '../../services/haptics.dart';
 import '../../services/native_bridge.dart';
+import '../../state/app_controller.dart';
 import '../app_glyphs.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/flclash_list_item.dart';
@@ -11,11 +13,121 @@ const String _aboutAppRepoUrl = 'https://github.com/wmy2981/cups-web-app';
 const String _aboutUpstreamRepoUrl = 'https://github.com/hanxi/cups-web';
 const String _aboutPrismUiUrl = 'https://github.com/chen08209/prism_ui';
 
+/// Shows an update result dialog with release notes and a download button.
+Future<void> showAppUpdateDialog(
+  BuildContext context,
+  AppUpdateInfo info,
+) async {
+  AppHaptics.light();
+  final notes = info.releaseNotes.trim();
+  final published = formatIsoShort(info.publishedAt);
+  await showFloatingDialog<void>(
+    context: context,
+    child: AlertDialog(
+      title: info.hasUpdate
+          ? '发现新版本 ${info.latestVersion}'
+          : '已是最新版本',
+      actions: [
+        TextButton(
+          onPressed: () {
+            AppHaptics.selection();
+            Navigator.of(context).pop();
+          },
+          child: const Text('关闭'),
+        ),
+        if (info.hasUpdate)
+          TextButton(
+            onPressed: () async {
+              AppHaptics.medium();
+              Navigator.of(context).pop();
+              final opened = await NativeBridge.instance.openUrl(
+                info.releaseUrl,
+              );
+              if (!opened && context.mounted) {
+                showAppToast(context, '无法打开链接', level: BannerLevel.warning);
+              }
+            },
+            child: const Text('前往下载'),
+          ),
+      ],
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 320),
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            spacing: 8,
+            children: [
+              Text(
+                info.hasUpdate
+                    ? '当前版本 ${info.currentVersion}，最新版本 ${info.latestVersion}'
+                    : '当前版本 ${info.currentVersion} 已是最新。',
+              ),
+              if (published.isNotEmpty)
+                Text(
+                  '发布时间：$published',
+                  style: AppTextStyle.footnote
+                      .of(context)
+                      .copyWith(color: context.colorScheme.onSurfaceVariant),
+                ),
+              if (notes.isNotEmpty)
+                Text(
+                  notes,
+                  style: AppTextStyle.footnote
+                      .of(context)
+                      .copyWith(
+                        color: context.colorScheme.onSurfaceVariant,
+                        height: 1.45,
+                      ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Checks for an app update via [controller] and surfaces the result via
+/// dialog or toast.
+Future<void> runAppUpdateCheck(
+  BuildContext context,
+  AppController controller,
+) async {
+  AppHaptics.selection();
+  final info = await controller.checkAppUpdate();
+  if (!context.mounted) return;
+  if (info == null) {
+    AppHaptics.error();
+    showAppToast(
+      context,
+      controller.appUpdateError ?? '检查更新失败，请稍后重试',
+      level: BannerLevel.error,
+    );
+    return;
+  }
+  if (info.hasUpdate) {
+    await showAppUpdateDialog(context, info);
+  } else {
+    AppHaptics.success();
+    showAppToast(
+      context,
+      '当前已是最新版本（${info.currentVersion}）',
+      level: BannerLevel.success,
+    );
+  }
+}
+
 /// Pixel-level port of FlClash's `AboutView` (`lib/views/about.dart`).
 class AboutPage extends StatelessWidget {
-  const AboutPage({super.key, required this.version});
+  const AboutPage({
+    super.key,
+    this.version = appCurrentVersion,
+    this.controller,
+  });
 
   final String version;
+  final AppController? controller;
 
   static const _logoSize = 96.0;
   static const _logoInset = 14.0;
@@ -28,10 +140,64 @@ class AboutPage extends StatelessWidget {
     }
   }
 
+  Widget _buildUpdateRow(BuildContext context, AppController c) {
+    final info = c.appUpdateInfo;
+    final checking = c.checkingAppUpdate;
+    final err = c.appUpdateError;
+    final subtitle = checking
+        ? '正在检测 GitHub Release…'
+        : info != null
+        ? (info.hasUpdate
+              ? '发现新版本 ${info.latestVersion}，点击查看更新说明并下载'
+              : '已是最新版本（${info.latestVersion}）')
+        : (err != null ? '$err（点击重试）' : '基于 GitHub Release 检测最新版');
+    final Widget trailing;
+    if (checking) {
+      trailing = const ActivityIndicator(size: 18);
+    } else if (info != null && info.hasUpdate) {
+      trailing = StatusPill(
+        label: info.latestVersion,
+        tone: StatusTone.accent,
+      );
+    } else if (info != null) {
+      trailing = const StatusPill(label: '最新', tone: StatusTone.success);
+    } else {
+      trailing = const AppIcon(AppIcons.refresh);
+    }
+    return FlListItem(
+      leading: const AppIconBadge(
+        icon: AppIcons.download,
+        tone: GlyphTone.connection,
+      ),
+      title: Text(info != null && info.hasUpdate ? '发现新版本' : '检查更新'),
+      subtitle: Text(subtitle),
+      trailing: trailing,
+      onTap: checking
+          ? null
+          : () {
+              if (info != null && info.hasUpdate) {
+                showAppUpdateDialog(context, info);
+              } else {
+                runAppUpdateCheck(context, c);
+              }
+            },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final c = controller;
+    if (c == null) return _buildContent(context, null);
+    return ListenableBuilder(
+      listenable: c,
+      builder: (context, _) => _buildContent(context, c),
+    );
+  }
+
+  Widget _buildContent(BuildContext context, AppController? c) {
     final cs = context.colorScheme;
-    final showClose = ScaffoldSurface.of(context).isModal;
+    final showClose = shouldShowSheetCloseButton(context);
+    final updateInfo = c?.appUpdateInfo;
     return AppPageScaffold(
       title: '关于',
       actions: showClose
@@ -79,6 +245,12 @@ class AboutPage extends StatelessWidget {
                       color: cs.primary,
                       foregroundColor: cs.onPrimary,
                     ),
+                    if (updateInfo != null && updateInfo.hasUpdate)
+                      _AboutPill(
+                        label: '新版本 ${updateInfo.latestVersion}',
+                        color: cs.primaryContainer,
+                        foregroundColor: cs.onPrimaryContainer,
+                      ),
                     _AboutPill(
                       label: 'prism_ui',
                       color: context.raisedSurfaceLevel.colorOf(cs),
@@ -101,6 +273,13 @@ class AboutPage extends StatelessWidget {
               ],
             ),
           ),
+          if (c != null) ...[
+            const SizedBox(height: 20),
+            generateSection(
+              title: '更新',
+              items: [_buildUpdateRow(context, c)],
+            ),
+          ],
           const SizedBox(height: 20),
           generateSection(
             title: '更多',

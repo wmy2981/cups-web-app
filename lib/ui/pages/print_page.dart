@@ -9,9 +9,11 @@ import 'package:prism_ui/prism_ui.dart';
 import '../../models/cups_models.dart';
 import '../../services/haptics.dart';
 import '../../services/native_bridge.dart';
+import '../../services/supported_files.dart';
 import '../../state/app_controller.dart';
 import '../app_glyphs.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/flclash_list_item.dart';
 
 /// Legacy paper sizes and their labels (upstream `paperSizeItems`).
 const _legacyPaperSizeLabels = <String, String>{
@@ -809,36 +811,12 @@ class _PrintPageState extends State<PrintPage> {
     }
   }
 
-  Future<void> _showPrinterPicker() async {
-    if (c.printers.isEmpty) {
-      await c.refreshServerOverview();
-      if (!mounted) return;
-      if (c.printers.isEmpty) {
-        showAppToast(context, '暂无可用打印机', level: BannerLevel.warning);
-        return;
-      }
-    }
-    final picked = await showOptionPickerSheet<String>(
-      context: context,
-      title: '选择打印机',
-      selected: c.printSettings.printerUri,
-      options: [
-        for (final p in c.printers)
-          (
-            value: p.uri,
-            label: p.displayName,
-            subtitle: [
-              if (p.makeAndModel.isNotEmpty) p.makeAndModel,
-              if (p.location.isNotEmpty) p.location,
-            ].join(' · '),
-          ),
-      ],
-    );
-    if (picked == null || picked == c.printSettings.printerUri) return;
+  void _selectPrinter(String uri) {
+    if (uri.isEmpty || uri == c.printSettings.printerUri) return;
     final current = c.printSettings;
     c.updatePrintSettings(
       current.copyWith(
-        printerUri: picked,
+        printerUri: uri,
         // A previous printer's custom dimensions must not leak to this one.
         paperSize: current.paperSize.startsWith('custom:')
             ? 'A4'
@@ -847,6 +825,14 @@ class _PrintPageState extends State<PrintPage> {
       ),
       reloadPrinter: true,
     );
+  }
+
+  Future<void> _refreshPrintersOrToast() async {
+    await c.refreshServerOverview();
+    if (!mounted) return;
+    if (c.printers.isEmpty) {
+      showAppToast(context, '暂无可用打印机', level: BannerLevel.warning);
+    }
   }
 
   Future<void> _showPrinterInfoSheet() async {
@@ -859,11 +845,12 @@ class _PrintPageState extends State<PrintPage> {
       builder: (ctx) => AppPageScaffold(
         title: info.name.isNotEmpty ? info.name : '打印机详情',
         actions: [
-          IconButton(
-            tooltip: '关闭',
-            icon: const AppIcon(AppIcons.close),
-            onPressed: () => Navigator.of(ctx).pop(),
-          ),
+          if (shouldShowSheetCloseButton(ctx))
+            IconButton(
+              tooltip: '关闭',
+              icon: const AppIcon(AppIcons.close),
+              onPressed: () => Navigator.of(ctx).pop(),
+            ),
         ],
         body: AppContentView(
           children: [
@@ -1096,23 +1083,52 @@ class _PrintPageState extends State<PrintPage> {
                       ),
                   ],
                   items: [
-                    DecorationListItem(
-                      leading: const AppIconBadge(
-                        icon: AppIcons.printer,
-                        tone: GlyphTone.connection,
+                    if (c.printers.isEmpty)
+                      DecorationListItem(
+                        leading: const AppIconBadge(
+                          icon: AppIcons.printer,
+                          tone: GlyphTone.connection,
+                        ),
+                        title: const Text('暂无打印机'),
+                        subtitle: Text(
+                          c.connectionError ?? c.activeServer!.name,
+                        ),
+                        trailing: const AppIcon(AppIcons.refresh),
+                        onPressed: _refreshPrintersOrToast,
+                      )
+                    else
+                      FlListItem<String>.options(
+                        leading: const AppIconBadge(
+                          icon: AppIcons.printer,
+                          tone: GlyphTone.connection,
+                        ),
+                        title: const Text('设备'),
+                        subtitle: Text(
+                          c.selectedPrinterInfo != null
+                              ? '${_printerStateLabel(c.selectedPrinterInfo!.state)} · 排队 ${c.selectedPrinterInfo!.queuedJobs}'
+                              : (c.connectionError ?? c.activeServer!.name),
+                        ),
+                        options: [for (final p in c.printers) p.uri],
+                        value: activePrinter?.uri ?? c.printers.first.uri,
+                        textBuilder: (uri) =>
+                            c.printers
+                                .where((p) => p.uri == uri)
+                                .firstOrNull
+                                ?.displayName ??
+                            uri,
+                        subtitleBuilder: (uri) {
+                          final p = c.printers
+                              .where((e) => e.uri == uri)
+                              .firstOrNull;
+                          if (p == null) return null;
+                          final detail = [
+                            if (p.makeAndModel.isNotEmpty) p.makeAndModel,
+                            if (p.location.isNotEmpty) p.location,
+                          ].join(' · ');
+                          return detail.isEmpty ? null : detail;
+                        },
+                        onChanged: _selectPrinter,
                       ),
-                      title: Text(
-                        activePrinter?.displayName ??
-                            (c.printers.isEmpty ? '暂无打印机' : '选择打印机'),
-                      ),
-                      subtitle: Text(
-                        c.selectedPrinterInfo != null
-                            ? '${_printerStateLabel(c.selectedPrinterInfo!.state)} · 排队 ${c.selectedPrinterInfo!.queuedJobs}'
-                            : (c.connectionError ?? c.activeServer!.name),
-                      ),
-                      trailing: const AppIcon(AppIcons.chevronForward),
-                      onPressed: _showPrinterPicker,
-                    ),
                     DecorationListItem(
                       leading: const AppIconBadge(
                         icon: AppIcons.sliders,
@@ -1651,37 +1667,21 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
                         },
                       ),
                     ),
-                    Builder(
-                      builder: (rowContext) => DecorationListItem(
-                        title: const Text('双面打印'),
-                        trailing: Text(switch (s.sides) {
-                          'two-sided-long-edge' => '长边翻转',
-                          'two-sided-short-edge' => '短边翻转',
-                          _ => '单面',
-                        }, style: context.listValueStyle),
-                        onPressed: () async {
-                          final v = await showDropdownPicker<String>(
-                            context: rowContext,
-                            selected: s.sides,
-                            options: const [
-                              (value: 'one-sided', label: '单面', subtitle: null),
-                              (
-                                value: 'two-sided-long-edge',
-                                label: '长边翻转',
-                                subtitle: null,
-                              ),
-                              (
-                                value: 'two-sided-short-edge',
-                                label: '短边翻转',
-                                subtitle: null,
-                              ),
-                            ],
-                          );
-                          if (v != null) {
-                            _update(c.printSettings.copyWith(sides: v));
-                          }
-                        },
-                      ),
+                    FlListItem<String>.options(
+                      title: const Text('双面打印'),
+                      options: const [
+                        'one-sided',
+                        'two-sided-long-edge',
+                        'two-sided-short-edge',
+                      ],
+                      value: s.sides,
+                      textBuilder: (v) => switch (v) {
+                        'two-sided-long-edge' => '长边翻转',
+                        'two-sided-short-edge' => '短边翻转',
+                        _ => '单面',
+                      },
+                      onChanged: (v) =>
+                          _update(c.printSettings.copyWith(sides: v)),
                     ),
                     DecorationListItem(
                       title: const Text('份数'),
@@ -1714,29 +1714,17 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
                         ],
                       ),
                     ),
-                    Builder(
-                      builder: (rowContext) => DecorationListItem(
-                        title: const Text('方向'),
-                        trailing: Text(switch (s.orientation) {
-                          'portrait' => '纵向',
-                          'landscape' => '横向',
-                          _ => '自动',
-                        }, style: context.listValueStyle),
-                        onPressed: () async {
-                          final v = await showDropdownPicker<String>(
-                            context: rowContext,
-                            selected: s.orientation,
-                            options: const [
-                              (value: 'auto', label: '自动', subtitle: null),
-                              (value: 'portrait', label: '纵向', subtitle: null),
-                              (value: 'landscape', label: '横向', subtitle: null),
-                            ],
-                          );
-                          if (v != null) {
-                            _update(c.printSettings.copyWith(orientation: v));
-                          }
-                        },
-                      ),
+                    FlListItem<String>.options(
+                      title: const Text('方向'),
+                      options: const ['auto', 'portrait', 'landscape'],
+                      value: s.orientation,
+                      textBuilder: (v) => switch (v) {
+                        'portrait' => '纵向',
+                        'landscape' => '横向',
+                        _ => '自动',
+                      },
+                      onChanged: (v) =>
+                          _update(c.printSettings.copyWith(orientation: v)),
                     ),
                   ],
                 ),
@@ -1751,44 +1739,41 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
                       ),
                   ],
                   items: [
-                    Builder(
-                      builder: (rowContext) => DecorationListItem(
-                        title: const Text('尺寸'),
-                        trailing: Text(
-                          s.driverOptions.pageSize?.label ??
+                    if (opts != null && opts.paperSizes.isNotEmpty)
+                      () {
+                        final byKey = {
+                          for (final ps in opts.paperSizes) _choiceKey(ps): ps,
+                        };
+                        final saved = s.driverOptions.pageSize;
+                        final savedKey = saved == null
+                            ? null
+                            : _choiceKey(saved);
+                        final keys = [
+                          for (final ps in opts.paperSizes) _choiceKey(ps),
+                          if (savedKey != null && !byKey.containsKey(savedKey))
+                            savedKey,
+                        ];
+                        final selectedKey =
+                            savedKey ?? _choiceKey(opts.paperSizes.first);
+                        return FlListItem<String>.options(
+                          title: const Text('尺寸'),
+                          options: keys,
+                          value: selectedKey,
+                          textBuilder: (k) =>
+                              byKey[k]?.label ??
+                              saved?.label ??
                               _paperSizeLabel(s.paperSize),
-                          style: context.listValueStyle,
-                        ),
-                        onPressed: () async {
-                          if (opts != null && opts.paperSizes.isNotEmpty) {
-                            final byKey = {
-                              for (final ps in opts.paperSizes)
-                                _choiceKey(ps): ps,
-                            };
-                            final saved = s.driverOptions.pageSize;
-                            final savedKey = saved == null
-                                ? null
-                                : _choiceKey(saved);
-                            final pickedKey = await showDropdownPicker<String>(
-                              context: rowContext,
-                              selected: savedKey,
-                              options: [
-                                for (final ps in opts.paperSizes)
-                                  (
-                                    value: _choiceKey(ps),
-                                    label: ps.label,
-                                    subtitle: ps.borderless ? '无边距' : null,
-                                  ),
-                                if (savedKey != null &&
-                                    !byKey.containsKey(savedKey))
-                                  (
-                                    value: savedKey,
-                                    label: saved!.label,
-                                    subtitle: '已保存（尚未验证）',
-                                  ),
-                              ],
-                            );
-                            if (pickedKey == null) return;
+                          valueTextBuilder: (_) =>
+                              s.driverOptions.pageSize?.label ??
+                              _paperSizeLabel(s.paperSize),
+                          subtitleBuilder: (k) {
+                            final ps = byKey[k];
+                            if (ps != null) {
+                              return ps.borderless ? '无边距' : null;
+                            }
+                            return '已保存（尚未验证）';
+                          },
+                          onChanged: (pickedKey) {
                             final picked = byKey[pickedKey];
                             if (picked == null) return;
                             final current = c.printSettings;
@@ -1802,88 +1787,76 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
                                 ),
                               ),
                             );
-                          } else {
-                            final legacy =
-                                _legacyPaperSizeLabels.containsKey(s.paperSize)
-                                ? s.paperSize
-                                : null;
-                            final v = await showDropdownPicker<String>(
-                              context: rowContext,
-                              selected: legacy ?? s.paperSize,
-                              options: [
-                                for (final entry
-                                    in _legacyPaperSizeLabels.entries)
-                                  (
-                                    value: entry.key,
-                                    label: entry.value,
-                                    subtitle: null,
-                                  ),
-                                if (legacy == null)
-                                  (
-                                    value: s.paperSize,
-                                    label: _paperSizeLabel(s.paperSize),
-                                    subtitle: '当前',
-                                  ),
-                              ],
-                            );
+                          },
+                        );
+                      }()
+                    else
+                      () {
+                        final legacy =
+                            _legacyPaperSizeLabels.containsKey(s.paperSize)
+                            ? s.paperSize
+                            : null;
+                        final keys = [
+                          ..._legacyPaperSizeLabels.keys,
+                          if (legacy == null) s.paperSize,
+                        ];
+                        return FlListItem<String>.options(
+                          title: const Text('尺寸'),
+                          options: keys,
+                          value: legacy ?? s.paperSize,
+                          textBuilder: (k) =>
+                              _legacyPaperSizeLabels[k] ?? _paperSizeLabel(k),
+                          subtitleBuilder: (k) =>
+                              _legacyPaperSizeLabels.containsKey(k)
+                              ? null
+                              : '当前',
+                          onChanged: (v) {
                             final current = c.printSettings;
-                            if (v != null && v != current.paperSize) {
-                              _update(
-                                current.copyWith(
-                                  paperSize: v,
-                                  driverOptions: current.driverOptions.copyWith(
-                                    clearPageSize: true,
-                                  ),
+                            if (v == current.paperSize) return;
+                            _update(
+                              current.copyWith(
+                                paperSize: v,
+                                driverOptions: current.driverOptions.copyWith(
+                                  clearPageSize: true,
                                 ),
-                              );
-                            }
-                          }
-                        },
-                      ),
-                    ),
-                    Builder(
-                      builder: (rowContext) => DecorationListItem(
-                        title: const Text('介质'),
-                        trailing: Text(
-                          s.driverOptions.mediaType?.label ??
-                              _paperTypeLabel(s.paperType),
-                          style: context.listValueStyle,
-                        ),
-                        onPressed: () async {
-                          if (opts != null && opts.mediaTypes.isNotEmpty) {
-                            const defaultKey = '__default__';
-                            final byKey = {
-                              for (final m in opts.mediaTypes) _choiceKey(m): m,
-                            };
-                            final saved = s.driverOptions.mediaType;
-                            final savedKey = saved == null
-                                ? null
-                                : _choiceKey(saved);
-                            final pickedKey = await showDropdownPicker<String>(
-                              context: rowContext,
-                              selected: savedKey ?? defaultKey,
-                              options: [
-                                const (
-                                  value: defaultKey,
-                                  label: '打印机默认',
-                                  subtitle: null,
-                                ),
-                                for (final m in opts.mediaTypes)
-                                  (
-                                    value: _choiceKey(m),
-                                    label: m.label,
-                                    subtitle: null,
-                                  ),
-                                if (savedKey != null &&
-                                    !byKey.containsKey(savedKey))
-                                  (
-                                    value: savedKey,
-                                    label: saved!.label,
-                                    subtitle: '已保存（尚未验证）',
-                                  ),
-                              ],
+                              ),
                             );
-                            if (pickedKey == null) return;
+                          },
+                        );
+                      }(),
+                    if (opts != null && opts.mediaTypes.isNotEmpty)
+                      () {
+                        const defaultKey = '__default__';
+                        final byKey = {
+                          for (final m in opts.mediaTypes) _choiceKey(m): m,
+                        };
+                        final saved = s.driverOptions.mediaType;
+                        final savedKey = saved == null
+                            ? null
+                            : _choiceKey(saved);
+                        final keys = [
+                          defaultKey,
+                          for (final m in opts.mediaTypes) _choiceKey(m),
+                          if (savedKey != null && !byKey.containsKey(savedKey))
+                            savedKey,
+                        ];
+                        return FlListItem<String>.options(
+                          title: const Text('介质'),
+                          options: keys,
+                          value: savedKey ?? defaultKey,
+                          textBuilder: (k) => k == defaultKey
+                              ? '打印机默认'
+                              : (byKey[k]?.label ??
+                                    saved?.label ??
+                                    _paperTypeLabel(s.paperType)),
+                          valueTextBuilder: (_) =>
+                              s.driverOptions.mediaType?.label ??
+                              _paperTypeLabel(s.paperType),
+                          subtitleBuilder: (k) =>
+                              k != defaultKey && !byKey.containsKey(k)
+                              ? '已保存（尚未验证）'
+                              : null,
+                          onChanged: (pickedKey) {
                             final current = c.printSettings;
                             if (pickedKey == defaultKey) {
                               _update(
@@ -1905,92 +1878,66 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
                                 );
                               }
                             }
-                          } else {
-                            final v = await showDropdownPicker<String>(
-                              context: rowContext,
-                              selected: s.paperType,
-                              options: const [
-                                (value: 'plain', label: '普通纸', subtitle: null),
-                                (value: 'photo', label: '相纸', subtitle: null),
-                                (
-                                  value: 'glossy',
-                                  label: '高光相纸',
-                                  subtitle: null,
-                                ),
-                                (value: 'matte', label: '哑光相纸', subtitle: null),
-                                (
-                                  value: 'cardstock',
-                                  label: '卡纸',
-                                  subtitle: null,
-                                ),
-                                (
-                                  value: 'envelope',
-                                  label: '信封',
-                                  subtitle: null,
-                                ),
-                                (value: 'labels', label: '标签纸', subtitle: null),
-                                (value: 'auto', label: '自动', subtitle: null),
-                              ],
-                            );
-                            if (v != null) {
-                              final current = c.printSettings;
-                              _update(
-                                current.copyWith(
-                                  paperType: v,
-                                  driverOptions: current.driverOptions.copyWith(
-                                    clearMediaType: true,
-                                  ),
-                                ),
-                              );
-                            }
-                          }
+                          },
+                        );
+                      }()
+                    else
+                      FlListItem<String>.options(
+                        title: const Text('介质'),
+                        options: const [
+                          'plain',
+                          'photo',
+                          'glossy',
+                          'matte',
+                          'cardstock',
+                          'envelope',
+                          'labels',
+                          'auto',
+                        ],
+                        value: s.paperType,
+                        textBuilder: _paperTypeLabel,
+                        onChanged: (v) {
+                          final current = c.printSettings;
+                          _update(
+                            current.copyWith(
+                              paperType: v,
+                              driverOptions: current.driverOptions.copyWith(
+                                clearMediaType: true,
+                              ),
+                            ),
+                          );
                         },
                       ),
-                    ),
                     if (opts != null &&
                         (opts.qualities.isNotEmpty ||
                             s.driverOptions.quality != null))
-                      Builder(
-                        builder: (rowContext) => DecorationListItem(
+                      () {
+                        const defaultKey = '__default__';
+                        final byKey = {
+                          for (final q in opts.qualities) _choiceKey(q): q,
+                        };
+                        final saved = s.driverOptions.quality;
+                        final savedKey = saved == null
+                            ? null
+                            : _choiceKey(saved);
+                        final keys = [
+                          defaultKey,
+                          for (final q in opts.qualities) _choiceKey(q),
+                          if (savedKey != null && !byKey.containsKey(savedKey))
+                            savedKey,
+                        ];
+                        return FlListItem<String>.options(
                           title: const Text('打印质量'),
-                          trailing: Text(
-                            s.driverOptions.quality?.label ?? '默认',
-                            style: context.listValueStyle,
-                          ),
-                          onPressed: () async {
-                            const defaultKey = '__default__';
-                            final byKey = {
-                              for (final q in opts.qualities) _choiceKey(q): q,
-                            };
-                            final saved = s.driverOptions.quality;
-                            final savedKey = saved == null
-                                ? null
-                                : _choiceKey(saved);
-                            final pickedKey = await showDropdownPicker<String>(
-                              context: rowContext,
-                              selected: savedKey ?? defaultKey,
-                              options: [
-                                const (
-                                  value: defaultKey,
-                                  label: '默认',
-                                  subtitle: null,
-                                ),
-                                for (final q in opts.qualities)
-                                  (
-                                    value: _choiceKey(q),
-                                    label: q.label,
-                                    subtitle: null,
-                                  ),
-                                if (savedKey != null &&
-                                    !byKey.containsKey(savedKey))
-                                  (
-                                    value: savedKey,
-                                    label: saved!.label,
-                                    subtitle: '已保存（尚未验证）',
-                                  ),
-                              ],
-                            );
-                            if (pickedKey == null) return;
+                          options: keys,
+                          value: savedKey ?? defaultKey,
+                          textBuilder: (k) => k == defaultKey
+                              ? '默认'
+                              : (byKey[k]?.label ?? saved?.label ?? '默认'),
+                          subtitleBuilder: (k) =>
+                              k != defaultKey && !byKey.containsKey(k)
+                              ? '已保存（尚未验证）'
+                              : null,
+                          onChanged: (pickedKey) {
                             final current = c.printSettings;
                             if (pickedKey == defaultKey) {
                               _update(
@@ -2012,69 +1959,39 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
                               }
                             }
                           },
-                        ),
-                      ),
+                        );
+                      }(),
                     if (trays.isNotEmpty)
-                      Builder(
-                        builder: (rowContext) => DecorationListItem(
-                          title: const Text('进纸盒'),
-                          trailing: Text(
-                            _trayLabel(s.mediaSource),
-                            style: context.listValueStyle,
-                          ),
-                          onPressed: () async {
-                            final v = await showDropdownPicker<String>(
-                              context: rowContext,
-                              selected: s.mediaSource,
-                              options: [
-                                const (
-                                  value: 'auto',
-                                  label: '自动',
-                                  subtitle: null,
-                                ),
-                                for (final t in trays)
-                                  (
-                                    value: t,
-                                    label: _trayLabel(t),
-                                    subtitle: null,
-                                  ),
-                              ],
-                            );
-                            if (v != null) {
-                              _update(c.printSettings.copyWith(mediaSource: v));
-                            }
-                          },
-                        ),
+                      FlListItem<String>.options(
+                        title: const Text('进纸盒'),
+                        options: ['auto', ...trays],
+                        value: s.mediaSource,
+                        textBuilder: _trayLabel,
+                        onChanged: (v) =>
+                            _update(c.printSettings.copyWith(mediaSource: v)),
                       ),
-                    Builder(
-                      builder: (rowContext) => DecorationListItem(
-                        title: const Text('缩放'),
-                        trailing: Text(
-                          _scalingLabel(s),
-                          style: context.listValueStyle,
-                        ),
-                        onPressed: () async {
-                          final v = await showDropdownPicker<String>(
-                            context: rowContext,
-                            selected: s.printScaling,
-                            options: const [
-                              (value: 'auto', label: '自动', subtitle: null),
-                              (
-                                value: 'auto-fit',
-                                label: '自动适应',
-                                subtitle: null,
-                              ),
-                              (value: 'fit', label: '适应页面', subtitle: null),
-                              (value: 'fill', label: '铺满裁剪', subtitle: null),
-                              (value: 'none', label: '原始尺寸', subtitle: null),
-                              (value: 'custom', label: '自定义比例', subtitle: null),
-                            ],
-                          );
-                          if (v != null) {
-                            _update(c.printSettings.copyWith(printScaling: v));
-                          }
-                        },
-                      ),
+                    FlListItem<String>.options(
+                      title: const Text('缩放'),
+                      options: const [
+                        'auto',
+                        'auto-fit',
+                        'fit',
+                        'fill',
+                        'none',
+                        'custom',
+                      ],
+                      value: s.printScaling,
+                      textBuilder: (v) => switch (v) {
+                        'auto-fit' => '自动适应',
+                        'fit' => '适应页面',
+                        'fill' => '铺满裁剪',
+                        'none' => '原始尺寸',
+                        'custom' => '自定义比例',
+                        _ => '自动',
+                      },
+                      valueTextBuilder: (_) => _scalingLabel(s),
+                      onChanged: (v) =>
+                          _update(c.printSettings.copyWith(printScaling: v)),
                     ),
                     if (s.printScaling == 'custom')
                       DecorationListItem(
@@ -2123,97 +2040,42 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
                           ],
                         ),
                       ),
-                    Builder(
-                      builder: (rowContext) => DecorationListItem(
-                        title: const Text('奇偶页'),
-                        trailing: Text(switch (s.pageSet) {
-                          'odd' => '仅奇数页',
-                          'even' => '仅偶数页',
-                          'even-reverse' => '偶数页倒序',
-                          _ => '全部',
-                        }, style: context.listValueStyle),
-                        onPressed: () async {
-                          final v = await showDropdownPicker<String>(
-                            context: rowContext,
-                            selected: s.pageSet,
-                            options: const [
-                              (value: 'all', label: '全部', subtitle: null),
-                              (value: 'odd', label: '仅奇数页', subtitle: null),
-                              (value: 'even', label: '仅偶数页', subtitle: null),
-                              (
-                                value: 'even-reverse',
-                                label: '偶数页倒序',
-                                subtitle: null,
-                              ),
-                            ],
-                          );
-                          if (v != null) {
-                            final current = c.printSettings;
-                            _update(
-                              current.copyWith(
-                                pageSet: v,
-                                sides: v != 'all' ? 'one-sided' : current.sides,
-                              ),
-                            );
-                          }
-                        },
-                      ),
+                    FlListItem<String>.options(
+                      title: const Text('奇偶页'),
+                      options: const ['all', 'odd', 'even', 'even-reverse'],
+                      value: s.pageSet,
+                      textBuilder: (v) => switch (v) {
+                        'odd' => '仅奇数页',
+                        'even' => '仅偶数页',
+                        'even-reverse' => '偶数页倒序',
+                        _ => '全部',
+                      },
+                      onChanged: (v) {
+                        final current = c.printSettings;
+                        _update(
+                          current.copyWith(
+                            pageSet: v,
+                            sides: v != 'all' ? 'one-sided' : current.sides,
+                          ),
+                        );
+                      },
                     ),
-                    Builder(
-                      builder: (rowContext) => DecorationListItem(
-                        title: const Text('每张页数'),
-                        trailing: Text(
-                          s.numberUp == 1 ? '1 页' : '${s.numberUp} 合 1',
-                          style: context.listValueStyle,
-                        ),
-                        onPressed: () async {
-                          final v = await showDropdownPicker<int>(
-                            context: rowContext,
-                            selected: s.numberUp,
-                            options: const [
-                              (value: 1, label: '1 页', subtitle: null),
-                              (value: 2, label: '2 合 1', subtitle: null),
-                              (value: 4, label: '4 合 1', subtitle: null),
-                              (value: 6, label: '6 合 1', subtitle: null),
-                              (value: 9, label: '9 合 1', subtitle: null),
-                              (value: 16, label: '16 合 1', subtitle: null),
-                            ],
-                          );
-                          if (v != null) {
-                            _update(c.printSettings.copyWith(numberUp: v));
-                          }
-                        },
-                      ),
+                    FlListItem<int>.options(
+                      title: const Text('每张页数'),
+                      options: const [1, 2, 4, 6, 9, 16],
+                      value: s.numberUp,
+                      textBuilder: (v) => v == 1 ? '1 页' : '$v 合 1',
+                      onChanged: (v) =>
+                          _update(c.printSettings.copyWith(numberUp: v)),
                     ),
                     if (s.numberUp > 1) ...[
-                      Builder(
-                        builder: (rowContext) => DecorationListItem(
-                          title: const Text('排列顺序'),
-                          trailing: Text(
-                            _layoutLabel(s.numberUpLayout),
-                            style: context.listValueStyle,
-                          ),
-                          onPressed: () async {
-                            final v = await showDropdownPicker<String>(
-                              context: rowContext,
-                              selected: s.numberUpLayout,
-                              options: const [
-                                (value: 'lrtb', label: '从左到右', subtitle: null),
-                                (value: 'rltb', label: '从右到左', subtitle: null),
-                                (value: 'tblr', label: '从上到下', subtitle: null),
-                                (
-                                  value: 'tbrl',
-                                  label: '从上到下（右起）',
-                                  subtitle: null,
-                                ),
-                              ],
-                            );
-                            if (v != null) {
-                              _update(
-                                c.printSettings.copyWith(numberUpLayout: v),
-                              );
-                            }
-                          },
+                      FlListItem<String>.options(
+                        title: const Text('排列顺序'),
+                        options: const ['lrtb', 'rltb', 'tblr', 'tbrl'],
+                        value: s.numberUpLayout,
+                        textBuilder: _layoutLabel,
+                        onChanged: (v) => _update(
+                          c.printSettings.copyWith(numberUpLayout: v),
                         ),
                       ),
                       DecorationListItem(
@@ -2241,30 +2103,13 @@ class _PrintOptionsSheetState extends State<_PrintOptionsSheet> {
                       hintText: '无',
                       textAlign: TextAlign.end,
                     ),
-                    Builder(
-                      builder: (rowContext) => DecorationListItem(
-                        title: const Text('照片拼图'),
-                        trailing: Text(
-                          '${s.imagesPerPage} 张/页',
-                          style: context.listValueStyle,
-                        ),
-                        onPressed: () async {
-                          final v = await showDropdownPicker<int>(
-                            context: rowContext,
-                            selected: s.imagesPerPage,
-                            options: const [
-                              (value: 1, label: '1 张/页', subtitle: null),
-                              (value: 2, label: '2 张/页', subtitle: null),
-                              (value: 4, label: '4 张/页', subtitle: null),
-                              (value: 6, label: '6 张/页', subtitle: null),
-                              (value: 9, label: '9 张/页', subtitle: null),
-                            ],
-                          );
-                          if (v != null) {
-                            _update(c.printSettings.copyWith(imagesPerPage: v));
-                          }
-                        },
-                      ),
+                    FlListItem<int>.options(
+                      title: const Text('照片拼图'),
+                      options: const [1, 2, 4, 6, 9],
+                      value: s.imagesPerPage,
+                      textBuilder: (v) => '$v 张/页',
+                      onChanged: (v) =>
+                          _update(c.printSettings.copyWith(imagesPerPage: v)),
                     ),
                     DecorationListItem(
                       title: const Text('日期水印'),
@@ -2556,37 +2401,31 @@ class _PrintPresetsSheetState extends State<_PrintPresetsSheet> {
     c.updatePrintSettings(next, reloadPrinter: !samePrinter);
   }
 
-  Future<void> _showPresetActions(
-    PrintPreset preset,
-    BuildContext anchorContext,
-  ) async {
+  Widget _buildPresetMenu(PrintPreset preset) {
     final isDefault = c.defaultPreset?.id == preset.id;
-    final action = await showDropdownPicker<String>(
-      context: anchorContext,
-      selected: null,
-      options: [
-        const (value: 'overwrite', label: '用当前选项覆盖', subtitle: null),
-        const (value: 'rename', label: '重命名', subtitle: null),
+    return PopupMenu(
+      items: [
+        PopupMenuItem(
+          label: '用当前选项覆盖',
+          onPressed: () => _overwritePreset(preset),
+        ),
+        PopupMenuItem(
+          label: '重命名',
+          onPressed: () => _renamePreset(preset),
+        ),
         if (c.isAdmin)
-          (
-            value: 'default',
+          PopupMenuItem(
             label: isDefault ? '取消默认预置' : '设为全局默认',
-            subtitle: null,
+            onPressed: () => _setServerDefault(isDefault ? 0 : preset.id),
           ),
-        const (value: 'delete', label: '删除', subtitle: null),
+        PopupMenuItem(
+          label: '删除',
+          danger: true,
+          section: const PopupMenuSection(),
+          onPressed: () => _deletePreset(preset),
+        ),
       ],
     );
-    if (action == null || !mounted) return;
-    switch (action) {
-      case 'overwrite':
-        await _overwritePreset(preset);
-      case 'rename':
-        await _renamePreset(preset);
-      case 'default':
-        await _setServerDefault(isDefault ? 0 : preset.id);
-      case 'delete':
-        await _deletePreset(preset);
-    }
   }
 
   @override
@@ -2603,11 +2442,12 @@ class _PrintPresetsSheetState extends State<_PrintPresetsSheet> {
               icon: const AppIcon(AppIcons.add),
               onPressed: _saveCurrentAsPreset,
             ),
-          IconButton(
-            tooltip: '关闭',
-            icon: const AppIcon(AppIcons.close),
-            onPressed: () => Navigator.of(context).pop(),
-          ),
+          if (shouldShowSheetCloseButton(context))
+            IconButton(
+              tooltip: '关闭',
+              icon: const AppIcon(AppIcons.close),
+              onPressed: () => Navigator.of(context).pop(),
+            ),
         ],
         body: AppContentView(
           children: [
@@ -2636,29 +2476,32 @@ class _PrintPresetsSheetState extends State<_PrintPresetsSheet> {
                   const DecorationListItem(title: Text('暂无预置'))
                 else
                   for (final preset in c.presets)
-                    Builder(
-                      builder: (rowContext) => DecorationListItem(
-                        title: Text(preset.name),
-                        subtitle: c.defaultPreset?.id == preset.id
-                            ? const Text('默认')
-                            : null,
-                        trailing: IconButton(
+                    DecorationListItem(
+                      title: Text(preset.name),
+                      subtitle: c.defaultPreset?.id == preset.id
+                          ? const Text('默认')
+                          : null,
+                      trailing: PopupAnchor(
+                        targetBuilder: (open) => IconButton(
                           tooltip: '管理',
                           icon: const AppIcon(AppIcons.sliders),
-                          onPressed: () =>
-                              _showPresetActions(preset, rowContext),
+                          onPressed: () {
+                            AppHaptics.selection();
+                            open();
+                          },
                         ),
-                        onPressed: () {
-                          AppHaptics.success();
-                          _applyPreset(preset);
-                          Navigator.of(context).pop();
-                          showAppToast(
-                            context,
-                            '已应用「${preset.name}」',
-                            level: BannerLevel.success,
-                          );
-                        },
+                        popupBuilder: (_) => _buildPresetMenu(preset),
                       ),
+                      onPressed: () {
+                        AppHaptics.success();
+                        _applyPreset(preset);
+                        Navigator.of(context).pop();
+                        showAppToast(
+                          context,
+                          '已应用「${preset.name}」',
+                          level: BannerLevel.success,
+                        );
+                      },
                     ),
               ],
             ),
@@ -2823,11 +2666,12 @@ class _TextPrintSheetState extends State<_TextPrintSheet> {
       title: '文本打印',
       loading: _busy,
       actions: [
-        IconButton(
-          tooltip: '关闭',
-          icon: const AppIcon(AppIcons.close),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
+        if (shouldShowSheetCloseButton(context))
+          IconButton(
+            tooltip: '关闭',
+            icon: const AppIcon(AppIcons.close),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
       ],
       body: AppContentView(
         children: [
@@ -2899,56 +2743,118 @@ class _IdCardComposeSheetState extends State<_IdCardComposeSheet> {
 
   AppController get c => widget.controller;
 
-  Future<void> _pickSide(bool isFront, BuildContext anchorContext) async {
-    final source = await showDropdownPicker<String>(
-      context: anchorContext,
-      selected: null,
-      options: [
-        const (value: 'file', label: '从文件选择', subtitle: null),
-        if (!Platform.isWindows)
-          const (value: 'camera', label: '拍照', subtitle: null),
-        if (c.queue.any((e) => e.isImage))
-          const (value: 'queue', label: '从打印队列选择', subtitle: null),
-      ],
-    );
-    if (source == null || !mounted) return;
-    NativeFileInfo? picked;
-    if (source == 'file') {
-      final list = await NativeBridge.instance.pickFiles(
-        allowMultiple: false,
-        mimeTypes: const ['image/*'],
-      );
-      if (list.isNotEmpty) picked = list.first;
-    } else if (source == 'camera') {
-      picked = await NativeBridge.instance.capturePhoto();
-    } else if (source == 'queue') {
-      if (!anchorContext.mounted) return;
-      final imgs = c.queue.where((e) => e.isImage).toList();
-      final qItem = await showDropdownPicker<QueuedFileItem>(
-        context: anchorContext,
-        selected: null,
-        options: [
-          for (final q in imgs) (value: q, label: q.filename, subtitle: null),
-        ],
-      );
-      if (qItem != null) {
-        picked = NativeFileInfo(
-          path: qItem.path,
-          filename: qItem.filename,
-          mimeType: qItem.mimeType,
-          sizeBytes: qItem.sizeBytes,
-        );
+  void _setSideFile(bool isFront, NativeFileInfo file) {
+    if (!mounted) return;
+    setState(() {
+      if (isFront) {
+        _front = file;
+      } else {
+        _back = file;
       }
+    });
+  }
+
+  Future<void> _pickSideFromFile(bool isFront) async {
+    final list = await NativeBridge.instance.pickFiles(
+      allowMultiple: false,
+      mimeTypes: SupportedPrintFiles.photoPickerMimeTypes,
+      allowedExtensions: SupportedPrintFiles.photoExtensionsList,
+    );
+    if (list.isEmpty || !mounted) return;
+    final picked = list.first;
+    if (!SupportedPrintFiles.isPhoto(
+      filename: picked.filename,
+      mimeType: picked.mimeType,
+    )) {
+      AppHaptics.warning();
+      showAppToast(
+        context,
+        '不支持的图片格式：${picked.filename}',
+        level: BannerLevel.warning,
+      );
+      return;
     }
-    if (picked != null && mounted) {
-      setState(() {
-        if (isFront) {
-          _front = picked;
-        } else {
-          _back = picked;
-        }
-      });
-    }
+    _setSideFile(isFront, picked);
+  }
+
+  Future<void> _pickSideFromCamera(bool isFront) async {
+    final photo = await NativeBridge.instance.capturePhoto();
+    if (photo != null) _setSideFile(isFront, photo);
+  }
+
+  Widget _buildSideRow({
+    required bool isFront,
+    required String label,
+    required NativeFileInfo? file,
+    required VoidCallback onClear,
+  }) {
+    final queueImages = c.queue.where((e) => e.isImage).toList();
+    PopupOpen? openMenu;
+    return DecorationListItem(
+      leading: _sideLeading(file),
+      title: Text(label),
+      subtitle: Text(file?.filename ?? '未选择'),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (file != null)
+            IconButton(
+              tooltip: '清除',
+              icon: const AppIcon(AppIcons.close),
+              onPressed: onClear,
+            ),
+          PopupAnchor(
+            bare: true,
+            targetBuilder: (open) {
+              openMenu = open;
+              return OptionsValueButton(
+                label: file != null ? '更换' : '选择',
+                onPressed: () {
+                  AppHaptics.selection();
+                  open();
+                },
+              );
+            },
+            popupBuilder: (_) => PopupMenu(
+              items: [
+                PopupMenuItem(
+                  label: '从文件选择',
+                  onPressed: () => _pickSideFromFile(isFront),
+                ),
+                if (!Platform.isWindows)
+                  PopupMenuItem(
+                    label: '拍照',
+                    onPressed: () => _pickSideFromCamera(isFront),
+                  ),
+                if (queueImages.isNotEmpty)
+                  PopupMenuItem(
+                    label: '从打印队列选择',
+                    subItems: [
+                      for (final q in queueImages)
+                        PopupMenuItem(
+                          label: q.filename,
+                          onPressed: () => _setSideFile(
+                            isFront,
+                            NativeFileInfo(
+                              path: q.path,
+                              filename: q.filename,
+                              mimeType: q.mimeType,
+                              sizeBytes: q.sizeBytes,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      onPressed: () {
+        AppHaptics.selection();
+        openMenu?.call();
+      },
+    );
   }
 
   Future<void> _compose() async {
@@ -3021,11 +2927,12 @@ class _IdCardComposeSheetState extends State<_IdCardComposeSheet> {
       title: '证件拼版',
       loading: _busy,
       actions: [
-        IconButton(
-          tooltip: '关闭',
-          icon: const AppIcon(AppIcons.close),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
+        if (shouldShowSheetCloseButton(context))
+          IconButton(
+            tooltip: '关闭',
+            icon: const AppIcon(AppIcons.close),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
       ],
       body: AppContentView(
         children: [
@@ -3045,35 +2952,17 @@ class _IdCardComposeSheetState extends State<_IdCardComposeSheet> {
           generateSection(
             title: '证件图片',
             items: [
-              Builder(
-                builder: (rowContext) => DecorationListItem(
-                  leading: _sideLeading(_front),
-                  title: const Text('正面'),
-                  subtitle: Text(_front?.filename ?? '未选择'),
-                  trailing: _front != null
-                      ? IconButton(
-                          tooltip: '清除',
-                          icon: const AppIcon(AppIcons.close),
-                          onPressed: () => setState(() => _front = null),
-                        )
-                      : const AppIcon(AppIcons.chevronForward),
-                  onPressed: () => _pickSide(true, rowContext),
-                ),
+              _buildSideRow(
+                isFront: true,
+                label: '正面',
+                file: _front,
+                onClear: () => setState(() => _front = null),
               ),
-              Builder(
-                builder: (rowContext) => DecorationListItem(
-                  leading: _sideLeading(_back),
-                  title: const Text('反面'),
-                  subtitle: Text(_back?.filename ?? '未选择'),
-                  trailing: _back != null
-                      ? IconButton(
-                          tooltip: '清除',
-                          icon: const AppIcon(AppIcons.close),
-                          onPressed: () => setState(() => _back = null),
-                        )
-                      : const AppIcon(AppIcons.chevronForward),
-                  onPressed: () => _pickSide(false, rowContext),
-                ),
+              _buildSideRow(
+                isFront: false,
+                label: '反面',
+                file: _back,
+                onClear: () => setState(() => _back = null),
               ),
             ],
           ),
@@ -3110,17 +2999,34 @@ class _InvoiceComposeSheetState extends State<_InvoiceComposeSheet> {
   void initState() {
     super.initState();
     for (final q in c.queue) {
-      if (q.isPdf || q.isImage) {
+      if (q.isPdf || q.isImage || q.extension == 'ofd') {
         _files.add((file: File(q.path), filename: q.filename));
       }
     }
   }
 
   Future<void> _addFiles() async {
-    final picked = await NativeBridge.instance.pickFiles(allowMultiple: true);
-    if (picked.isNotEmpty && mounted) {
+    final picked = await NativeBridge.instance.pickFiles(
+      allowMultiple: true,
+      mimeTypes: SupportedPrintFiles.invoicePickerMimeTypes,
+      allowedExtensions: SupportedPrintFiles.invoiceExtensionsList,
+    );
+    if (picked.isEmpty || !mounted) return;
+    final partitioned = SupportedPrintFiles.partitionInvoiceFiles(picked);
+    if (partitioned.rejected.isNotEmpty) {
+      AppHaptics.warning();
+      final names = SupportedPrintFiles.formatRejectedNames(
+        partitioned.rejected,
+      );
+      showAppToast(
+        context,
+        '仅支持 PDF、OFD 或图片，已忽略：$names',
+        level: BannerLevel.warning,
+      );
+    }
+    if (partitioned.accepted.isNotEmpty) {
       setState(() {
-        for (final f in picked) {
+        for (final f in partitioned.accepted) {
           _files.add((file: File(f.path), filename: f.filename));
         }
       });
@@ -3176,11 +3082,12 @@ class _InvoiceComposeSheetState extends State<_InvoiceComposeSheet> {
           icon: const AppIcon(AppIcons.add),
           onPressed: _addFiles,
         ),
-        IconButton(
-          tooltip: '关闭',
-          icon: const AppIcon(AppIcons.close),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
+        if (shouldShowSheetCloseButton(context))
+          IconButton(
+            tooltip: '关闭',
+            icon: const AppIcon(AppIcons.close),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
       ],
       body: AppContentView(
         children: [

@@ -10,6 +10,7 @@ import '../../services/native_bridge.dart';
 import '../../state/app_controller.dart';
 import '../app_glyphs.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/flclash_list_item.dart';
 
 class ScanPage extends StatefulWidget {
   const ScanPage({super.key, required this.controller});
@@ -821,107 +822,109 @@ class _ScanPageState extends State<ScanPage> {
                 generateSection(
                   title: '设备',
                   items: [
-                    DecorationListItem(
-                      leading: const AppIconBadge(
-                        icon: AppIcons.scan,
-                        tone: GlyphTone.connection,
-                      ),
-                      title: Text(
-                        selectedDev?.displayName ??
-                            (c.scanDevices.isEmpty ? '未发现扫描仪' : '选择扫描仪'),
-                      ),
-                      subtitle: _probe != null && !_probe!.healthy
-                          ? Text(_probe!.detail)
-                          : null,
-                      trailing: _probe != null
-                          ? StatusPill(
-                              label: _probe!.healthy ? '就绪' : '异常',
-                              tone: _probe!.healthy
-                                  ? StatusTone.success
-                                  : StatusTone.error,
-                            )
-                          : const AppIcon(AppIcons.chevronForward),
-                      onPressed: c.scanDevices.isEmpty
-                          ? () => _loadAll(forceDevices: true)
-                          : () async {
-                              final picked = await showOptionPickerSheet<String>(
-                                context: context,
-                                title: '选择扫描仪',
-                                selected: _selectedDevice,
-                                options: [
+                    if (c.scanDevices.isEmpty)
+                      DecorationListItem(
+                        leading: const AppIconBadge(
+                          icon: AppIcons.scan,
+                          tone: GlyphTone.connection,
+                        ),
+                        title: const Text('未发现扫描仪'),
+                        subtitle: _probe != null && !_probe!.healthy
+                            ? Text(_probe!.detail)
+                            : null,
+                        trailing: const AppIcon(AppIcons.refresh),
+                        onPressed: () => _loadAll(forceDevices: true),
+                      )
+                    else
+                      Builder(
+                        builder: (context) {
+                          PopupOpen? openMenu;
+                          return DecorationListItem(
+                            leading: const AppIconBadge(
+                              icon: AppIcons.scan,
+                              tone: GlyphTone.connection,
+                            ),
+                            title: Text(
+                              selectedDev?.displayName ?? '选择扫描仪',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            subtitle: _probe != null && !_probe!.healthy
+                                ? Text(_probe!.detail)
+                                : null,
+                            trailing: PopupAnchor(
+                              bare: _probe == null,
+                              targetBuilder: (open) {
+                                openMenu = open;
+                                if (_probe != null) {
+                                  return StatusPill(
+                                    label: _probe!.healthy ? '就绪' : '异常',
+                                    tone: _probe!.healthy
+                                        ? StatusTone.success
+                                        : StatusTone.error,
+                                    onPressed: () {
+                                      AppHaptics.selection();
+                                      open();
+                                    },
+                                  );
+                                }
+                                return OptionsValueButton(
+                                  label: selectedDev?.displayName ?? '选择',
+                                  onPressed: () {
+                                    AppHaptics.selection();
+                                    open();
+                                  },
+                                );
+                              },
+                              popupBuilder: (_) => PopupMenu(
+                                items: [
                                   for (final d in c.scanDevices)
-                                    (
-                                      value: d.name,
+                                    PopupMenuItem(
                                       label: d.displayName,
                                       subtitle: d.displayName == d.name
                                           ? null
                                           : d.name,
+                                      checked: d.name == _selectedDevice,
+                                      onPressed: () {
+                                        AppHaptics.selection();
+                                        _selectDevice(d.name);
+                                      },
                                     ),
                                 ],
-                              );
-                              if (picked == null || !mounted) return;
-                              await _selectDevice(picked);
+                              ),
+                            ),
+                            onPressed: () {
+                              AppHaptics.selection();
+                              openMenu?.call();
                             },
-                    ),
+                          );
+                        },
+                      ),
                   ],
                 ),
                 generateSection(
                   title: '参数',
                   items: [
-                    Builder(
-                      builder: (rowContext) => DecorationListItem(
-                        title: const Text('色彩'),
-                        trailing: Text(
-                          _modeLabel(_mode),
-                          style: context.listValueStyle,
-                        ),
-                        onPressed: () async {
-                          final picked = await showDropdownPicker<String>(
-                            context: rowContext,
-                            selected: _mode,
-                            options: [
-                              for (final m in modeValues)
-                                (
-                                  value: m,
-                                  label: _modeLabel(m),
-                                  subtitle: null,
-                                ),
-                            ],
-                          );
-                          if (picked != null && mounted) {
-                            setState(() => _mode = picked);
-                          }
-                        },
-                      ),
+                    FlListItem<String>.options(
+                      title: const Text('色彩'),
+                      options: modeValues,
+                      value: _mode,
+                      textBuilder: _modeLabel,
+                      onChanged: (picked) => setState(() => _mode = picked),
                     ),
-                    Builder(
-                      builder: (rowContext) => DecorationListItem(
-                        title: const Text('分辨率'),
-                        trailing: Text(
-                          _resolution == 'custom' ? '自定义' : '$_resolution DPI',
-                          style: context.listValueStyle,
-                        ),
-                        onPressed: () async {
-                          final picked = await showDropdownPicker<String>(
-                            context: rowContext,
-                            selected: _resolution,
-                            options: [
-                              for (final r in resPicks)
-                                (
-                                  value: r,
-                                  label: r == _defaultResolution
-                                      ? '$r DPI（设备默认）'
-                                      : '$r DPI',
-                                  subtitle: null,
-                                ),
-                              (value: 'custom', label: '自定义', subtitle: null),
-                            ],
-                          );
-                          if (picked != null && mounted) {
-                            setState(() => _resolution = picked);
-                          }
-                        },
-                      ),
+                    FlListItem<String>.options(
+                      title: const Text('分辨率'),
+                      options: [...resPicks, 'custom'],
+                      value: _resolution,
+                      textBuilder: (r) => r == 'custom'
+                          ? '自定义'
+                          : (r == _defaultResolution
+                                ? '$r DPI（设备默认）'
+                                : '$r DPI'),
+                      valueTextBuilder: (r) =>
+                          r == 'custom' ? '自定义' : '$r DPI',
+                      onChanged: (picked) =>
+                          setState(() => _resolution = picked),
                     ),
                     if (_resolution == 'custom')
                       AppInputListItem(
@@ -935,51 +938,20 @@ class _ScanPageState extends State<ScanPage> {
                         ],
                       ),
                     if (sourceValues.isNotEmpty)
-                      Builder(
-                        builder: (rowContext) => DecorationListItem(
-                          title: const Text('来源'),
-                          trailing: Text(
-                            _source.isEmpty ? '默认' : _source,
-                            style: context.listValueStyle,
-                          ),
-                          onPressed: () async {
-                            final picked = await showDropdownPicker<String>(
-                              context: rowContext,
-                              selected: _source,
-                              options: [
-                                (value: '', label: '默认', subtitle: null),
-                                for (final src in sourceValues)
-                                  (value: src, label: src, subtitle: null),
-                              ],
-                            );
-                            if (picked != null && mounted) {
-                              setState(() => _source = picked);
-                            }
-                          },
-                        ),
+                      FlListItem<String>.options(
+                        title: const Text('来源'),
+                        options: ['', ...sourceValues],
+                        value: _source,
+                        textBuilder: (src) => src.isEmpty ? '默认' : src,
+                        onChanged: (picked) =>
+                            setState(() => _source = picked),
                       ),
-                    Builder(
-                      builder: (rowContext) => DecorationListItem(
-                        title: const Text('格式'),
-                        trailing: Text(
-                          _format.toUpperCase(),
-                          style: context.listValueStyle,
-                        ),
-                        onPressed: () async {
-                          final picked = await showDropdownPicker<String>(
-                            context: rowContext,
-                            selected: _format,
-                            options: const [
-                              (value: 'png', label: 'PNG', subtitle: null),
-                              (value: 'jpeg', label: 'JPEG', subtitle: null),
-                              (value: 'pdf', label: 'PDF', subtitle: null),
-                            ],
-                          );
-                          if (picked != null && mounted) {
-                            setState(() => _format = picked);
-                          }
-                        },
-                      ),
+                    FlListItem<String>.options(
+                      title: const Text('格式'),
+                      options: const ['png', 'jpeg', 'pdf'],
+                      value: _format,
+                      textBuilder: (f) => f.toUpperCase(),
+                      onChanged: (picked) => setState(() => _format = picked),
                     ),
                     if (_format == 'pdf' && !_isAdfSource(_source))
                       DecorationListItem(
@@ -1190,31 +1162,12 @@ class _ScanPageState extends State<ScanPage> {
                       hintText: '全部用户',
                       textAlign: TextAlign.end,
                     ),
-                    Builder(
-                      builder: (rowContext) => DecorationListItem(
-                        title: const Text('显示数量'),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: 6,
-                          children: [
-                            Text('$_limit 条', style: context.listValueStyle),
-                            const AppIcon(AppIcons.chevronForward),
-                          ],
-                        ),
-                        onPressed: () async {
-                          final picked = await showDropdownPicker<int>(
-                            context: rowContext,
-                            selected: _limit,
-                            options: [
-                              for (final n in _limitOptions)
-                                (value: n, label: '$n 条', subtitle: null),
-                            ],
-                          );
-                          if (picked != null && mounted) {
-                            setState(() => _limit = picked);
-                          }
-                        },
-                      ),
+                    FlListItem<int>.options(
+                      title: const Text('显示数量'),
+                      options: _limitOptions,
+                      value: _limit,
+                      textBuilder: (n) => '$n 条',
+                      onChanged: (picked) => setState(() => _limit = picked),
                     ),
                   ],
                 ),

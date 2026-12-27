@@ -34,7 +34,7 @@ class ThemePage extends StatelessWidget {
       listenable: controller,
       builder: (context, _) {
         final theme = controller.themeSettings;
-        final showClose = ScaffoldSurface.of(context).isModal;
+        final showClose = shouldShowSheetCloseButton(context);
         return AppPageScaffold(
           title: '外观与主题',
           actions: showClose
