@@ -595,8 +595,9 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
-      expect(find.text('外观'), findsOneWidget);
+      expect(find.text('外观与交互'), findsOneWidget);
       expect(find.text('外观与主题'), findsOneWidget);
+      expect(find.text('触觉反馈'), findsOneWidget);
       expect(find.text('液态玻璃'), findsNothing);
       expect(find.text('动态取色'), findsNothing);
       expect(find.text('色彩风格'), findsNothing);
@@ -912,13 +913,9 @@ void main() {
         expect(find.text('交互'), findsNothing);
         expect(find.text('触觉反馈'), findsNothing);
       } else {
-        await tester.drag(find.byType(ListView).first, const Offset(0, -500));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
-        await tester.drag(find.byType(ListView).first, const Offset(0, -250));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('外观与主题'), findsOneWidget);
         expect(find.text('触觉反馈'), findsOneWidget);
+        expect(find.text('交互'), findsNothing);
       }
     }, variant: TargetPlatformVariant({TargetPlatform.android, TargetPlatform.windows}));
 

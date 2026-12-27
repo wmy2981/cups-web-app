@@ -230,9 +230,9 @@ class _SettingsPageState extends State<SettingsPage>
                 ],
               ),
 
-              // Appearance (consolidated into ThemePage)
+              // Appearance & Haptics
               generateSection(
-                title: '外观',
+                title: _isDesktopPlatform ? '外观' : '外观与交互',
                 items: [
                   FlListItem.open(
                     leading: const AppGlyphBadge(
@@ -246,6 +246,21 @@ class _SettingsPageState extends State<SettingsPage>
                     ),
                     builder: (_) => ThemePage(controller: controller),
                   ),
+                  if (!_isDesktopPlatform)
+                    FlListItem.toggle(
+                      leading: const AppGlyphBadge(
+                        glyph: AppGlyphs.sparkles,
+                        tone: GlyphTone.settings,
+                      ),
+                      title: const Text('触觉反馈'),
+                      value: theme.hapticEnabled,
+                      onChanged: (v) async {
+                        await controller.updateTheme(
+                          theme.copyWith(hapticEnabled: v),
+                        );
+                        if (v) AppHaptics.success();
+                      },
+                    ),
                 ],
               ),
 
@@ -378,26 +393,6 @@ class _SettingsPageState extends State<SettingsPage>
                     ),
                   ],
                 ],
-              ),
-
-              // Haptics (mobile only; desktops have no vibration motor)
-              if (!_isDesktopPlatform)
-                generateSection(
-                  title: '交互',
-                  items: [
-                    DecorationListItem(
-                      title: const Text('触觉反馈'),
-                      trailing: Switch(
-                        value: theme.hapticEnabled,
-                        onChanged: (v) async {
-                          await controller.updateTheme(
-                            theme.copyWith(hapticEnabled: v),
-                          );
-                          if (v) AppHaptics.success();
-                        },
-                      ),
-                    ),
-                  ],
               ),
 
               // Diagnostics
