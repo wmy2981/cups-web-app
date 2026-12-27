@@ -137,7 +137,7 @@ class AboutPage extends StatelessWidget {
               ),
               FlListItem(
                 leading: const AppGlyphBadge(
-                  glyph: AppGlyphs.layers,
+                  glyph: AppGlyphs.compose,
                   tone: GlyphTone.settings,
                 ),
                 title: const Text('UI 组件库'),

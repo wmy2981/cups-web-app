@@ -239,7 +239,7 @@ class _SettingsPageState extends State<SettingsPage>
                   if (!_isDesktopPlatform)
                     FlListItem.toggle(
                       leading: const AppGlyphBadge(
-                        glyph: AppGlyphs.haptics,
+                        glyph: AppGlyphs.sparkles,
                         tone: GlyphTone.settings,
                       ),
                       title: const Text('触觉反馈'),
