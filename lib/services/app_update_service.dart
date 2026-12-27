@@ -2,11 +2,22 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:package_info_plus/package_info_plus.dart';
 
 import 'app_logger.dart';
 
-/// Current client semantic version (kept in sync with pubspec.yaml & CHANGELOG.md).
-const String appCurrentVersion = 'v0.7.0';
+/// Installed app version as `vX.Y.Z`, resolved from the package metadata at
+/// startup so the value shown in the app always matches `pubspec.yaml`.
+String appCurrentVersion = '';
+
+/// Fills [appCurrentVersion] from the platform package info. Safe to call
+/// once before `runApp`; leaves the placeholder when the platform fails.
+Future<void> initAppVersion() async {
+  try {
+    final info = await PackageInfo.fromPlatform();
+    appCurrentVersion = 'v${info.version}';
+  } catch (_) {}
+}
 
 /// GitHub repository used for App release update checks.
 const String appGitHubRepo = 'wmy2981/cups-web-app';
@@ -108,9 +119,10 @@ class _ParsedSemVer {
 class AppUpdateService {
   static Future<AppUpdateInfo> checkLatestRelease({
     http.Client? httpClient,
-    String currentVersion = appCurrentVersion,
+    String? currentVersion,
     AppLogger? logger,
   }) async {
+    currentVersion ??= appCurrentVersion;
     final ownClient = httpClient == null;
     final client = httpClient ?? http.Client();
     try {

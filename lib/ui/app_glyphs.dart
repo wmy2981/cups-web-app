@@ -338,10 +338,20 @@ GlyphTone appGlyphToneOf(Glyph glyph) =>
 /// Lucide font icons. When filled list icons are disabled in Theme settings,
 /// it cleanly degrades to a plain monochrome [AppIcon].
 class AppIconBadge extends StatelessWidget implements ListLeadingSpace {
-  const AppIconBadge({super.key, required this.icon, required this.tone});
+  const AppIconBadge({
+    super.key,
+    required this.icon,
+    required this.tone,
+    this.color,
+    this.inkColor,
+  });
 
   final IconData icon;
   final GlyphTone tone;
+  /// Overrides the theme-derived plate color while still following the
+  /// active color scheme (pass e.g. `colorScheme.error`).
+  final Color? color;
+  final Color? inkColor;
 
   @override
   ListLeadingFit leadingFitIn(BuildContext context) {
@@ -364,13 +374,15 @@ class AppIconBadge extends StatelessWidget implements ListLeadingSpace {
         color: context.colorScheme.onSurfaceVariant,
       );
     }
-    final (plate, color) = context.colorScheme.glyphFills.of(tone);
+    final (tonePlate, toneInk) = context.colorScheme.glyphFills.of(tone);
+    final plate = color ?? tonePlate;
+    final ink = inkColor ?? toneInk;
     return DecoratedBox(
       decoration: ShapeDecoration(color: plate, shape: AppShape.sm),
       child: SizedBox.square(
         dimension: listBadgeSize,
         child: Center(
-          child: AppIcon(icon, size: appIconSize, color: color),
+          child: AppIcon(icon, size: appIconSize, color: ink),
         ),
       ),
     );

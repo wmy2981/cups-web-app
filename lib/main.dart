@@ -10,6 +10,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:prism_ui/prism_ui.dart';
 
 import 'services/app_logger.dart';
+import 'services/app_update_service.dart';
 import 'services/native_bridge.dart';
 import 'state/app_controller.dart';
 import 'ui/app_glyphs.dart';
@@ -35,6 +36,7 @@ Future<void> main(List<String> args) async {
   };
   await logger.init();
   logger.info('APP', '应用启动 (${Platform.operatingSystem})');
+  await initAppVersion();
   runZonedGuarded(
     () {
       NativeBridge.instance.setStartupArguments(args);

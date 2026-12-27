@@ -491,7 +491,10 @@ class _AdminPageState extends State<AdminPage> {
                           ),
                           onPressed: vc.releaseUrl.isNotEmpty
                               ? () =>
-                                    NativeBridge.instance.openUrl(vc.releaseUrl)
+                                    NativeBridge.instance.openInAppBrowser(
+                                      vc.releaseUrl,
+                                      toolbarColor: context.colorScheme.surface,
+                                    )
                               : null,
                         ),
                       ],

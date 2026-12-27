@@ -41,8 +41,9 @@ Future<void> showAppUpdateDialog(
             onPressed: () async {
               AppHaptics.medium();
               Navigator.of(context).pop();
-              final opened = await NativeBridge.instance.openUrl(
+              final opened = await NativeBridge.instance.openInAppBrowser(
                 info.releaseUrl,
+                toolbarColor: context.colorScheme.surface,
               );
               if (!opened && context.mounted) {
                 showAppToast(context, '无法打开链接', level: BannerLevel.warning);
@@ -123,19 +124,24 @@ Future<void> runAppUpdateCheck(
 class AboutPage extends StatelessWidget {
   const AboutPage({
     super.key,
-    this.version = appCurrentVersion,
+    this.version,
     this.controller,
   });
 
-  final String version;
+  final String? version;
   final AppController? controller;
 
   static const _logoSize = 96.0;
   static const _logoInset = 14.0;
 
+  String get _version => version ?? appCurrentVersion;
+
   Future<void> _openUrl(BuildContext context, String url) async {
     AppHaptics.selection();
-    final opened = await NativeBridge.instance.openUrl(url);
+    final opened = await NativeBridge.instance.openInAppBrowser(
+      url,
+      toolbarColor: context.colorScheme.surface,
+    );
     if (!opened && context.mounted) {
       showAppToast(context, '无法打开链接', level: BannerLevel.warning);
     }
@@ -210,11 +216,7 @@ class AboutPage extends StatelessWidget {
               ),
             ]
           : const [],
-      body: ListView(
-        padding: context.listInsets.page().copyWith(
-          top: context.contentTopPadding,
-          bottom: 32 + context.bottomInset,
-        ),
+      body: AppContentView(
         children: [
           Padding(
             padding: const EdgeInsets.only(top: 16),
@@ -242,7 +244,7 @@ class AboutPage extends StatelessWidget {
                   alignment: WrapAlignment.center,
                   children: [
                     _AboutPill(
-                      label: version,
+                      label: _version,
                       color: cs.primary,
                       foregroundColor: cs.onPrimary,
                     ),
@@ -275,20 +277,20 @@ class AboutPage extends StatelessWidget {
             ),
           ),
           if (c != null) ...[
-            const SizedBox(height: 20),
             generateSection(
               title: '更新',
               items: [_buildUpdateRow(context, c)],
             ),
           ],
-          const SizedBox(height: 20),
           generateSection(
             title: '支持',
             items: [
               FlListItem(
-                leading: const AppIconBadge(
+                leading: AppIconBadge(
                   icon: AppIcons.donate,
                   tone: GlyphTone.connection,
+                  color: cs.error,
+                  inkColor: cs.onError,
                 ),
                 title: const Text('捐赠'),
                 subtitle: const Text(
@@ -301,9 +303,8 @@ class AboutPage extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 20),
-         generateSection(
-           title: '更多',
+          generateSection(
+            title: '更多',
             last: true,
             items: [
               FlListItem(
