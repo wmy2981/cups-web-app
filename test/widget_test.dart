@@ -1186,5 +1186,68 @@ void main() {
       expect(find.text('2 / 3'), findsOneWidget);
       expect(find.text('左右滑动切页'), findsOneWidget);
     });
+
+    testWidgets(
+      'AppContentView omits section gap above the leading section header',
+      (tester) async {
+        final ctrl = AppController();
+        await tester.pumpWidget(
+          PrismApp(
+            title: 'section gap test',
+            theme: ctrl.buildTheme(Brightness.light),
+            darkTheme: ctrl.buildTheme(Brightness.dark),
+            themeMode: ThemeMode.light,
+            supportedLocales: const [Locale('zh', 'CN'), Locale('en', 'US')],
+            localizationsDelegates: const [
+              AppUiLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+            ],
+            builder: (context, child) => ViewScope(
+              size: MediaQuery.sizeOf(context),
+              isMobile: false,
+              child: child!,
+            ),
+            home: AppPageScaffold(
+              title: '打印',
+              body: AppContentView(
+                children: [
+                  generateSection(
+                    title: '打印机',
+                    items: const [DecorationListItem(title: Text('EPSON'))],
+                  ),
+                  generateSection(
+                    title: '待打印',
+                    items: const [DecorationListItem(title: Text('暂无文件'))],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        final firstHeader = tester.widget<HeaderWithActions>(
+          find
+              .descendant(
+                of: find.byType(ListHeader).first,
+                matching: find.byType(HeaderWithActions),
+              )
+              .first,
+        );
+        final secondHeader = tester.widget<HeaderWithActions>(
+          find
+              .descendant(
+                of: find.byType(ListHeader).last,
+                matching: find.byType(HeaderWithActions),
+              )
+              .first,
+        );
+        expect(firstHeader.padding.resolve(TextDirection.ltr).top, 0);
+        expect(
+          secondHeader.padding.resolve(TextDirection.ltr).top,
+          greaterThan(0),
+        );
+      },
+    );
   });
 }

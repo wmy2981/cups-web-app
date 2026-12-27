@@ -46,7 +46,7 @@ class AboutPage extends StatelessWidget {
           : const [],
       body: ListView(
         padding: context.listInsets.page().copyWith(
-          top: context.contentTopPadding + (isCompact ? 4 : 8),
+          top: context.contentTopPadding,
           bottom: 32 + context.bottomInset,
         ),
         children: [

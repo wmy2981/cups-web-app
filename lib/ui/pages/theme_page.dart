@@ -48,7 +48,7 @@ class ThemePage extends StatelessWidget {
               : const [],
           body: ListView(
             padding: EdgeInsets.only(
-              top: context.contentTopPadding + (isCompact ? 4 : 8),
+              top: context.appBarInset,
               bottom: 32 + context.bottomInset,
             ),
             children: [

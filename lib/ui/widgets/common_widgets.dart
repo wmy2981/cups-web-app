@@ -176,7 +176,13 @@ class StatusPill extends StatelessWidget {
 /// Bouncing scroll behavior without Android stretch glow so [PullRefresh] works
 /// smoothly on Android, iOS, and Windows alike.
 class AppScrollBehavior extends BaseScrollBehavior {
-  const AppScrollBehavior();
+  const AppScrollBehavior({this.physics});
+
+  final ScrollPhysics? physics;
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) =>
+      physics ?? super.getScrollPhysics(context);
 
   @override
   Widget buildOverscrollIndicator(
@@ -247,13 +253,14 @@ class _AppContentViewState extends State<AppContentView> {
 
     if (!enablePullRefresh) {
       return ScrollConfiguration(
-        behavior: const AppScrollBehavior(),
-        child: ListView(
-          controller: widget.controller,
+        behavior: AppScrollBehavior(
           physics: isDesktop
               ? const ClampingScrollPhysics()
               : const BouncingScrollPhysics(),
-          padding: padding,
+        ),
+        child: SectionsView(
+          controller: widget.controller,
+          bottom: widget.bottom,
           children: widget.children,
         ),
       );
@@ -269,7 +276,16 @@ class _AppContentViewState extends State<AppContentView> {
         refreshing: _pullRefreshing,
         onRefresh: _handlePullRefresh,
         label: '刷新',
-        sliver: SliverList.list(children: widget.children),
+        sliver: TopInsetScope(
+          inset: 0,
+          child: SliverSections(
+            padded: false,
+            slivers: [
+              for (final child in widget.children)
+                SliverToBoxAdapter(child: child),
+            ],
+          ),
+        ),
       ),
     );
   }
