@@ -615,8 +615,9 @@ void main() {
       await tester.drag(find.byType(ListView).first, const Offset(0, -700));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('App 仓库'), findsOneWidget);
-      expect(find.text('上游项目'), findsOneWidget);
+      expect(find.text('CUPS Web'), findsOneWidget);
+      expect(find.text('App 仓库'), findsNothing);
+      expect(find.text('上游项目'), findsNothing);
 
       await tester.drag(find.byType(ListView).first, const Offset(0, 1200));
       await tester.pump();
@@ -709,8 +710,15 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.byType(AppGlyphBadge), findsWidgets);
-      expect(find.text('上游项目'), findsOneWidget);
+      expect(find.text('CUPS Web'), findsOneWidget);
+      expect(find.text('App 仓库'), findsNothing);
+      expect(find.text('上游项目'), findsNothing);
+
+      await tester.tap(find.text('CUPS Web'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('App 仓库'), findsOneWidget);
+      expect(find.text('上游项目'), findsOneWidget);
     });
 
     testWidgets('settings pickers use anchored dropdown menus', (

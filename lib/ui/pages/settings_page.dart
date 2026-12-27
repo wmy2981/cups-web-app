@@ -16,8 +16,6 @@ import 'about_page.dart';
 import 'log_viewer_page.dart';
 import 'theme_page.dart';
 
-const String _appRepoUrl = 'https://github.com/wmy2981/cups-web-app';
-const String _upstreamRepoUrl = 'https://github.com/hanxi/cups-web';
 const String _appVersion = 'v0.6.0';
 
 class SettingsPage extends StatefulWidget {
@@ -64,14 +62,6 @@ class _SettingsPageState extends State<SettingsPage>
       builder: (_) =>
           _ServerEditorSheet(controller: controller, existing: existing),
     );
-  }
-
-  Future<void> _openRepo(BuildContext context, String url) async {
-    AppHaptics.selection();
-    final opened = await NativeBridge.instance.openUrl(url);
-    if (!opened && context.mounted) {
-      showAppToast(context, '无法打开链接', level: BannerLevel.warning);
-    }
   }
 
   Future<void> _handlePermissionTap(BuildContext context) async {
@@ -412,7 +402,7 @@ class _SettingsPageState extends State<SettingsPage>
                 ],
               ),
 
-              // About & Repository Links
+              // About (repository links live inside AboutPage)
               generateSection(
                 title: '关于',
                 last: true,
@@ -435,26 +425,6 @@ class _SettingsPageState extends State<SettingsPage>
                       ],
                     ),
                     builder: (_) => const AboutPage(version: _appVersion),
-                  ),
-                  FlListItem(
-                    leading: const AppGlyphBadge(
-                      glyph: AppGlyphs.github,
-                      tone: GlyphTone.connection,
-                    ),
-                    title: const Text('App 仓库'),
-                    subtitle: const Text('wmy2981/cups-web-app'),
-                    trailing: const AppGlyphIcon(AppGlyphs.externalLink),
-                    onTap: () => _openRepo(context, _appRepoUrl),
-                  ),
-                  FlListItem(
-                    leading: const AppGlyphBadge(
-                      glyph: AppGlyphs.repo,
-                      tone: GlyphTone.data,
-                    ),
-                    title: const Text('上游项目'),
-                    subtitle: const Text('hanxi/cups-web'),
-                    trailing: const AppGlyphIcon(AppGlyphs.externalLink),
-                    onTap: () => _openRepo(context, _upstreamRepoUrl),
                   ),
                 ],
               ),
