@@ -690,37 +690,89 @@ class _PrintPageState extends State<PrintPage> {
     );
   }
 
-  Future<void> _showItemActions(
-    QueuedFileItem item,
-    int index,
-    BuildContext anchorContext,
-  ) async {
-    final choice = await showDropdownPicker<String>(
-      context: anchorContext,
-      selected: null,
-      options: [
-        (value: 'print', label: '立即打印', subtitle: null),
-        (value: 'preview', label: '预览与导出', subtitle: null),
-        (value: 'estimate', label: '估算页数', subtitle: null),
-        if (item.isImage) ...[
-          (
-            value: 'rotate_right',
+  PopupMenu _buildQueueItemMenu(QueuedFileItem item, int index) {
+    final hasImageActions = item.isImage;
+    final hasOrderActions = index > 0 || index < c.queue.length - 1;
+    return PopupMenu(
+      items: [
+        PopupMenuItem(
+          label: '立即打印',
+          glyph: AppGlyphs.printer,
+          onPressed: () => _handleQueueItemAction(item, 'print'),
+        ),
+        PopupMenuItem(
+          label: '预览与导出',
+          glyph: AppGlyphs.share,
+          onPressed: () => _handleQueueItemAction(item, 'preview'),
+        ),
+        PopupMenuItem(
+          label: '估算页数',
+          glyph: AppGlyphs.document,
+          onPressed: () => _handleQueueItemAction(item, 'estimate'),
+        ),
+        if (hasImageActions) ...[
+          PopupMenuItem(
             label: '向右旋转 90°',
             subtitle: item.rotation > 0 ? '当前 ${item.rotation}°' : null,
+            glyph: AppGlyphs.rotateRight,
+            section: const PopupMenuSection(),
+            onPressed: () => _handleQueueItemAction(item, 'rotate_right'),
           ),
-          (value: 'rotate_left', label: '向左旋转 90°', subtitle: null),
+          PopupMenuItem(
+            label: '向左旋转 90°',
+            glyph: AppGlyphs.rotateLeft,
+            onPressed: () => _handleQueueItemAction(item, 'rotate_left'),
+          ),
         ],
-        if (index > 0) (value: 'move_up', label: '上移一位', subtitle: null),
-        if (index < c.queue.length - 1)
-          (value: 'move_down', label: '下移一位', subtitle: null),
-        (value: 'convert', label: '转为 PDF', subtitle: null),
-        if (item.isPdf) (value: 'normalize', label: '优化兼容 PDF', subtitle: null),
+        if (hasOrderActions) ...[
+          if (index > 0)
+            PopupMenuItem(
+              label: '上移一位',
+              section: const PopupMenuSection(),
+              onPressed: () => _handleQueueItemAction(item, 'move_up'),
+            ),
+          if (index < c.queue.length - 1)
+            PopupMenuItem(
+              label: '下移一位',
+              section: index > 0 ? null : const PopupMenuSection(),
+              onPressed: () => _handleQueueItemAction(item, 'move_down'),
+            ),
+        ],
+        PopupMenuItem(
+          label: '转为 PDF',
+          glyph: AppGlyphs.document,
+          section: const PopupMenuSection(),
+          onPressed: () => _handleQueueItemAction(item, 'convert'),
+        ),
+        if (item.isPdf)
+          PopupMenuItem(
+            label: '优化兼容 PDF',
+            glyph: AppGlyphs.sparkles,
+            onPressed: () => _handleQueueItemAction(item, 'normalize'),
+          ),
         if (item.status != QueuedItemStatus.pending)
-          (value: 'reset', label: '重置为待打印', subtitle: null),
-        (value: 'remove', label: '移出队列', subtitle: null),
+          PopupMenuItem(
+            label: '重置为待打印',
+            glyph: AppGlyphs.refresh,
+            onPressed: () => _handleQueueItemAction(item, 'reset'),
+          ),
+        PopupMenuItem(
+          label: '移出队列',
+          glyph: AppGlyphs.trash,
+          danger: true,
+          section: const PopupMenuSection(),
+          onPressed: () => _handleQueueItemAction(item, 'remove'),
+        ),
       ],
     );
-    if (choice == null || !mounted) return;
+  }
+
+  Future<void> _handleQueueItemAction(
+    QueuedFileItem item,
+    String choice,
+  ) async {
+    if (!mounted) return;
+    AppHaptics.selection();
     switch (choice) {
       case 'print':
         await _handlePrintSingle(item);
@@ -1190,36 +1242,7 @@ class _PrintPageState extends State<PrintPage> {
                       ),
                     ],
                     for (var i = 0; i < c.queue.length; i++)
-                      Builder(
-                        builder: (rowContext) => DecorationListItem(
-                          leading: _buildQueueLeading(c.queue[i]),
-                          title: Text(
-                            c.queue[i].filename,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          subtitle: Text(
-                            [
-                              _sourceLabel(c.queue[i].source),
-                              if (c.queue[i].sizeBytes > 0)
-                                formatBytes(c.queue[i].sizeBytes),
-                              if (c.queue[i].estimatedPages != null)
-                                '${c.queue[i].estimatedPages} 页',
-                              if (c.queue[i].isImage &&
-                                  c.queue[i].rotation != 0)
-                                '${c.queue[i].rotation}°',
-                              if (c.queue[i].errorMessage.isNotEmpty)
-                                c.queue[i].errorMessage,
-                            ].join(' · '),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          invalid: c.queue[i].status == QueuedItemStatus.failed,
-                          trailing: _queueStatusPill(c.queue[i].status),
-                          onPressed: () =>
-                              _showItemActions(c.queue[i], i, rowContext),
-                        ),
-                      ),
+                      _buildQueueItemRow(c.queue[i], i),
                   ],
                 ],
               ),
@@ -1264,22 +1287,72 @@ class _PrintPageState extends State<PrintPage> {
     );
   }
 
-  Widget _queueStatusPill(QueuedItemStatus status) => switch (status) {
-    QueuedItemStatus.pending => const StatusPill(
+  /// Renders a queued file row whose action menu opens through prism_ui's
+  /// native [PopupAnchor] attached to the compact trailing status pill rather
+  /// than the full-width row. That preserves the initial liquid-glass droplet
+  /// morph while preventing the menu from stretching to the full row width and
+  /// collapsing back.
+  Widget _buildQueueItemRow(QueuedFileItem item, int index) {
+    PopupOpen? openMenu;
+    return DecorationListItem(
+      leading: _buildQueueLeading(item),
+      title: Text(
+        item.filename,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: Text(
+        [
+          _sourceLabel(item.source),
+          if (item.sizeBytes > 0) formatBytes(item.sizeBytes),
+          if (item.estimatedPages != null) '${item.estimatedPages} 页',
+          if (item.isImage && item.rotation != 0) '${item.rotation}°',
+          if (item.errorMessage.isNotEmpty) item.errorMessage,
+        ].join(' · '),
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      ),
+      invalid: item.status == QueuedItemStatus.failed,
+      trailing: PopupAnchor(
+        targetBuilder: (open) {
+          openMenu = open;
+          return _queueStatusPill(item.status, onPressed: () {
+            AppHaptics.light();
+            open();
+          });
+        },
+        popupBuilder: (_) => _buildQueueItemMenu(item, index),
+      ),
+      onPressed: () {
+        AppHaptics.light();
+        openMenu?.call();
+      },
+    );
+  }
+
+  Widget _queueStatusPill(
+    QueuedItemStatus status, {
+    VoidCallback? onPressed,
+  }) => switch (status) {
+    QueuedItemStatus.pending => StatusPill(
       label: '待打印',
       tone: StatusTone.accent,
+      onPressed: onPressed,
     ),
-    QueuedItemStatus.printing => const StatusPill(
+    QueuedItemStatus.printing => StatusPill(
       label: '打印中',
       tone: StatusTone.warning,
+      onPressed: onPressed,
     ),
-    QueuedItemStatus.printed => const StatusPill(
+    QueuedItemStatus.printed => StatusPill(
       label: '已提交',
       tone: StatusTone.success,
+      onPressed: onPressed,
     ),
-    QueuedItemStatus.failed => const StatusPill(
+    QueuedItemStatus.failed => StatusPill(
       label: '失败',
       tone: StatusTone.error,
+      onPressed: onPressed,
     ),
   };
 

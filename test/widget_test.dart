@@ -1273,5 +1273,70 @@ void main() {
         );
       },
     );
+
+    testWidgets(
+      'queued print item opens native PopupAnchor menu without wide-then-shrink jump',
+      (tester) async {
+        final tmpDir = Directory.systemTemp.createTempSync('cups_web_qmenu_');
+        addTearDown(() => tmpDir.deleteSync(recursive: true));
+
+        final samplePdf = File('${tmpDir.path}/contract.pdf')
+          ..writeAsBytesSync([0x25, 0x50, 0x44, 0x46]);
+        final ctrl = AppController(
+          storage: LocalStorageService(overrideDirectory: tmpDir.path),
+        );
+        ctrl.addNativeFilesToQueue([
+          NativeFileInfo(
+            path: samplePdf.path,
+            filename: 'contract.pdf',
+            mimeType: 'application/pdf',
+            sizeBytes: 4,
+            source: 'picker',
+          ),
+        ]);
+
+        await tester.pumpWidget(CupsWebApp(controller: ctrl));
+        await tester.pump();
+
+        expect(find.text('contract.pdf'), findsOneWidget);
+        final rowFinder = find.ancestor(
+          of: find.text('contract.pdf'),
+          matching: find.byType(DecorationListItem),
+        );
+        final rowRect = tester.getRect(rowFinder);
+        expect(
+          find.descendant(of: rowFinder, matching: find.byType(PopupAnchor)),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.text('contract.pdf'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 32));
+        expect(find.byType(PopupMenu), findsOneWidget);
+        final earlyRect = tester.getRect(find.byType(PopupMenu));
+
+        await tester.pump(const Duration(milliseconds: 500));
+        final settledRect = tester.getRect(find.byType(PopupMenu));
+
+        expect(
+          earlyRect.width,
+          lessThanOrEqualTo(settledRect.width + 1.0),
+          reason: 'menu must not start wider than its settled width and shrink',
+        );
+        expect(
+          settledRect.width,
+          lessThan(rowRect.width * 0.7),
+          reason: 'menu stays compact instead of spanning the whole row',
+        );
+        expect(find.text('立即打印'), findsOneWidget);
+        expect(find.text('移出队列'), findsOneWidget);
+
+        await tester.tap(find.text('移出队列'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 600));
+        expect(ctrl.queue, isEmpty);
+        expect(find.byType(PopupMenu), findsNothing);
+      },
+    );
   });
 }
