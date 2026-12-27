@@ -6,6 +6,22 @@
 
 ## [未发布]
 
+## [0.6.1] - 2026-12-27
+
+### 优化与变更
+
+- **设置页结构收拢**：
+  - 所有外观配置项（液态玻璃、动态取色、色彩风格、纯黑模式等）统一收拢至「外观与主题」页面。
+  - 将「外观与主题」入口与「触觉反馈」开关合并至同一分组（桌面端保持自动隐藏触觉反馈）。
+  - 将「App 仓库」与「上游项目」链接统一收拢至「关于 → CUPS Web」页面内。
+- **统一 Apple 风格图标体系**：重绘全应用矢量图标，统一至 Apple SF Symbols 风格几何比例、超椭圆圆角与描边/实心镂空双态设计语言，并为触觉反馈与 UI 组件库配备专属图标。
+- **简约平面风格应用图标**：重绘应用主图标及 Android 自适应图标、Windows `.ico` 与 iOS 全尺寸图标为极简扁平几何设计。
+- **打印队列原生液态玻璃菜单**：待打印队列项操作菜单改用 `PopupAnchor` 锚定行尾状态胶囊原生展开，完整保留起始液态玻璃形变效果并避免宽幅弹出后再收缩。
+
+### 修复
+
+- **首节顶部留白过大**：将页面内容容器切换为 `SectionsView` / `SliverSections`，消除首个分组标题上方多余的 35px 段间距，并同步对齐主题页与关于页的顶部内边距。
+
 ## [0.6.0] - 2026-12-27
 
 ### 新增
@@ -187,7 +203,8 @@
 - **主题与图标**：基于 `prism_ui` 构建，支持可配置主题样式（默认关闭液态玻璃、开启动态取色、深浅色跟随系统、开启触觉反馈），并配备自定义原生矢量图标与 Android 自适应图标。
 - **自动化工程流程**：配置 GitHub Actions CI 检查与基于语义化版本标签的多架构 Android APK 自动发行工作流。
 
-[未发布]: https://github.com/wmy2981/cups-web-app/compare/v0.6.0...HEAD
+[未发布]: https://github.com/wmy2981/cups-web-app/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/wmy2981/cups-web-app/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/wmy2981/cups-web-app/compare/v0.5.3...v0.6.0
 [0.5.3]: https://github.com/wmy2981/cups-web-app/compare/v0.5.2...v0.5.3
 [0.5.2]: https://github.com/wmy2981/cups-web-app/compare/v0.5.1...v0.5.2
